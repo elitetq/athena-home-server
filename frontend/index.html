@@ -396,7 +396,7 @@ input:focus{outline:2px solid var(--acc);outline-offset:2px}
 <script>
 // Tiny renderer for the design's template syntax: {{ holes }}, <sc-if>, <sc-for>.
 (function () {
-  var h = preact.h, Component = preact.Component;
+  var h = preact.h, Component = preact.Component, Fragment = preact.Fragment;
   var ROOT = document.getElementById('dc-template').content;
   function look(p, sc) {
     p = p.trim();
@@ -414,18 +414,20 @@ input:focus{outline:2px solid var(--acc);outline-offset:2px}
   }
   function kids(node, sc) {
     var out = [];
-    node.childNodes.forEach(function (c) { var r = build(c, sc); if (Array.isArray(r)) out.push.apply(out, r); else if (r != null) out.push(r); });
+    // Keep a slot for every child (null when an sc-if is off). Dropping or splicing slots shifts the siblings that
+    // follow, and Preact then re-uses the wrong DOM nodes, which restarts running animations (the drip played twice).
+    node.childNodes.forEach(function (c) { out.push(build(c, sc)); });
     return out;
   }
   function build(node, sc) {
     if (node.nodeType === 3) { var t = node.nodeValue; if (t.indexOf('{{') < 0) return t; var v = interp(t, sc); return v == null ? '' : String(v); }
     if (node.nodeType !== 1) return null;
     var tag = node.localName;
-    if (tag === 'sc-if') return interp(node.getAttribute('value'), sc) ? kids(node, sc) : null;
+    if (tag === 'sc-if') return interp(node.getAttribute('value'), sc) ? h.apply(null, [Fragment, null].concat(kids(node, sc))) : null;
     if (tag === 'sc-for') {
       var list = interp(node.getAttribute('list'), sc) || [], as = node.getAttribute('as'), out = [];
       list.forEach(function (it, i) { var s2 = Object.create(sc); s2[as] = it; s2.$index = i; out.push.apply(out, kids(node, s2)); });
-      return out;
+      return h.apply(null, [Fragment, null].concat(out));
     }
     var props = {};
     for (var i = 0; i < node.attributes.length; i++) {
