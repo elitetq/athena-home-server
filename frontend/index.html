@@ -3,172 +3,408 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pi home lab</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800&amp;family=Figtree:wght@400;500;600;700&amp;display=swap">
+<title>Athena</title>
+<meta name="description" content="Athena: the home server dashboard for a Raspberry Pi 5.">
+<meta name="theme-color" content="#0b0716">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b0716'/%3E%3Cg fill='none' stroke='%239d6bff' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10' cy='16' r='5.6'/%3E%3Ccircle cx='22' cy='16' r='5.6'/%3E%3Cpath d='M14.4 22.4 16 25l1.6-2.6'/%3E%3C/g%3E%3Cg fill='%23e7dcff'%3E%3Ccircle cx='10' cy='16' r='1.9'/%3E%3Ccircle cx='22' cy='16' r='1.9'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500&amp;family=Instrument+Serif:ital@0;1&amp;display=swap">
 <style>
-body{margin:0;background:#160d2e}
-a{color:var(--lilac)}a:hover{color:#fff}
-input:focus{outline:2px solid var(--acc);outline-offset:2px}
-@keyframes d1{0%,100%{transform:translate(-30vw,-20vh) scale(1)}33%{transform:translate(25vw,-28vh) scale(1.3)}66%{transform:translate(10vw,22vh) scale(.8)}}
-@keyframes d2{0%,100%{transform:translate(28vw,24vh) scale(1.1)}40%{transform:translate(-26vw,10vh) scale(.75)}75%{transform:translate(4vw,-26vh) scale(1.35)}}
-@keyframes d3{0%,100%{transform:translate(0,30vh) scale(.9)}50%{transform:translate(-6vw,-30vh) scale(1.4)}}
-@keyframes d4{0%,100%{transform:translate(-22vw,26vh) scale(1.2)}50%{transform:translate(30vw,-6vh) scale(.7)}}
-@keyframes grid{to{background-position:48px 48px}}
-@keyframes drip{0%{transform:translateY(-178vh) scaleY(1);animation-timing-function:cubic-bezier(.5,0,.8,.45)}36%{transform:translateY(-46vh) scaleY(1.04);animation-timing-function:cubic-bezier(.3,0,.3,1)}46%{transform:translateY(-50vh) scaleY(1)}60%{transform:translateY(-50vh) scaleY(1);animation-timing-function:cubic-bezier(.55,0,.85,.5)}100%{transform:translateY(112vh) scaleY(1.06)}}
+/* ---------- Athena ----------
+   Dark amethyst base, one accent, hairline surfaces. Serif for voice, sans for the UI, mono for data.
+   Every colour that changes with the colour scheme comes from the --vars set on .app (see themeVars in the script). */
+:root{--serif:"Instrument Serif","Cormorant Garamond",Georgia,"Times New Roman",serif;--sans:"Geist",Figtree,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--mono:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--ease:cubic-bezier(.22,1,.36,1);--spring:cubic-bezier(.34,1.45,.5,1);--text:#f5f2ff;--ok:#6ee7a8;--idle:#8b80a8;--busy:#ffd76a;--bad:#ff7a9a;--warn:#ffbd72;--warnrgb:255,189,114}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;color-scheme:dark}
+body{margin:0;background:var(--page,#0b0716)}
+h1,h2,p{margin:0}
+button,input{font:inherit;color:inherit;margin:0}
+button{cursor:pointer}
+a{color:var(--hi)}a:hover{color:#fff}
+:focus-visible{outline:2px solid var(--hi);outline-offset:3px}
+.app ::selection{background:rgba(var(--accrgb),.4)}
+
+.app{--line:rgba(var(--lrgb),.12);--line2:rgba(var(--lrgb),.24);--fill:rgba(var(--lrgb),.05);--mute:rgba(var(--lrgb),.7);position:relative;min-height:100vh;min-height:100dvh;overflow:hidden;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;transition:background .35s}
+
+/* ---------- Atmosphere ---------- */
+@keyframes d1{0%,100%{transform:translate(-26vw,-18vh) scale(1)}50%{transform:translate(18vw,14vh) scale(1.25)}}
+@keyframes d2{0%,100%{transform:translate(26vw,20vh) scale(1.1)}50%{transform:translate(-20vw,-12vh) scale(.8)}}
+@keyframes d3{0%,100%{transform:translate(0,24vh) scale(.9)}50%{transform:translate(-8vw,-22vh) scale(1.3)}}
+.bg-model{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;transition:opacity .5s;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 26%,#000 74%,transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 26%,#000 74%,transparent 100%)}
+.bg-veil{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse 80% 70% at 50% 42%,rgba(var(--bgrgb),.3),rgba(var(--bgrgb),.88))}
+.bg-fx{position:fixed;inset:0;overflow:hidden;pointer-events:none}
+.glows{position:absolute;inset:0;transition:opacity .5s}
+.glow{position:absolute;left:50%;top:50%;width:70vmax;height:70vmax;margin:-35vmax 0 0 -35vmax;border-radius:50%;will-change:transform}
+.g1{background:radial-gradient(closest-side,rgba(var(--accrgb),.5),transparent);animation:d1 24s ease-in-out infinite}
+.g2{background:radial-gradient(closest-side,rgba(var(--deeprgb),.75),transparent);animation:d2 30s ease-in-out infinite}
+.g3{background:radial-gradient(closest-side,rgba(var(--hirgb),.2),transparent);animation:d3 21s ease-in-out infinite}
+.bg-dots{position:absolute;inset:0;width:100%;height:100%}
+.bg-grain{position:fixed;inset:0;pointer-events:none;opacity:.07;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+
+/* ---------- Type ---------- */
+.eyebrow{font-family:var(--mono);font-size:11px;font-weight:400;letter-spacing:.16em;text-transform:uppercase;color:var(--mute);line-height:1.4}
+.display{font-family:var(--serif);font-weight:400;font-size:clamp(36px,4.6vw,58px);line-height:1;letter-spacing:-.015em}
+.display em{font-style:italic;color:var(--hi)}
+.lede{color:var(--mute);font-size:15px;max-width:46ch}
+.stat{font-family:var(--serif);font-size:clamp(40px,5vw,60px);line-height:1;letter-spacing:-.01em}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+/* ---------- Surfaces ---------- */
+.card{background:linear-gradient(180deg,rgba(var(--lrgb),.065),rgba(var(--lrgb),.025));border:1px solid var(--line);border-radius:24px;-webkit-backdrop-filter:blur(18px) saturate(1.2);backdrop-filter:blur(18px) saturate(1.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 30px 60px -34px rgba(0,0,0,.8)}
+.stage{position:relative;min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px}
+.stage.lk{padding-bottom:84px}
+.gate{width:100%;max-width:400px;padding:clamp(26px,6vw,40px) clamp(22px,6vw,36px);display:flex;flex-direction:column;gap:18px;background:linear-gradient(180deg,rgba(var(--lrgb),.07),rgba(var(--bgrgb),.72) 60%)}
+.gate.warn{border-color:rgba(var(--warnrgb),.38);background:linear-gradient(180deg,rgba(var(--warnrgb),.09),rgba(var(--bgrgb),.78) 60%)}
+.gate .lede{margin-top:-6px}
+.mark{display:block;width:28px;height:28px;color:var(--acc);flex:none}
+.mark.lg{width:44px;height:44px}
+.gate-mark{display:flex;align-items:center;gap:12px;color:var(--text)}
+.rule{height:10px;opacity:.5;background-repeat:repeat-x;background-position:left center;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='10'%3E%3Cpath d='M0 9.5H5V2.5H15V9.5H20' fill='none' stroke='%23b7a2ff' stroke-opacity='.55' stroke-width='1'/%3E%3C/svg%3E")}
+
+/* ---------- Controls ---------- */
+.btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:10px;height:42px;padding:0 18px;border-radius:12px;border:1px solid var(--line2);background:rgba(var(--lrgb),.04);color:var(--text);font-family:inherit;font-weight:500;font-size:14px;line-height:1;white-space:nowrap;transition:transform .16s var(--ease),background-color .18s,border-color .18s,box-shadow .22s,color .18s,opacity .2s}
+.btn:not([aria-disabled=true]):hover{background:rgba(var(--accrgb),.14);border-color:rgba(var(--accrgb),.6);transform:translateY(-1px);box-shadow:0 10px 28px -14px rgba(var(--accrgb),.9)}
+.btn:not([aria-disabled=true]):active{transform:translateY(0) scale(.97);transition-duration:.05s}
+.btn.primary{background:var(--acc);border-color:transparent;color:var(--onacc);font-weight:600}
+.btn.primary:not([aria-disabled=true]):hover{background:var(--hi);border-color:transparent;box-shadow:0 12px 34px -12px rgba(var(--accrgb),.95)}
+.btn.warn{background:var(--warn);border-color:transparent;color:#2b1503;font-weight:600}
+.btn.warn:not([aria-disabled=true]):hover{background:#ffd29d;border-color:transparent;box-shadow:0 12px 34px -12px rgba(var(--warnrgb),.8)}
+.btn.lg{height:52px;border-radius:14px;font-size:15px}
+.btn.icon{width:40px;height:40px;padding:0}
+.btn.round{border-radius:50%}
+.btn[aria-pressed=true].icon{background:rgba(var(--accrgb),.2);border-color:rgba(var(--accrgb),.6)}
+.btn svg{flex:none}
+.lk .act{opacity:.38;filter:grayscale(.8);cursor:not-allowed}
+
+.field{display:flex;flex-direction:column;gap:8px;font-size:13px;color:var(--mute)}
+.field input,.inp{height:48px;width:100%;border-radius:12px;border:1px solid var(--line2);background:rgba(var(--bgrgb),.55);color:var(--text);padding:0 14px;font-size:15px;transition:border-color .15s,box-shadow .15s}
+.field input:focus,.inp:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px rgba(var(--accrgb),.25)}
+.gate.warn .field input{border-color:rgba(var(--warnrgb),.3)}
+.gate.warn .field input:focus,.modal .field input:focus{border-color:var(--warn);box-shadow:0 0 0 3px rgba(var(--warnrgb),.22)}
+.gate.warn .field,.gate.warn .lede,.modal .field,.modal .lede{color:rgba(255,224,196,.75)}
+
+/* toggles read their state from aria-pressed, so the markup carries no inline colours */
+.sw{position:relative;flex:none;width:40px;height:24px;border-radius:999px;background:rgba(var(--lrgb),.22);box-shadow:inset 0 0 0 1px rgba(var(--lrgb),.08);transition:background-color .2s}
+.sw i{position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;transition:transform .24s var(--spring)}
+.sw i svg{width:11px;height:11px}
+[aria-pressed=true]>.sw{background:var(--acc)}
+[aria-pressed=true]>.sw i{transform:translateX(16px)}
+.chip{height:40px;padding:0 8px 0 14px;gap:12px}
+.chip[aria-pressed=true]{border-color:rgba(var(--accrgb),.55)}
+.chip.lock[aria-pressed=true]{border-color:rgba(var(--warnrgb),.6);background:rgba(var(--warnrgb),.1);color:var(--warn)}
+.chip.lock[aria-pressed=true]>.sw{background:var(--warn)}
+.chip.lock:not([aria-disabled=true]):hover{background:rgba(var(--warnrgb),.16);border-color:rgba(var(--warnrgb),.7);box-shadow:0 10px 28px -14px rgba(var(--warnrgb),.9)}
+.bigsw{width:176px;height:56px;padding:0;border-radius:999px;background:rgba(var(--lrgb),.1);border-color:var(--line2);font-weight:600;font-size:14px;letter-spacing:.06em;text-transform:uppercase}
+.bigsw.on{background:var(--mid);border-color:transparent}
+.bigsw.busy{background:var(--deep);border-color:transparent}
+.bigsw:not([aria-disabled=true]):hover{border-color:rgba(var(--accrgb),.6)}
+.bigsw.on:not([aria-disabled=true]):hover{background:var(--acc)}
+.bigsw .lbl{position:absolute;inset:0;display:flex;align-items:center;justify-content:flex-end;padding:0 22px}
+.bigsw.on .lbl{justify-content:flex-start}
+.bigsw .knob{position:absolute;top:5px;left:5px;width:46px;height:46px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;color:#1b0e3a;transition:transform .3s var(--spring)}
+.bigsw.on .knob{transform:translateX(120px)}
+
+.seg{position:relative;display:flex;padding:3px;border-radius:12px;border:1px solid var(--line);background:rgba(var(--bgrgb),.5)}
+.seg button{position:relative;flex:1;height:36px;padding:0 16px;border:0;border-radius:9px;background:transparent;color:var(--mute);font-weight:500;font-size:14px;transition:color .18s,background-color .18s}
+.seg button:hover{color:var(--text)}
+.seg button.on{background:var(--acc);color:var(--onacc)}
+.seg .ind{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px) / 4);border-radius:9px;background:var(--acc);box-shadow:0 6px 20px -8px rgba(var(--accrgb),.9);transform:translateX(var(--i));transition:transform .3s var(--ease)}
+.seg.ranges button.on{background:transparent}
+.seg.ranges button.on{color:var(--onacc)}
+
+/* ---------- Header ---------- */
+.shell{animation:fadein .4s ease-out .2s backwards;position:relative;max-width:1600px;min-height:100vh;min-height:100dvh;margin:0 auto;padding:clamp(16px,3vh,28px) clamp(16px,3vw,40px) clamp(16px,3vh,32px);display:flex;flex-direction:column;gap:clamp(14px,2.6vh,28px)}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 10px}
+.brand{display:flex;align-items:center;gap:14px;min-width:0;margin-right:auto}
+.brand .mark{width:34px;height:34px}
+.brand-name{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1;letter-spacing:-.01em;overflow-wrap:anywhere}
+.brand .eyebrow{margin-top:5px;font-size:10px}
+.hdr-toggles,.hdr-icons{display:flex;gap:10px}
+.hdr-icons .label{display:inline}
+
+/* ---------- Dashboard ---------- */
+.dash{flex:1 1 auto;display:flex;flex-direction:column;gap:clamp(14px,2.6vh,28px)}
+.main{flex:1 1 auto;display:flex;flex-wrap:wrap;gap:clamp(20px,3vw,56px);align-items:center}
+.solar{flex:1 1 460px;min-width:0;display:flex;justify-content:center}
+.orb{position:relative;container-type:inline-size;width:min(calc(100% - 104px),clamp(220px,calc(100vh - 430px),660px));margin:52px;aspect-ratio:1/1}
+.viz{position:absolute;left:-8%;top:-8%;width:116%;height:116%;pointer-events:none}
+.core{position:absolute;left:50%;top:50%;width:34%;aspect-ratio:1/1;transform:translate(-50%,-50%);border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:min(3px,1cqw);text-align:center;white-space:nowrap;background:radial-gradient(circle at 50% 32%,rgba(var(--accrgb),.3),rgba(var(--bgrgb),.92) 72%);border:1px solid rgba(var(--accrgb),.5);box-shadow:0 0 70px -8px rgba(var(--accrgb),.55),inset 0 0 36px rgba(var(--accrgb),.16)}
+.core svg{width:min(26px,8cqw);height:min(26px,8cqw);color:var(--hi)}
+.core .w{font-family:var(--serif);font-size:min(36px,10cqw);line-height:1}
+.core .t{font-family:var(--mono);font-size:clamp(9px,3.3cqw,11px);letter-spacing:.08em;color:var(--mute)}
 @keyframes spin{to{transform:rotate(360deg)}}@keyframes unspin{to{transform:rotate(-360deg)}}
-@keyframes ring{from{transform:scale(.8);opacity:.9}to{transform:scale(1.9);opacity:0}}
-@keyframes enter{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
-.blob{position:absolute;left:50%;top:50%;width:52vmax;height:52vmax;margin:-26vmax 0 0 -26vmax;border-radius:50%;filter:blur(70px);mix-blend-mode:screen;opacity:.75}
-.grid{background-image:radial-gradient(rgba(var(--lrgb),.22) 1px,transparent 1.5px);background-size:24px 24px;animation:grid 6s linear infinite}
-.drip{position:absolute;top:0;height:170vh;border-radius:30px;transform:translateY(-178vh);transform-origin:50% 0;animation:drip 1.8s both;background:linear-gradient(180deg,var(--deep) 0%,var(--mid) 60%,var(--acc) 93%,var(--hi) 100%);box-shadow:inset 10px 0 16px -6px rgba(255,255,255,.28),inset -10px 0 18px -6px rgba(0,0,0,.35)}
-/* one 3D language: raise = lit convex surface, glass = clear raised surface, well = recessed, knob/orb = spheres, cyl = shaded bar, pane = lifted panel */
-.raise{background-image:radial-gradient(farthest-corner at 32% 20%,rgba(255,255,255,.18),rgba(255,255,255,0) 50%),linear-gradient(180deg,rgba(255,255,255,.03),rgba(0,0,0,.24))!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.26),inset 0 -4px 10px rgba(0,0,0,.24),0 2px 4px rgba(0,0,0,.3),0 12px 26px -14px rgba(var(--accrgb),.5)!important}
-.raise:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -4px 10px rgba(0,0,0,.22),0 3px 6px rgba(0,0,0,.3),0 18px 36px -14px rgba(var(--accrgb),.7)!important}
-.glass{background-image:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.015) 55%,rgba(0,0,0,.14))!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.13),inset 0 -3px 8px rgba(0,0,0,.28),0 2px 3px rgba(0,0,0,.3),0 12px 26px -14px rgba(0,0,0,.75)!important}
-.glass:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 -3px 8px rgba(0,0,0,.24),0 3px 5px rgba(0,0,0,.3),0 16px 34px -14px rgba(var(--accrgb),.7)!important}
-.raise:active,.glass:active{box-shadow:inset 0 4px 12px rgba(0,0,0,.45),inset 0 -1px 0 rgba(255,255,255,.18)!important}
-.well{background-image:linear-gradient(180deg,rgba(0,0,0,.22),rgba(255,255,255,.04))!important;box-shadow:inset 0 3px 9px rgba(0,0,0,.5),inset 0 -1px 0 rgba(255,255,255,.14),0 1px 0 rgba(255,255,255,.06)!important}
-.knob,.orb{background-image:radial-gradient(circle at 35% 30%,rgba(255,255,255,.55),rgba(255,255,255,0) 42%),radial-gradient(circle at 50% 50%,rgba(0,0,0,0) 58%,rgba(0,0,0,.16))!important}
-.knob{box-shadow:0 4px 10px rgba(0,0,0,.45),0 1px 2px rgba(0,0,0,.3)!important}.orb{box-shadow:0 3px 8px rgba(0,0,0,.4)!important}
-.cyl{background-image:linear-gradient(90deg,rgba(255,255,255,.14),rgba(255,255,255,.02) 35%,rgba(0,0,0,.24))!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.22)!important}
-.pane{background-image:linear-gradient(160deg,rgba(255,255,255,.045),rgba(255,255,255,0) 45%)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.11),inset 0 -1px 0 rgba(0,0,0,.35),0 30px 60px -30px rgba(0,0,0,.85)!important}
-.lk .act.raise,.lk .act.glass{box-shadow:inset 0 1px 0 rgba(255,255,255,.12)!important}
-.orbit{animation:spin 90s linear infinite}.up{animation:unspin 90s linear infinite}
-.btn{position:relative;isolation:isolate;overflow:hidden;cursor:pointer;transition:transform .5s cubic-bezier(.2,1.2,.3,1),padding .5s cubic-bezier(.2,1.2,.3,1),box-shadow .5s}
-.btn::before{content:"";position:absolute;left:50%;top:50%;width:250%;aspect-ratio:1/1;z-index:-1;border-radius:50%;background:radial-gradient(circle,currentColor 0,transparent 62%);opacity:.22;transform:translate(-50%,-50%) scale(0);transition:transform .7s cubic-bezier(.2,.9,.2,1)}
-.btn:hover{transform:scale(1.04);box-shadow:0 16px 40px -14px rgba(var(--accrgb),.75)}
-.btn:hover::before{transform:translate(-50%,-50%) scale(1)}
-.btn:active{transform:scale(.97);transition-duration:.12s}
-.btn:focus-visible{outline:3px solid var(--lilac);outline-offset:4px}
-.ring{animation:ring 1.4s ease-out infinite}.enter{animation:enter .6s cubic-bezier(.2,.9,.2,1) both}
-@keyframes emanate{0%{transform:translate(-50%,-50%) scale(1) rotate(0);opacity:0;filter:blur(0)}8%{opacity:.75}55%{opacity:.38;filter:blur(.5px)}100%{transform:translate(-50%,-50%) scale(2.9) rotate(150deg);opacity:0;filter:blur(4px)}}
-.ripple{position:absolute;left:50%;top:50%;width:34%;aspect-ratio:1/1;border-radius:50%;opacity:0;pointer-events:none;animation:emanate 8s cubic-bezier(.22,.6,.35,1) infinite;background:conic-gradient(from 0deg,transparent 0 6%,currentColor 22%,transparent 38% 56%,currentColor 72%,transparent 88%);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 16px),rgba(0,0,0,.22) calc(100% - 7px),#000 calc(100% - 3px),#000 100%);mask:radial-gradient(farthest-side,transparent calc(100% - 16px),rgba(0,0,0,.22) calc(100% - 7px),#000 calc(100% - 3px),#000 100%)}
-@keyframes zin{from{opacity:0;transform:translateY(30vh) scale(.55);filter:blur(12px)}to{opacity:1;transform:none;filter:none}}@keyframes zdown{to{opacity:0;transform:translateY(30vh) scale(.55);filter:blur(12px)}}
-@keyframes zout{to{opacity:0;transform:scale(1.1);filter:blur(12px)}}@keyframes zback{from{opacity:0;transform:scale(1.1);filter:blur(12px)}to{opacity:1;transform:none;filter:none}}
-.zin{animation:zin .8s cubic-bezier(.2,1,.3,1) both}.zdown{animation:zdown .4s cubic-bezier(.6,0,.8,.4) both}.zout{animation:zout .4s cubic-bezier(.6,0,.8,.4) both}.zback{animation:zback .7s cubic-bezier(.2,1,.3,1) both}
-@keyframes bar{from{transform:scaleY(0)}}.bar{transform-origin:50% 100%;animation:bar .9s cubic-bezier(.2,1.1,.3,1) both}@keyframes fade{from{opacity:0}}
-.lk .act{opacity:.4;filter:grayscale(.7);cursor:not-allowed}.lk .act:hover{transform:none;box-shadow:none}.lk .act:hover::before{transform:translate(-50%,-50%) scale(0)}
-.pill{position:fixed;left:50%;bottom:28px;z-index:6;transform:translate(-50%,24px);opacity:0;filter:blur(8px);pointer-events:none;transition:opacity 1s,transform 1s cubic-bezier(.2,1,.3,1),filter 1s}.pill.on{opacity:1;transform:translate(-50%,0);filter:none}
-@keyframes nudge{30%{transform:translate(-50%,0) scale(1.1)}}.pill.nudge{animation:nudge .6s cubic-bezier(.2,1.4,.3,1)}
+.orbit{position:absolute;inset:0;animation:spin 90s linear infinite}
+.track{position:absolute;inset:0;border-radius:50%;border:1px dashed rgba(var(--lrgb),.18)}
+.up{position:relative;animation:unspin 90s linear infinite}
 @keyframes grav{0%,100%{translate:calc(var(--dx) * -3px) calc(var(--dy) * -3px)}50%{translate:calc(var(--dx) * 9px) calc(var(--dy) * 9px)}}
-.grav{animation:grav 11s ease-in-out infinite}
-.tiles{display:none}
-@media (max-width:720px){.solar{display:none!important}.tiles{display:flex!important}.hd{font-size:26px!important}.bigh{font-size:28px!important}}
-@media (max-width:560px){.pbar{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));height:auto!important}.pbar>div{min-width:0!important;height:64px}}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.grav{position:absolute;transform:translate(-50%,-50%);animation:grav 11s ease-in-out infinite}
+.node{flex-direction:column;gap:4px;width:clamp(60px,21cqw,96px);height:clamp(60px,21cqw,96px);padding:0;border-radius:50%;font-size:clamp(10px,3.9cqw,12px);font-weight:500;background:rgba(var(--bgrgb),.78);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.node svg{width:clamp(20px,7.5cqw,26px);height:clamp(20px,7.5cqw,26px)}
+.node.sel{background:var(--acc);border-color:transparent;color:var(--onacc);box-shadow:0 0 0 6px rgba(var(--accrgb),.16),0 12px 40px -8px rgba(var(--accrgb),.95)}
+.node.sel:not([aria-disabled=true]):hover{background:var(--acc)}
+.dot{position:absolute;z-index:2;width:10px;height:10px;border-radius:50%;background:currentColor;box-shadow:0 0 0 2px var(--bg),0 0 10px currentColor;pointer-events:none}
+.node-dot{top:calc(14.6% - 5px);right:calc(14.6% - 5px)}
+
+.tiles{display:none;flex:1 1 100%;flex-direction:column;gap:10px}
+.tile-sum{display:flex;align-items:center;gap:16px;padding:18px 20px;border-radius:20px;border:1px solid rgba(var(--accrgb),.4);background:radial-gradient(circle at 12% 0,rgba(var(--accrgb),.34),rgba(var(--bgrgb),.85) 70%);box-shadow:0 14px 40px -18px rgba(var(--accrgb),.7)}
+.tile-sum svg{width:30px;height:30px;color:var(--hi);flex:none}
+.tile-sum .w{font-family:var(--serif);font-size:32px;line-height:1}
+.tile-sum .t{font-family:var(--mono);font-size:12px;letter-spacing:.08em;color:var(--mute);margin-top:4px}
+.tile-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.tile{height:92px;border-radius:18px;flex-direction:column;gap:7px;padding:0 6px;font-size:13px;background:rgba(var(--bgrgb),.6)}
+.tile svg{width:24px;height:24px}
+.tile.sel{background:var(--acc);border-color:transparent;color:var(--onacc)}
+.tile.sel:not([aria-disabled=true]):hover{background:var(--acc)}
+.tile .dot{top:10px;right:11px;width:8px;height:8px;box-shadow:0 0 0 2px var(--bg),0 0 8px currentColor}
+
+.detail{flex:1 1 380px;min-width:0}
+.panel{display:flex;flex-direction:column;gap:20px;padding:clamp(20px,3vw,36px)}
+.panel .eyebrow{display:flex;align-items:center;gap:10px}
+.panel .eyebrow::before{content:"";width:18px;height:1px;background:var(--acc)}
+.panel .btn{align-self:flex-start}
+.row{display:flex;align-items:center;gap:clamp(18px,3vw,32px);flex-wrap:wrap}
+.cols{display:flex;gap:clamp(24px,4vw,44px);flex-wrap:wrap}
+.cap{margin-top:6px}
+
+@keyframes ring{from{transform:scale(.9);opacity:.8}to{transform:scale(1.55);opacity:0}}
+.wakebox{position:relative;width:clamp(132px,38vw,168px);aspect-ratio:1/1;flex:none}
+.pulse{position:absolute;inset:0;border-radius:50%;border:2px solid var(--acc);animation:ring 1s var(--ease) infinite}
+.wake{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;padding:0;flex-direction:column;gap:8px;font-weight:600;font-size:14px;letter-spacing:.1em;text-transform:uppercase;border:0;box-shadow:0 0 0 8px rgba(var(--accrgb),.12),0 16px 50px -12px rgba(var(--accrgb),.8)}
+.wake svg{width:38px;height:38px}
+.wake.off{background:var(--acc);color:var(--onacc)}
+.wake.waking{background:var(--deep);color:#fff}
+.wake.on{background:var(--ok);color:#06281a;box-shadow:0 0 0 8px rgba(110,231,168,.14),0 16px 50px -12px rgba(110,231,168,.55)}
+.wake:not([aria-disabled=true]):hover{transform:scale(1.03);box-shadow:0 0 0 12px rgba(var(--accrgb),.14),0 20px 60px -12px rgba(var(--accrgb),.95)}
+.wake.on:not([aria-disabled=true]):hover{box-shadow:0 0 0 12px rgba(110,231,168,.16),0 20px 60px -12px rgba(110,231,168,.7)}
+
+.accts{display:flex;flex-wrap:wrap;gap:10px}
+.acct{display:flex;align-items:center;gap:10px;padding:7px 14px 7px 7px;border-radius:12px;border:1px solid var(--line);background:var(--fill);font-size:14px;font-weight:500}
+.acct b{display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;transition:background-color .3s}
+.acct svg{width:15px;height:15px}
+
+.ringchart{width:clamp(132px,38vw,168px);height:auto;flex:none}
+.ringchart .t1{font-family:var(--serif);font-size:24px}
+.ringchart .t2{font-family:var(--mono);font-size:8px;letter-spacing:.14em;text-transform:uppercase}
+.facts{display:flex;flex-direction:column;gap:10px;font-size:14px;color:var(--mute)}
+.facts b{font-family:var(--mono);font-weight:500;font-size:15px;color:var(--text);margin-right:2px}
+.facts b.txt{font-family:inherit;font-weight:600;font-size:inherit;margin:0}
+.rated{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.rated .field{flex:0 1 auto}
+.rated .inp{max-width:180px}
+.notice{display:flex;flex-direction:column;gap:14px;padding:18px;border-radius:16px;border:1px solid rgba(var(--warnrgb),.4);background:rgba(var(--warnrgb),.07);color:#ffe0c0}
+.notice p{font-size:15px}
+.btns{display:flex;gap:10px;flex-wrap:wrap}
+.undo{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.undo span{font-size:14px;color:var(--mute)}
+
+/* power breakdown */
+.power{display:flex;flex-direction:column;gap:14px}
+.power-head{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px 16px}
+.pbar{display:flex;gap:6px}
+.seg-b{min-width:84px;display:flex;flex-direction:column;gap:10px;padding-top:2px;transition:flex-grow .5s var(--ease)}
+.seg-b i{display:block;height:6px;border-radius:3px}
+.seg-b .v{font-family:var(--mono);font-size:15px;font-weight:500;line-height:1.1;font-variant-numeric:tabular-nums}
+.seg-b .n{font-size:12px;color:var(--mute);line-height:1.2}
+.seg-b>div{overflow:hidden;white-space:nowrap;display:flex;flex-direction:column;gap:3px}
+.histbtn{align-self:center;margin-top:auto;flex:none;gap:8px;height:40px;padding:0 16px 0 18px;border-radius:999px;color:var(--hi)}
+.histbtn svg{transition:transform .25s var(--ease)}
+.histbtn:not([aria-disabled=true]):hover svg{transform:translateY(2px)}
+.histbtn.back:not([aria-disabled=true]):hover svg{transform:translateY(-2px)}
+
+/* ---------- Settings ---------- */
+.settings{display:flex;flex-direction:column;gap:32px;max-width:760px;padding:12px 0 40px}
+.settings .inp{max-width:420px;height:52px;font-size:17px}
+.themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:12px}
+.theme{height:auto;flex-direction:column;align-items:flex-start;gap:14px;padding:16px;border-radius:18px;border-width:1.5px;font-size:14px}
+.theme .sw3{display:flex}
+.theme .sw3 i{display:block;width:28px;height:28px;border-radius:50%;box-shadow:0 0 0 2px var(--bg)}
+.theme .sw3 i+i{margin-left:-8px}
+.theme[aria-pressed=true]{box-shadow:0 0 0 3px rgba(var(--accrgb),.2)}
+
+/* ---------- History ---------- */
+.hist{display:flex;flex-direction:column;gap:28px;padding:0 0 40px;transform-origin:50% 100%}
+.hist-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px}
+.hist-head .seg{width:360px;max-width:100%}
+.locked{min-height:300px;border-radius:24px;border:1px dashed rgba(var(--warnrgb),.45);background:rgba(var(--warnrgb),.05);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:32px;color:var(--warn)}
+.locked .t{font-family:var(--serif);font-size:30px;line-height:1.1;color:var(--text)}
+.locked p{color:rgba(255,224,196,.72);font-size:15px;max-width:40ch}
+.hist-body{display:flex;flex-wrap:wrap;gap:32px;align-items:stretch}
+.chart{flex:2 1 520px;min-width:0;display:flex;flex-direction:column;gap:10px}
+.bars{height:clamp(220px,38vh,340px);display:flex;align-items:flex-end;gap:4px;border-bottom:1px solid var(--line);background:repeating-linear-gradient(to top,transparent 0,transparent calc(25% - 1px),rgba(var(--lrgb),.07) calc(25% - 1px),rgba(var(--lrgb),.07) 25%)}
+.hbar{flex:1 1 0;min-width:0;border-radius:5px 5px 0 0;background-image:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0) 70%);transition:height .45s var(--ease),background-color .2s,filter .15s}
+.hbar:hover{filter:brightness(1.3)}
+.labels{display:flex;gap:4px}
+.labels div{flex:1 1 0;min-width:0;text-align:center;font-family:var(--mono);font-size:11px;color:var(--mute);white-space:nowrap}
+.verdict{flex:1 1 280px;display:flex;flex-direction:column;gap:14px;padding:26px;border-radius:24px;border-color:rgba(var(--accrgb),.3);background:linear-gradient(180deg,rgba(var(--accrgb),.16),rgba(var(--accrgb),.05))}
+.verdict .t{font-family:var(--serif);font-size:34px;line-height:1}
+.verdict p{font-size:15px;line-height:1.55}
+.verdict p+p{color:var(--mute)}
+
+/* ---------- Overlays ---------- */
+.pill{position:fixed;left:50%;bottom:24px;z-index:6;display:flex;align-items:center;justify-content:center;gap:10px;width:max-content;max-width:calc(100vw - 32px);padding:11px 18px;border-radius:12px;background:rgba(var(--bgrgb),.9);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid rgba(var(--warnrgb),.5);color:var(--warn);font-size:14px;text-align:center;transform:translate(-50%,14px);opacity:0;pointer-events:none;transition:opacity .22s,transform .3s var(--ease)}
+.pill svg{flex:none}
+.pill.on{opacity:1;transform:translate(-50%,0)}
+@keyframes nudge{30%{transform:translate(-50%,0) scale(1.07)}}
+.pill.nudge{animation:nudge .4s var(--spring)}
+.scrim{position:fixed;inset:0;z-index:7;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(var(--bgrgb),.62);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);animation:fade .18s both}
+.modal{width:100%;max-width:400px;padding:clamp(24px,6vw,34px);display:flex;flex-direction:column;gap:16px;border-color:rgba(var(--warnrgb),.4);background:linear-gradient(180deg,rgba(var(--warnrgb),.1),rgba(var(--bgrgb),.94) 60%)}
+.modal .display{font-size:clamp(30px,8vw,38px)}
+.modal .btns .btn{flex:1 1 120px}
+
+/* curtain: a colonnade drops over the login, the app swaps in behind it, then it drops away */
+.curtain{position:fixed;inset:0;z-index:5;overflow:hidden;pointer-events:none}
+.col{position:absolute;top:0;height:100%;transform:translateY(-101%);animation:curtain 1s both;background:linear-gradient(180deg,var(--deep) 0%,var(--mid) 70%,var(--acc) 96%,var(--hi) 100%);box-shadow:inset 1px 0 0 rgba(255,255,255,.1),inset -1px 0 0 rgba(0,0,0,.3)}
+@keyframes curtain{0%{transform:translateY(-101%);animation-timing-function:cubic-bezier(.25,.7,.25,1)}36%{transform:translateY(0);animation-timing-function:linear}64%{transform:translateY(0);animation-timing-function:cubic-bezier(.6,0,.9,.35)}100%{transform:translateY(101%)}}
+
+/* ---------- Motion ---------- */
+@keyframes fade{from{opacity:0}}
+@keyframes fadein{from{opacity:0}}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+.enter{animation:rise .3s var(--ease) backwards}
+.stag>*{animation:rise .36s var(--ease) backwards}
+.stag>:nth-child(2){animation-delay:.04s}.stag>:nth-child(3){animation-delay:.08s}.stag>:nth-child(4){animation-delay:.12s}.stag>:nth-child(5){animation-delay:.16s}.stag>:nth-child(6){animation-delay:.2s}.stag>:nth-child(n+7){animation-delay:.24s}
+@keyframes vin{from{opacity:0;transform:translateY(10px) scale(.99)}}
+@keyframes vout{to{opacity:0;transform:translateY(-8px) scale(1.01)}}
+@keyframes hin{from{opacity:0;transform:translateY(28px)}}
+@keyframes hout{to{opacity:0;transform:translateY(28px)}}
+.vin{animation:vin .3s var(--ease) backwards}.vout{animation:vout .2s cubic-bezier(.6,0,.8,.4) both}
+.hin{animation:hin .38s var(--ease) backwards}.hout{animation:hout .2s cubic-bezier(.6,0,.8,.4) both}
+@keyframes bar{from{transform:scaleY(0)}}.hbar{transform-origin:50% 100%;animation:bar .5s var(--ease) backwards}
+
+/* ---------- Small windows ---------- */
+@media (max-width:720px){.solar{display:none!important}.tiles{display:flex!important}.brand-name{font-size:28px}}
+@media (max-width:640px){
+  .brand{flex:1 1 auto}
+  .hdr-icons{order:2}
+  .hdr-toggles{order:3;flex:1 1 100%;display:grid;grid-template-columns:1fr 1fr}
+  .hdr-toggles .chip{justify-content:space-between;padding:0 8px 0 12px}
+  .hdr-icons .label{display:none}
+  .hdr-icons .btn{width:40px;padding:0}
+}
+@media (max-width:560px){
+  .pbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px}
+  .seg-b{min-width:0}
+  .hist-body{gap:20px}
+  .verdict{padding:22px}
+}
+@media (max-width:400px){
+  .stage.lk{padding-bottom:108px}
+  .bigsw{width:100%;max-width:176px}
+  .hdr-toggles .chip{font-size:13px;gap:8px}
+}
+@media (max-height:620px){.gate{gap:14px;padding-block:22px}.gate .rule{display:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <div id="app"></div>
 <template id="dc-template">
-<div style="{{ themeVars }} position: relative; min-height: 100vh; overflow: hidden; box-sizing: border-box; background: var(--bg); transition: background .6s; color: #f3eeff; font-family: Figtree, system-ui, sans-serif">
-<canvas ref="{{ cvRef }}" aria-hidden="true" style="position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: .9; filter: blur(1px); mask-image: linear-gradient(to bottom, transparent 0%, #000 30%, #000 70%, transparent 100%); -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 30%, #000 70%, transparent 100%)"></canvas>
-<div aria-hidden="true" style="position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse 70% 60% at 50% 45%, rgba(6,5,10,.5), rgba(6,5,10,.8))"></div>
-
-<div aria-hidden="true" style="position: fixed; inset: 0; overflow: hidden; pointer-events: none">
-<div style="position: absolute; inset: 0; opacity: {{ skyAlpha }}; transition: opacity .8s">
-<div class="blob" style="background: #ff5fa2; animation: d1 14s ease-in-out infinite"></div>
-<div class="blob" style="background: #4fc3ff; animation: d2 17s ease-in-out infinite"></div>
-<div class="blob" style="background: #8b6cff; animation: d3 12s ease-in-out infinite"></div>
-<div class="blob" style="background: #ffb347; opacity: .5; animation: d4 19s ease-in-out infinite"></div>
+<div class="app" style="{{ themeVars }}">
+<canvas class="bg-model" ref="{{ cvRef }}" aria-hidden="true" style="opacity: {{ modelAlpha }}"></canvas>
+<div class="bg-veil" aria-hidden="true"></div>
+<div class="bg-fx" aria-hidden="true">
+<div class="glows" style="opacity: {{ skyAlpha }}"><div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div></div>
+<canvas class="bg-dots" ref="{{ dotRef }}"></canvas>
 </div>
-<canvas ref="{{ dotRef }}" style="position: absolute; inset: 0; width: 100%; height: 100%"></canvas>
-</div>
+<div class="bg-grain" aria-hidden="true"></div>
 
 <sc-if value="{{ showLogin }}" hint-placeholder-val="{{ true }}">
-<div style="position: relative; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box">
-<form class="enter pane" onSubmit="{{ login }}" style="width: 100%; max-width: 420px; background: rgba(22,13,46,.62); backdrop-filter: blur(24px); border: 1px solid rgba(var(--lrgb),.25); border-radius: 32px; padding: clamp(28px, 7vw, 44px) clamp(22px, 6vw, 40px); box-sizing: border-box; display: flex; flex-direction: column; gap: 18px">
-<h1 style="margin: 0 0 6px; font-family: Unbounded, sans-serif; font-weight: 800; font-size: clamp(34px, 9vw, 44px); line-height: 1; letter-spacing: -0.03em">Hey,<br>welcome back.</h1>
-<p style="margin: 0 0 8px; color: #d9ccf5; font-size: 16px">Sign in to your Raspberry Pi.</p>
-<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #d9ccf5">Username
-<input class="well" type="text" value="admin" style="height: 50px; border-radius: 16px; border: 1px solid rgba(var(--lrgb),.25); background: rgba(255,255,255,.06); color: #f3eeff; padding: 0 16px; font-size: 16px; font-family: inherit"></label>
-<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #d9ccf5">Password
-<input class="well" type="password" value="password" style="height: 50px; border-radius: 16px; border: 1px solid rgba(var(--lrgb),.25); background: rgba(255,255,255,.06); color: #f3eeff; padding: 0 16px; font-size: 16px; font-family: inherit"></label>
-<button class="btn raise" type="submit" style="height: 56px; margin-top: 6px; border: 0; border-radius: 999px; background: #f3eeff; color: #2a1650; font-family: Unbounded, sans-serif; font-weight: 700; font-size: 16px">Sign in</button>
+<div class="stage {{ lockClass }}">
+<form class="enter card gate stag" onSubmit="{{ login }}">
+<div class="gate-mark"><svg class="mark lg" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9.5" cy="16" r="6.4"></circle><circle cx="22.5" cy="16" r="6.4"></circle><path d="M13.7 22.6 16 26l2.3-3.4"></path><path d="M4.5 7.5 8.6 9.6M27.5 7.5l-4.1 2.1"></path><circle cx="9.5" cy="16" r="2" fill="currentColor" stroke="none"></circle><circle cx="22.5" cy="16" r="2" fill="currentColor" stroke="none"></circle></svg><span class="eyebrow">Athena · Home server</span></div>
+<h1 class="display">Welcome <em>back.</em></h1>
+<p class="lede">Sign in to your Raspberry Pi.</p>
+<label class="field">Username
+<input type="text" value="admin"></label>
+<label class="field">Password
+<input type="password" value="password"></label>
+<button class="btn primary lg" type="submit">Sign in</button>
+<div class="rule" aria-hidden="true"></div>
 </form>
 </div>
 </sc-if>
 
 <sc-if value="{{ showMaster }}" hint-placeholder-val="{{ false }}">
-<div style="position: relative; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box">
-<form class="enter pane" onSubmit="{{ unlock }}" style="width: 100%; max-width: 420px; background: rgba(40,18,30,.78); backdrop-filter: blur(24px); border: 1px solid #ffb38a; border-radius: 32px; padding: clamp(28px, 7vw, 44px) clamp(22px, 6vw, 40px); box-sizing: border-box; display: flex; flex-direction: column; gap: 18px">
-<svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#ffb38a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="3"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path><circle cx="12" cy="16" r="1.4"></circle></svg>
-<h1 style="margin: 0; font-family: Unbounded, sans-serif; font-weight: 800; font-size: 34px; line-height: 1.05; letter-spacing: -0.03em">The Pi is locked down.</h1>
-<p style="margin: 0; color: #f0d3c2; font-size: 16px">Your login worked. Enter the master password to get in.</p>
-<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #f0d3c2">Master password
-<input class="well" type="password" style="height: 50px; border-radius: 16px; border: 1px solid #a86a4c; background: rgba(255,255,255,.05); color: #f3eeff; padding: 0 16px; font-size: 16px; font-family: inherit"></label>
-<button class="btn raise" type="submit" style="height: 56px; border: 0; border-radius: 999px; background: #ffb38a; color: #3a1a0a; font-family: Unbounded, sans-serif; font-weight: 700; font-size: 16px">Unlock</button>
-<p style="margin: 0; font-size: 13px; color: #d8b3a0; text-align: center">After 5 wrong tries, the Pi blocks sign-ins for an hour.</p>
+<div class="stage {{ lockClass }}">
+<form class="enter card gate warn stag" onSubmit="{{ unlock }}">
+<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--warn)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="3"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path><circle cx="12" cy="16" r="1.4"></circle></svg>
+<h1 class="display">The Pi is <em style="color: var(--warn)">locked down.</em></h1>
+<p class="lede">Your login worked. Enter the master password to get in.</p>
+<label class="field">Master password
+<input type="password"></label>
+<button class="btn warn lg" type="submit">Unlock</button>
+<p class="lede" style="font-size: 13px">After 5 wrong tries, the Pi blocks sign-ins for an hour.</p>
 </form>
 </div>
 </sc-if>
 
-<sc-if value="{{ showDrip }}" hint-placeholder-val="{{ false }}">
-<div aria-hidden="true" style="position: fixed; inset: 0; z-index: 5; overflow: hidden; pointer-events: none">
-<sc-for list="{{ drips }}" as="d" hint-placeholder-count="18">
-<div class="drip" style="left: {{ d.l }}; width: {{ d.w }}; animation-delay: {{ d.d }}"></div>
+<sc-if value="{{ showCurtain }}" hint-placeholder-val="{{ false }}">
+<div class="curtain" aria-hidden="true">
+<sc-for list="{{ cols }}" as="d" hint-placeholder-count="18">
+<div class="col" style="left: {{ d.l }}; width: {{ d.w }}; animation-delay: {{ d.d }}"></div>
 </sc-for>
 </div>
 </sc-if>
 
 <sc-if value="{{ showApp }}" hint-placeholder-val="{{ false }}">
-<div aria-hidden="true" style="position: absolute; inset: 0; overflow: hidden; pointer-events: none">
-<svg width="100%" height="100%" style="position: absolute; inset: 0; opacity: .14; mix-blend-mode: overlay"><filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"></feTurbulence></filter><rect width="100%" height="100%" filter="url(#grain)"></rect></svg><sc-if value="{{ showApp }}" hint-placeholder-val="{{ false }}"><div style="position: absolute; inset: 0; background: radial-gradient(800px 500px at calc(50% - 256px) 300px, rgba(var(--accrgb),.12), transparent 70%)"></div></sc-if>
-</div>
-<div class="{{ lockClass }}" style="position: relative; max-width: 1600px; min-height: 100vh; box-sizing: border-box; margin: 0 auto; padding: clamp(16px, 3vh, 28px) clamp(16px, 3vw, 40px) clamp(16px, 3vh, 32px); display: flex; flex-direction: column; gap: clamp(14px, 2.6vh, 28px)">
+<div class="shell {{ lockClass }}">
 
-<header style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between">
-<h1 class="hd" style="margin: 0; font-family: Unbounded, sans-serif; font-weight: 800; font-size: 30px; letter-spacing: -0.03em">{{ siteName }}</h1>
-<div style="display: flex; gap: 12px; flex-wrap: wrap">
-<button class="btn act glass" type="button" onClick="{{ toggleHole }}" aria-disabled="{{ lockdown }}" aria-pressed="{{ hole }}" style="height: 48px; padding: 0 8px 0 18px; border-radius: 999px; border: 1px solid {{ holeEdge }}; background: transparent; color: #f3eeff; font-family: inherit; font-weight: 600; font-size: 15px; display: flex; align-items: center; gap: 12px">Pi-hole
-<span class="well" style="width: 52px; height: 32px; border-radius: 999px; background: {{ holeTrack }}; position: relative; display: block; transition: background .4s"><span class="knob" style="position: absolute; top: 4px; left: {{ holeKnob }}; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: left .45s cubic-bezier(.2,1.2,.3,1)"></span></span></button>
-<button class="btn glass" type="button" onClick="{{ toggleLock }}" aria-pressed="{{ lockdown }}" style="height: 48px; padding: 0 8px 0 18px; border-radius: 999px; border: 1px solid {{ lockEdge }}; background: {{ lockBg }}; color: {{ lockFg }}; font-family: inherit; font-weight: 600; font-size: 15px; display: flex; align-items: center; gap: 12px">Lockdown
-<span class="well" style="width: 52px; height: 32px; border-radius: 999px; background: {{ lockTrack }}; position: relative; display: block; transition: background .4s"><span class="knob" style="position: absolute; top: 4px; left: {{ lockKnob }}; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: left .45s cubic-bezier(.2,1.2,.3,1); display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2a1650" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0"></path></svg></span></span></button>
-<button class="btn glass" type="button" onClick="{{ toggleSettings }}" aria-pressed="{{ showSettings }}" aria-label="Settings" style="width: 48px; height: 48px; border-radius: 50%; border: 1px solid rgba(var(--lrgb),.3); background: {{ gearBg }}; color: #f3eeff; display: flex; align-items: center; justify-content: center">
-<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: rotate({{ gearRot }}); transition: transform .7s cubic-bezier(.2,1.2,.3,1)"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg></button>
-<button class="btn glass" type="button" onClick="{{ logout }}" style="height: 48px; padding: 0 20px; border-radius: 999px; border: 1px solid rgba(var(--lrgb),.3); background: transparent; color: #f3eeff; font-family: inherit; font-weight: 600; font-size: 15px">Sign out</button>
+<header class="top">
+<div class="brand">
+<svg class="mark" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9.5" cy="16" r="6.4"></circle><circle cx="22.5" cy="16" r="6.4"></circle><path d="M13.7 22.6 16 26l2.3-3.4"></path><path d="M4.5 7.5 8.6 9.6M27.5 7.5l-4.1 2.1"></path><circle cx="9.5" cy="16" r="2" fill="currentColor" stroke="none"></circle><circle cx="22.5" cy="16" r="2" fill="currentColor" stroke="none"></circle></svg>
+<div style="min-width: 0"><h1 class="brand-name">{{ siteName }}</h1><div class="eyebrow">Raspberry Pi 5</div></div>
+</div>
+<div class="hdr-toggles">
+<button class="btn act chip" type="button" onClick="{{ toggleHole }}" aria-disabled="{{ lockdown }}" aria-pressed="{{ hole }}">Pi-hole<span class="sw"><i></i></span></button>
+<button class="btn chip lock" type="button" onClick="{{ toggleLock }}" aria-pressed="{{ lockdown }}">Lockdown<span class="sw"><i><svg viewBox="0 0 24 24" fill="none" stroke="#1b0e3a" stroke-width="3" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0"></path></svg></i></span></button>
+</div>
+<div class="hdr-icons">
+<button class="btn icon" type="button" onClick="{{ toggleSettings }}" aria-pressed="{{ showSettings }}" aria-label="Settings">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: rotate({{ gearRot }}); transition: transform .45s var(--ease)"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg></button>
+<button class="btn" type="button" onClick="{{ logout }}" aria-label="Sign out"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><path d="m16 17 5-5-5-5M21 12H9"></path></svg><span class="label">Sign out</span></button>
 </div>
 </header>
 
 <sc-if value="{{ showSettings }}" hint-placeholder-val="{{ false }}">
-<section class="{{ setFx }}" style="display: flex; flex-direction: column; gap: 36px; max-width: 760px; padding: 12px 0 40px">
-<h2 style="margin: 0; font-family: Unbounded, sans-serif; font-weight: 800; font-size: 44px; letter-spacing: -0.03em">Settings</h2>
-<label style="display: flex; flex-direction: column; gap: 10px; font-size: 16px; font-weight: 600">Dashboard name
-<input class="well" type="text" value="{{ siteName }}" onChange="{{ setName }}" readonly="{{ lockdown }}" maxlength="32" style="height: 56px; max-width: 420px; border-radius: 16px; border: 1px solid rgba(var(--lrgb),.3); background: rgba(255,255,255,.06); color: #f3eeff; padding: 0 18px; font-size: 18px; font-family: inherit">
-<span style="font-weight: 400; font-size: 14px; color: #d9ccf5">Shown at the top of the dashboard.</span></label>
+<section class="{{ setFx }} settings stag">
+<div><div class="eyebrow" style="margin-bottom: 10px">Preferences</div><h2 class="display" style="font-size: clamp(40px, 6vw, 64px)">Settings</h2></div>
+<label class="field" style="font-size: 15px; color: var(--text); font-weight: 500">Dashboard name
+<input class="inp act" type="text" value="{{ siteName }}" onChange="{{ setName }}" readonly="{{ lockdown }}" maxlength="32">
+<span style="font-weight: 400; font-size: 13px; color: var(--mute)">Shown at the top of the dashboard.</span></label>
 <div style="display: flex; flex-direction: column; gap: 14px">
-<div style="font-size: 16px; font-weight: 600">Colour scheme</div>
-<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<div style="font-size: 15px; font-weight: 500">Colour scheme</div>
+<div class="themes">
 <sc-for list="{{ themes }}" as="t" hint-placeholder-count="4">
-<button class="btn act glass" type="button" onClick="{{ t.pick }}" aria-disabled="{{ lockdown }}" aria-pressed="{{ t.on }}" style="width: 150px; padding: 16px; border-radius: 24px; border: 2px solid {{ t.edge }}; background: {{ t.panel }}; color: #f3eeff; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; font-family: inherit; font-size: 15px; font-weight: 600">
-<span style="display: flex"><span class="orb" style="width: 36px; height: 36px; border-radius: 50%; background: {{ t.acc }}"></span><span class="orb" style="width: 36px; height: 36px; border-radius: 50%; margin-left: -10px; background: {{ t.hi }}"></span><span class="orb" style="width: 36px; height: 36px; border-radius: 50%; margin-left: -10px; background: {{ t.deep }}"></span></span>{{ t.name }}</button>
+<button class="btn act theme" type="button" onClick="{{ t.pick }}" aria-disabled="{{ lockdown }}" aria-pressed="{{ t.on }}" style="border-color: {{ t.edge }}; background-color: {{ t.panel }}">
+<span class="sw3"><i style="background: {{ t.acc }}"></i><i style="background: {{ t.hi }}"></i><i style="background: {{ t.deep }}"></i></span>{{ t.name }}</button>
 </sc-for>
 </div>
 </div>
-<button class="btn raise" type="button" onClick="{{ toggleSettings }}" style="align-self: flex-start; height: 52px; padding: 0 26px; border-radius: 999px; border: 0; background: var(--acc); color: var(--onacc); font-family: Unbounded, sans-serif; font-weight: 700; font-size: 15px">Back to dashboard</button>
+<button class="btn primary lg" type="button" onClick="{{ toggleSettings }}" style="align-self: flex-start">Back to dashboard</button>
 </section>
 </sc-if>
 
 <sc-if value="{{ showDash }}" hint-placeholder-val="{{ true }}">
-<div class="{{ dashFx }}" style="flex: 1 1 auto; display: flex; flex-direction: column; gap: clamp(14px, 2.6vh, 28px)">
+<div class="{{ dashFx }} dash">
 
-<div style="flex: 1 1 auto; display: flex; flex-wrap: wrap; gap: clamp(20px, 3vw, 48px); align-items: center">
+<div class="main">
 
-<div class="solar" style="flex: 1 1 460px; min-width: 0; display: flex; justify-content: center">
-<div style="position: relative; container-type: inline-size; width: min(calc(100% - 104px), clamp(220px, calc(100vh - 440px), 660px)); margin: 52px; aspect-ratio: 1 / 1">
-<canvas ref="{{ vizRef }}" aria-hidden="true" style="position: absolute; left: -8%; top: -8%; width: 116%; height: 116%; pointer-events: none"></canvas>
-<div style="position: absolute; left: 50%; top: 50%; width: 34%; aspect-ratio: 1 / 1; transform: translate(-50%,-50%); border-radius: 50%; background: radial-gradient(circle at 35% 30%, var(--hi), var(--deep) 70%); box-shadow: inset 0 1px 0 rgba(255,255,255,.28), inset 0 -10px 22px rgba(0,0,0,.28), 0 0 70px rgba(var(--accrgb),.45); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: min(4px, 1.2cqw); text-align: center; white-space: nowrap">
-<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" style="width: min(34px, 10cqw); height: min(34px, 10cqw)"><rect x="5" y="5" width="14" height="14" rx="2"></rect><rect x="9" y="9" width="6" height="6"></rect><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"></path></svg>
-<div style="font-family: Unbounded, sans-serif; font-weight: 700; font-size: min(20px, 6cqw)">{{ totalW }}</div>
-<div style="font-size: clamp(10px, 4.2cqw, 13px); color: #efe6ff">{{ cpuTemp }}</div>
+<div class="solar">
+<div class="orb">
+<canvas class="viz" ref="{{ vizRef }}" aria-hidden="true"></canvas>
+<div class="core">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"></rect><rect x="9" y="9" width="6" height="6"></rect><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"></path></svg>
+<div class="w">{{ totalW }}</div>
+<div class="t">{{ cpuTemp }}</div>
 </div>
-<div class="orbit" style="position: absolute; inset: 0">
+<div class="orbit">
+<div class="track" aria-hidden="true"></div>
 <sc-for list="{{ nodes }}" as="n" hint-placeholder-count="6">
-<div class="grav" style="position: absolute; left: {{ n.x }}; top: {{ n.y }}; transform: translate(-50%,-50%); --dx: {{ n.gx }}; --dy: {{ n.gy }}; animation-delay: {{ n.gd }}">
-<div class="up" style="position: relative"><span aria-hidden="true" style="position: absolute; z-index: 2; top: calc(14.6% - 7px); right: calc(14.6% - 7px); width: 14px; height: 14px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--bg); background: {{ n.dot }}; box-shadow: 0 2px 6px rgba(0,0,0,.45); pointer-events: none"></span>
-<button class="btn {{ n.skin }}" type="button" onClick="{{ n.pick }}" aria-label="{{ n.label }}" style="width: clamp(60px, 21cqw, 96px); height: clamp(60px, 21cqw, 96px); border-radius: 50%; border: 2px solid {{ n.edge }}; background: {{ n.bg }}; color: {{ n.fg }}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-family: inherit; font-size: clamp(10px, 3.9cqw, 12px); font-weight: 600; white-space: nowrap">
-
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width: clamp(20px, 7.5cqw, 26px); height: clamp(20px, 7.5cqw, 26px)"><path d="{{ n.icon }}"></path></svg>{{ n.short }}</button>
+<div class="grav" style="left: {{ n.x }}; top: {{ n.y }}; --dx: {{ n.gx }}; --dy: {{ n.gy }}; animation-delay: {{ n.gd }}">
+<div class="up"><span class="dot node-dot" aria-hidden="true" style="color: {{ n.dot }}"></span>
+<button class="btn node {{ n.cls }}" type="button" onClick="{{ n.pick }}" aria-label="{{ n.label }}">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ n.icon }}"></path></svg>{{ n.short }}</button>
 </div>
 </div>
 </sc-for>
@@ -176,192 +412,194 @@ input:focus{outline:2px solid var(--acc);outline-offset:2px}
 </div>
 </div>
 
-<div class="tiles" style="flex: 1 1 100%; flex-direction: column; gap: 12px">
-<div style="display: flex; align-items: center; gap: 16px; padding: 18px 20px; border-radius: 28px; background: radial-gradient(circle at 18% 20%, var(--hi), var(--deep) 75%); box-shadow: inset 0 1px 0 rgba(255,255,255,.28), inset 0 -10px 22px rgba(0,0,0,.28), 0 14px 40px -16px rgba(var(--accrgb),.6)">
-<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"></rect><rect x="9" y="9" width="6" height="6"></rect><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"></path></svg>
-<div style="display: flex; flex-direction: column; gap: 2px"><div style="font-family: Unbounded, sans-serif; font-weight: 700; font-size: 24px">{{ totalW }}</div><div style="font-size: 14px; color: #efe6ff">{{ cpuTemp }}</div></div>
+<div class="tiles">
+<div class="tile-sum">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"></rect><rect x="9" y="9" width="6" height="6"></rect><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"></path></svg>
+<div><div class="w">{{ totalW }}</div><div class="t">{{ cpuTemp }}</div></div>
 </div>
-<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+<div class="tile-grid">
 <sc-for list="{{ nodes }}" as="n" hint-placeholder-count="6">
-<button class="btn {{ n.skin }}" type="button" onClick="{{ n.pick }}" aria-label="{{ n.label }}" style="height: 92px; border-radius: 24px; border: 2px solid {{ n.edge }}; background: {{ n.bg }}; color: {{ n.fg }}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-family: inherit; font-size: 13px; font-weight: 600">
-<span aria-hidden="true" style="position: absolute; top: 10px; right: 12px; width: 10px; height: 10px; border-radius: 50%; background: {{ n.dot }}"></span>
-<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ n.icon }}"></path></svg>{{ n.short }}</button>
+<button class="btn tile {{ n.cls }}" type="button" onClick="{{ n.pick }}" aria-label="{{ n.label }}">
+<span class="dot" aria-hidden="true" style="color: {{ n.dot }}"></span>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ n.icon }}"></path></svg>{{ n.short }}</button>
 </sc-for>
 </div>
 </div>
 
-<div style="flex: 1 1 380px; min-width: 0">
+<div class="detail">
 
 <sc-if value="{{ selPc }}" hint-placeholder-val="{{ true }}">
-<section class="enter" style="display: flex; flex-direction: column; gap: 22px">
-<h2 class="bigh" style="margin: 0; font-family: Unbounded, sans-serif; font-weight: 700; font-size: 34px; letter-spacing: -0.03em; line-height: 1.05">{{ pcHeadline }}</h2>
-<p style="margin: 0; color: #d9ccf5; font-size: 16px; max-width: 46ch">Desktop PC at {{ pcIp }}. Waking sends a magic packet over your network.</p>
-<div style="display: flex; align-items: center; gap: 28px; flex-wrap: wrap">
-<div style="position: relative; width: 168px; height: 168px">
-<sc-if value="{{ pcWaking }}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" class="ring" style="position: absolute; inset: 0; border-radius: 50%; border: 3px solid var(--acc)"></span></sc-if>
-<button class="btn act raise" type="button" onClick="{{ wake }}" aria-disabled="{{ lockdown }}" style="position: absolute; inset: 0; border-radius: 50%; border: 0; background: {{ wakeBg }}; color: {{ wakeFg }}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; font-family: Unbounded, sans-serif; font-weight: 700; font-size: 16px; transition: background .5s">
-<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 2v10"></path><path d="M6.3 6.3a8 8 0 1 0 11.4 0"></path></svg>{{ wakeLabel }}</button>
+<section class="enter card panel stag">
+<div class="eyebrow">Desktop PC</div>
+<h2 class="display">{{ pcHeadline }}</h2>
+<p class="lede">Desktop PC at {{ pcIp }}. Waking sends a magic packet over your network.</p>
+<div class="row">
+<div class="wakebox">
+<sc-if value="{{ pcWaking }}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" class="pulse"></span></sc-if>
+<button class="btn act wake {{ pcCls }}" type="button" onClick="{{ wake }}" aria-disabled="{{ lockdown }}">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 2v10"></path><path d="M6.3 6.3a8 8 0 1 0 11.4 0"></path></svg>{{ wakeLabel }}</button>
 </div>
-<div style="display: flex; flex-direction: column; gap: 4px">
-<div style="font-family: Unbounded, sans-serif; font-weight: 700; font-size: 44px">{{ pcWText }}</div>
-<div style="color: #d9ccf5; font-size: 15px">drawn from the wall right now</div>
+<div>
+<div class="stat">{{ pcWText }}</div>
+<div class="eyebrow cap" style="display: block">drawn from the wall right now</div>
 </div>
 </div>
 </section>
 </sc-if>
 
 <sc-if value="{{ selMcp }}" hint-placeholder-val="{{ false }}">
-<section class="enter" style="display: flex; flex-direction: column; gap: 22px">
-<h2 class="bigh" style="margin: 0; font-family: Unbounded, sans-serif; font-weight: 700; font-size: 34px; letter-spacing: -0.03em; line-height: 1.05">{{ mcpHeadline }}</h2>
-<p style="margin: 0; color: #d9ccf5; font-size: 16px; max-width: 46ch">The Gmail MCP server your agents use. It runs as the [gmail-mcp] service on Ubuntu, and the Pi checks on it every 10 seconds.</p>
-<button class="btn act well" type="button" onClick="{{ toggleMcp }}" aria-disabled="{{ lockdown }}" aria-pressed="{{ mcpOn }}" style="align-self: flex-start; width: 220px; height: 84px; border-radius: 999px; border: 0; background: {{ mcpTrack }}; font-family: Unbounded, sans-serif; font-weight: 700; font-size: 16px; color: #fff; transition: background .5s">
-<span class="knob" style="position: absolute; top: 8px; left: {{ mcpKnob }}; width: 68px; height: 68px; border-radius: 50%; background: #fff; transition: left .5s cubic-bezier(.2,1.2,.3,1); display: flex; align-items: center; justify-content: center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#2a1650" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 2v10"></path><path d="M6.3 6.3a8 8 0 1 0 11.4 0"></path></svg></span>
-<span style="position: absolute; top: 50%; transform: translateY(-50%); left: {{ mcpTextX }}">{{ mcpSwitch }}</span></button>
-<div style="display: flex; flex-wrap: wrap; gap: 12px">
+<section class="enter card panel stag">
+<div class="eyebrow">Mail MCP</div>
+<h2 class="display">{{ mcpHeadline }}</h2>
+<p class="lede">The Gmail MCP server your agents use. It runs as the [gmail-mcp] service on Ubuntu, and the Pi checks on it every 10 seconds.</p>
+<button class="btn act bigsw {{ mcpCls }}" type="button" onClick="{{ toggleMcp }}" aria-disabled="{{ lockdown }}" aria-pressed="{{ mcpOn }}">
+<span class="lbl">{{ mcpSwitch }}</span>
+<span class="knob"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 2v10"></path><path d="M6.3 6.3a8 8 0 1 0 11.4 0"></path></svg></span></button>
+<div class="accts">
 <sc-for list="{{ accounts }}" as="a" hint-placeholder-count="4">
-<div class="glass" style="display: flex; align-items: center; gap: 10px; padding: 10px 16px 10px 10px; border-radius: 999px; background: rgba(255,255,255,.07)">
-<span class="raise" style="width: 36px; height: 36px; border-radius: 50%; background: {{ a.bg }}; display: flex; align-items: center; justify-content: center; transition: background .5s"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="m3 7 9 6 9-6"></path></svg></span>
-<span style="font-size: 15px; font-weight: 600">{{ a.label }}</span>
-</div>
+<div class="acct"><b style="background-color: {{ a.bg }}"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="m3 7 9 6 9-6"></path></svg></b>{{ a.label }}</div>
 </sc-for>
 </div>
-<button class="btn act glass" type="button" onClick="{{ restartMcp }}" aria-disabled="{{ lockdown }}" style="align-self: flex-start; height: 48px; padding: 0 22px; border-radius: 999px; border: 1px solid rgba(var(--lrgb),.3); background: transparent; color: #f3eeff; font-family: inherit; font-weight: 600; font-size: 15px">Restart service</button>
+<button class="btn act" type="button" onClick="{{ restartMcp }}" aria-disabled="{{ lockdown }}">Restart service</button>
 </section>
 </sc-if>
 
 <sc-if value="{{ selHole }}" hint-placeholder-val="{{ false }}">
-<section class="enter" style="display: flex; flex-direction: column; gap: 22px">
-<h2 class="bigh" style="margin: 0; font-family: Unbounded, sans-serif; font-weight: 700; font-size: 34px; letter-spacing: -0.03em; line-height: 1.05">{{ holeHeadline }}</h2>
-<p style="margin: 0; color: #d9ccf5; font-size: 16px; max-width: 46ch">Pi-hole blocks ads and trackers for every device on your network. Turn it off if a site breaks.</p>
-<button class="btn act well" type="button" onClick="{{ toggleHole }}" aria-disabled="{{ lockdown }}" aria-pressed="{{ hole }}" style="align-self: flex-start; width: 220px; height: 84px; border-radius: 999px; border: 0; background: {{ holeBig }}; font-family: Unbounded, sans-serif; font-weight: 700; font-size: 16px; color: #fff; transition: background .5s">
-<span class="knob" style="position: absolute; top: 8px; left: {{ holeBigKnob }}; width: 68px; height: 68px; border-radius: 50%; background: #fff; transition: left .5s cubic-bezier(.2,1.2,.3,1); display: flex; align-items: center; justify-content: center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#2a1650" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"></path></svg></span>
-<span style="position: absolute; top: 50%; transform: translateY(-50%); left: {{ holeTextX }}">{{ holeSwitch }}</span></button>
-<div style="display: flex; gap: 36px; flex-wrap: wrap">
-<div><div style="font-family: Unbounded, sans-serif; font-weight: 700; font-size: 36px">{{ holeBlocked }}</div><div style="color: #d9ccf5; font-size: 15px">ads blocked today</div></div>
-<div><div style="font-family: Unbounded, sans-serif; font-weight: 700; font-size: 36px">{{ holePct }}</div><div style="color: #d9ccf5; font-size: 15px">of lookups blocked</div></div>
+<section class="enter card panel stag">
+<div class="eyebrow">Pi-hole</div>
+<h2 class="display">{{ holeHeadline }}</h2>
+<p class="lede">Pi-hole blocks ads and trackers for every device on your network. Turn it off if a site breaks.</p>
+<button class="btn act bigsw {{ holeCls }}" type="button" onClick="{{ toggleHole }}" aria-disabled="{{ lockdown }}" aria-pressed="{{ hole }}">
+<span class="lbl">{{ holeSwitch }}</span>
+<span class="knob"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"></path></svg></span></button>
+<div class="cols">
+<div><div class="stat">{{ holeBlocked }}</div><div class="eyebrow cap">ads blocked today</div></div>
+<div><div class="stat">{{ holePct }}</div><div class="eyebrow cap">of lookups blocked</div></div>
 </div>
 </section>
 </sc-if>
 
 <sc-if value="{{ selSd }}" hint-placeholder-val="{{ false }}">
-<section class="enter" style="display: flex; flex-direction: column; gap: 22px">
-<h2 class="bigh" style="margin: 0; font-family: Unbounded, sans-serif; font-weight: 700; font-size: 34px; letter-spacing: -0.03em; line-height: 1.05">{{ sdHeadline }}</h2>
-<p style="margin: 0; color: #d9ccf5; font-size: 16px; max-width: 46ch">This is an estimate. It compares how much has been written to the card with how much it's rated for, and watches the system log for card errors.</p>
-<div style="display: flex; align-items: center; gap: 28px; flex-wrap: wrap">
-<svg width="168" height="168" viewBox="0 0 120 120" role="img" aria-label="About 18 percent of rated write life used">
-<circle cx="60" cy="60" r="50" fill="none" stroke="rgba(var(--lrgb),.15)" stroke-width="12"></circle>
-<circle cx="60" cy="60" r="50" fill="none" style="stroke: var(--acc); transition: stroke-dasharray 1s cubic-bezier(.2,1,.3,1)" stroke-width="12" stroke-linecap="round" stroke-dasharray="{{ sdDash }}" transform="rotate(-90 60 60)"></circle>
-<text x="60" y="58" text-anchor="middle" fill="#f3eeff" font-family="Unbounded, sans-serif" font-weight="700" font-size="22">{{ sdWearText }}</text>
-<text x="60" y="76" text-anchor="middle" fill="#d9ccf5" font-family="Figtree, sans-serif" font-size="10">worn</text>
+<section class="enter card panel stag">
+<div class="eyebrow">SD card</div>
+<h2 class="display">{{ sdHeadline }}</h2>
+<p class="lede">This is an estimate. It compares how much has been written to the card with how much it's rated for, and watches the system log for card errors.</p>
+<div class="row">
+<svg class="ringchart" viewBox="0 0 120 120" role="img" aria-label="About 18 percent of rated write life used">
+<circle cx="60" cy="60" r="50" fill="none" stroke="rgba(var(--lrgb),.12)" stroke-width="6"></circle>
+<circle cx="60" cy="60" r="50" fill="none" style="stroke: var(--acc); transition: stroke-dasharray .6s cubic-bezier(.22,1,.36,1)" stroke-width="6" stroke-linecap="round" stroke-dasharray="{{ sdDash }}" transform="rotate(-90 60 60)"></circle>
+<text class="t1" x="60" y="62" text-anchor="middle" fill="#f5f2ff">{{ sdWearText }}</text>
+<text class="t2" x="60" y="77" text-anchor="middle" fill="#bdb0e0">worn</text>
 </svg>
-<div style="display: flex; flex-direction: column; gap: 12px; font-size: 15px">
-<div><strong style="font-size: 20px">{{ sdUsedText }}</strong> written since tracking started</div>
-<div><strong style="font-size: 20px">{{ sdLeftText }}</strong> left before it wears out</div>
-<div><strong style="font-size: 20px">{{ sdErrors }}</strong> card errors this week</div>
-<div><strong style="font-size: 20px">Writable</strong>, not stuck read-only</div>
+<div class="facts">
+<div><b>{{ sdUsedText }}</b> written since tracking started</div>
+<div><b>{{ sdLeftText }}</b> left before it wears out</div>
+<div><b>{{ sdErrors }}</b> card errors this week</div>
+<div><b class="txt">Writable</b>, not stuck read-only</div>
 </div>
 </div>
-<div style="display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap">
-<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #d9ccf5">Rated endurance (how much it can write before it wears out)
-<input class="act well" type="number" min="1" step="1" value="{{ sdRated }}" onChange="{{ setRated }}" readonly="{{ lockdown }}" style="height: 48px; width: 160px; border-radius: 14px; border: 1px solid rgba(var(--lrgb),.3); background: rgba(255,255,255,.06); color: #f3eeff; padding: 0 14px; font-size: 17px; font-family: inherit"></label>
-<div class="well" style="display: flex; padding: 4px; border-radius: 999px; background: rgba(255,255,255,.07)">
+<div class="rated">
+<label class="field">Rated endurance (how much it can write before it wears out)
+<input class="inp act" type="number" min="1" step="1" value="{{ sdRated }}" onChange="{{ setRated }}" readonly="{{ lockdown }}"></label>
+<div class="seg act" style="width: 130px">
 <sc-for list="{{ sdUnits }}" as="u" hint-placeholder-count="2">
-<button class="act {{ u.skin }}" type="button" onClick="{{ u.pick }}" aria-pressed="{{ u.on }}" aria-disabled="{{ lockdown }}" style="height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: {{ u.bg }}; color: {{ u.fg }}; font-family: inherit; font-weight: 700; font-size: 14px; cursor: pointer; transition: background .4s, color .4s">{{ u.name }}</button>
+<button class="{{ u.cls }}" type="button" onClick="{{ u.pick }}" aria-pressed="{{ u.on }}" aria-disabled="{{ lockdown }}">{{ u.name }}</button>
 </sc-for>
 </div>
 </div>
 <sc-if value="{{ sdIdle }}" hint-placeholder-val="{{ true }}">
-<button class="btn act glass" type="button" onClick="{{ askReset }}" aria-disabled="{{ lockdown }}" style="align-self: flex-start; height: 48px; padding: 0 22px; border-radius: 999px; border: 1px solid rgba(var(--lrgb),.3); background: transparent; color: #f3eeff; font-family: inherit; font-weight: 600; font-size: 15px">Reset wear tracking</button>
+<button class="btn act" type="button" onClick="{{ askReset }}" aria-disabled="{{ lockdown }}">Reset wear tracking</button>
 </sc-if>
 <sc-if value="{{ sdConfirm }}" hint-placeholder-val="{{ false }}">
-<div class="enter pane" style="display: flex; flex-direction: column; gap: 14px; padding: 20px; border-radius: 20px; border: 1px solid #ffb38a; background: rgba(255,179,138,.08)">
-<p style="margin: 0; font-size: 16px; color: #ffd2b8">Reset wear tracking to 0%? Do this only after swapping in a new card. You'll have 5 minutes to undo it.</p>
-<div style="display: flex; gap: 12px; flex-wrap: wrap">
-<button class="btn act raise" type="button" onClick="{{ doReset }}" aria-disabled="{{ lockdown }}" style="height: 48px; padding: 0 22px; border-radius: 999px; border: 0; background: #ffb38a; color: #3a1a0a; font-family: inherit; font-weight: 700; font-size: 15px">Reset to 0%</button>
-<button class="btn glass" type="button" onClick="{{ cancelReset }}" style="height: 48px; padding: 0 22px; border-radius: 999px; border: 1px solid rgba(var(--lrgb),.3); background: transparent; color: #f3eeff; font-family: inherit; font-weight: 600; font-size: 15px">Keep tracking</button>
+<div class="enter notice">
+<p>Reset wear tracking to 0%? Do this only after swapping in a new card. You'll have 5 minutes to undo it.</p>
+<div class="btns">
+<button class="btn act warn" type="button" onClick="{{ doReset }}" aria-disabled="{{ lockdown }}">Reset to 0%</button>
+<button class="btn" type="button" onClick="{{ cancelReset }}">Keep tracking</button>
 </div>
 </div>
 </sc-if>
 <sc-if value="{{ sdUndo }}" hint-placeholder-val="{{ false }}">
-<div class="enter" style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap">
-<button class="btn act raise" type="button" onClick="{{ undoReset }}" aria-disabled="{{ lockdown }}" style="height: 48px; padding: 0 18px 0 14px; border-radius: 999px; border: 0; background: var(--acc); color: var(--onacc); font-family: inherit; font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 8px">
-<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7v6h6"></path><path d="M3.5 13a9 9 0 1 0 2.6-7.4L3 8"></path></svg>Undo reset</button>
-<span style="font-size: 14px; color: #d9ccf5">Tracking was reset. Undo available for {{ undoLeft }}.</span>
+<div class="enter undo">
+<button class="btn act primary" type="button" onClick="{{ undoReset }}" aria-disabled="{{ lockdown }}">
+<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7v6h6"></path><path d="M3.5 13a9 9 0 1 0 2.6-7.4L3 8"></path></svg>Undo reset</button>
+<span>Tracking was reset. Undo available for {{ undoLeft }}.</span>
 </div>
 </sc-if>
 </section>
 </sc-if>
 
 <sc-if value="{{ selOther }}" hint-placeholder-val="{{ false }}">
-<section class="enter" style="display: flex; flex-direction: column; gap: 18px">
-<h2 class="bigh" style="margin: 0; font-family: Unbounded, sans-serif; font-weight: 700; font-size: 34px; letter-spacing: -0.03em; line-height: 1.05">{{ otherName }}</h2>
-<div style="font-family: Unbounded, sans-serif; font-weight: 700; font-size: 44px">{{ otherW }}</div>
-<p style="margin: 0; color: #d9ccf5; font-size: 16px; max-width: 46ch">Plug this device into a smart plug that reports power and its draw will show here.</p>
+<section class="enter card panel stag">
+<div class="eyebrow">Device</div>
+<h2 class="display">{{ otherName }}</h2>
+<div class="stat">{{ otherW }}</div>
+<p class="lede">Plug this device into a smart plug that reports power and its draw will show here.</p>
 </section>
 </sc-if>
 
 </div>
 </div>
 
-<section style="display: flex; flex-direction: column; gap: 14px">
-<div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px">
-<h2 style="margin: 0; font-family: Unbounded, sans-serif; font-weight: 700; font-size: 20px">Where the power goes</h2>
-<span style="color: #d9ccf5; font-size: 14px">Today so far: {{ todayKwh }}</span>
+<section class="power">
+<div class="power-head">
+<h2 class="eyebrow">Where the power goes</h2>
+<span class="eyebrow">Today so far: {{ todayKwh }}</span>
 </div>
-<div class="pbar" style="display: flex; height: 64px; border-radius: 20px; overflow: hidden; gap: 4px">
+<div class="pbar">
 <sc-for list="{{ bars }}" as="b" hint-placeholder-count="4">
-<div class="raise" style="flex: {{ b.grow }} 1 0; min-width: 84px; background: {{ b.bg }}; display: flex; flex-direction: column; justify-content: center; padding: 0 14px; transition: flex-grow .9s cubic-bezier(.2,1.1,.3,1); overflow: hidden; white-space: nowrap">
-<span style="font-weight: 700; font-size: 15px; color: {{ b.fg }}">{{ b.w }}</span><span style="font-size: 12px; color: {{ b.fg }}">{{ b.name }}</span>
+<div class="seg-b" style="flex: {{ b.grow }} 1 0"><i style="background-color: {{ b.bg }}"></i>
+<div><span class="v">{{ b.w }}</span><span class="n">{{ b.name }}</span></div>
 </div>
 </sc-for>
 </div>
 </section>
 
-<button class="btn glass" type="button" onClick="{{ openHist }}" aria-label="Show power history" style="align-self: center; margin-top: auto; flex: none; width: 56px; height: 56px; border-radius: 50%; border: 0; background: transparent; color: var(--lilac); display: flex; align-items: center; justify-content: center">
-<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v17M7 15l5 5 5-5"></path></svg></button>
+<button class="btn histbtn" type="button" onClick="{{ openHist }}" aria-label="Show power history">Power history
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v17M7 15l5 5 5-5"></path></svg></button>
 
 </div>
 </sc-if>
 
 <sc-if value="{{ showHist }}" hint-placeholder-val="{{ false }}">
-<section class="{{ histFx }}" style="display: flex; flex-direction: column; gap: 28px; padding: 0 0 40px; transform-origin: 50% 100%">
-<button class="btn glass" type="button" onClick="{{ closeHist }}" aria-label="Back to dashboard" style="align-self: center; width: 56px; height: 56px; border-radius: 50%; border: 0; background: transparent; color: var(--lilac); display: flex; align-items: center; justify-content: center">
-<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21V4M7 9l5-5 5 5"></path></svg></button>
-<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px">
-<h2 style="margin: 0; font-family: Unbounded, sans-serif; font-weight: 700; font-size: 44px; letter-spacing: -0.03em">Power history</h2>
-<div class="well" style="position: relative; display: flex; padding: 4px; border-radius: 999px; background: rgba(255,255,255,.07); width: 360px; max-width: 100%; box-sizing: border-box">
-<span class="raise" aria-hidden="true" style="position: absolute; top: 4px; bottom: 4px; left: calc(4px + {{ pillX }}); width: calc((100% - 8px) / 4); border-radius: 999px; background: var(--acc); transition: left .5s cubic-bezier(.2,1.2,.3,1)"></span>
+<section class="{{ histFx }} hist">
+<button class="btn histbtn back" type="button" onClick="{{ closeHist }}" aria-label="Back to dashboard">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21V4M7 9l5-5 5 5"></path></svg>Dashboard</button>
+<div class="hist-head">
+<div><div class="eyebrow" style="margin-bottom: 10px">Usage</div><h2 class="display" style="font-size: clamp(38px, 5.4vw, 60px)">Power history</h2></div>
+<div class="seg ranges" style="--i: {{ pillX }}">
+<span class="ind" aria-hidden="true"></span>
 <sc-for list="{{ ranges }}" as="r" hint-placeholder-count="4">
-<button type="button" onClick="{{ r.pick }}" aria-pressed="{{ r.on }}" style="position: relative; flex: 1; height: 40px; border: 0; background: transparent; color: {{ r.fg }}; font-family: inherit; font-weight: 600; font-size: 14px; cursor: pointer; transition: color .4s">{{ r.name }}</button>
+<button class="{{ r.cls }}" type="button" onClick="{{ r.pick }}" aria-pressed="{{ r.on }}">{{ r.name }}</button>
 </sc-for>
 </div>
 </div>
 <sc-if value="{{ lockdown }}" hint-placeholder-val="{{ false }}">
-<div class="zback" style="min-height: 340px; border-radius: 28px; border: 1px dashed rgba(255,179,138,.5); background: rgba(255,179,138,.06); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 32px">
-<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#ffb38a" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="3"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
-<div style="font-family: Unbounded, sans-serif; font-weight: 700; font-size: 22px">Power history is locked</div>
-<p style="margin: 0; color: #f0d3c2; font-size: 15px; max-width: 40ch">Turn off lockdown with the master password to see your charts.</p>
+<div class="vin locked">
+<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="3"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
+<div class="t">Power history is locked</div>
+<p>Turn off lockdown with the master password to see your charts.</p>
 </div>
 </sc-if>
 <sc-if value="{{ unlocked }}" hint-placeholder-val="{{ true }}">
-<div style="display: flex; flex-wrap: wrap; gap: 32px; align-items: stretch">
-<div style="flex: 2 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 8px">
-<div style="height: 340px; display: flex; align-items: flex-end; gap: 4px">
+<div class="hist-body">
+<div class="chart">
+<div class="bars">
 <sc-for list="{{ histBars }}" as="h" hint-placeholder-count="7">
-<div class="bar cyl" title="{{ h.tip }}" style="animation-delay: {{ h.delay }}; flex: 1 1 0; min-width: 0; height: {{ h.h }}; border-radius: 6px 6px 2px 2px; background: {{ h.bg }}; transition: height .8s cubic-bezier(.2,1.1,.3,1) {{ h.delay }}, background .4s"></div>
+<div class="hbar" title="{{ h.tip }}" style="animation-delay: {{ h.delay }}; transition-delay: {{ h.delay }}, 0s, 0s; height: {{ h.h }}; background-color: {{ h.bg }}"></div>
 </sc-for>
 </div>
-<div style="display: flex; gap: 4px">
+<div class="labels">
 <sc-for list="{{ histBars }}" as="h" hint-placeholder-count="7">
-<div style="flex: 1 1 0; min-width: 0; text-align: center; font-size: 12px; color: #d9ccf5; white-space: nowrap">{{ h.label }}</div>
+<div>{{ h.label }}</div>
 </sc-for>
 </div>
 </div>
-<div class="pane" style="flex: 1 1 280px; display: flex; flex-direction: column; gap: 14px; padding: 24px; border-radius: 24px; background: rgba(var(--accrgb),.12)">
-<div style="font-family: Unbounded, sans-serif; font-weight: 700; font-size: 24px">{{ verdict }}</div>
-<p style="margin: 0; font-size: 16px; line-height: 1.5">{{ insight1 }}</p>
-<p style="margin: 0; font-size: 16px; line-height: 1.5; color: #d9ccf5">{{ insight2 }}</p>
-<p style="margin: 0; font-size: 16px; line-height: 1.5; color: #d9ccf5">{{ insight3 }}</p>
+<div class="card verdict">
+<div class="t">{{ verdict }}</div>
+<p>{{ insight1 }}</p>
+<p>{{ insight2 }}</p>
+<p>{{ insight3 }}</p>
 </div>
 </div>
 </sc-if>
@@ -371,19 +609,19 @@ input:focus{outline:2px solid var(--acc);outline-offset:2px}
 </div>
 </sc-if>
 
-<div class="{{ pillClass }}" role="status" style="display: flex; align-items: center; gap: 10px; padding: 14px 22px; border-radius: 999px; background: rgba(60,30,24,.85); backdrop-filter: blur(16px); border: 1px solid #ffb38a; color: #ffd2b8; font-size: 15px; white-space: nowrap">
-<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>Lockdown is on. Controls are locked.</div>
+<div class="{{ pillClass }}" role="status">
+<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>Lockdown is on. Controls are locked.</div>
 
 <sc-if value="{{ unlockAsk }}" hint-placeholder-val="{{ false }}">
-<div style="position: fixed; inset: 0; z-index: 7; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(10,5,20,.55); backdrop-filter: blur(10px); animation: fade .5s both">
-<form class="zback pane" onSubmit="{{ confirmUnlock }}" style="width: 100%; max-width: 400px; background: rgba(40,18,30,.92); border: 1px solid #ffb38a; border-radius: 28px; padding: 36px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
-<h2 style="margin: 0; font-family: Unbounded, sans-serif; font-weight: 800; font-size: 26px; letter-spacing: -0.02em">Turn off lockdown?</h2>
-<p style="margin: 0; color: #f0d3c2; font-size: 15px">Enter the master password to unlock the controls.</p>
-<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #f0d3c2">Master password
-<input class="well" type="password" style="height: 50px; border-radius: 16px; border: 1px solid #a86a4c; background: rgba(255,255,255,.05); color: #f3eeff; padding: 0 16px; font-size: 16px; font-family: inherit"></label>
-<div style="display: flex; gap: 12px; flex-wrap: wrap">
-<button class="btn raise" type="submit" style="flex: 1 1 140px; height: 52px; border: 0; border-radius: 999px; background: #ffb38a; color: #3a1a0a; font-family: Unbounded, sans-serif; font-weight: 700; font-size: 15px">Turn off</button>
-<button class="btn glass" type="button" onClick="{{ cancelUnlock }}" style="flex: 0 1 120px; height: 52px; border-radius: 999px; border: 1px solid rgba(255,179,138,.5); background: transparent; color: #ffd2b8; font-family: inherit; font-weight: 600; font-size: 15px">Cancel</button>
+<div class="scrim">
+<form class="vin card modal stag" onSubmit="{{ confirmUnlock }}">
+<h2 class="display">Turn off lockdown?</h2>
+<p class="lede">Enter the master password to unlock the controls.</p>
+<label class="field">Master password
+<input type="password"></label>
+<div class="btns">
+<button class="btn warn lg" type="submit">Turn off</button>
+<button class="btn lg" type="button" onClick="{{ cancelUnlock }}">Cancel</button>
 </div>
 </form>
 </div>
@@ -414,7 +652,7 @@ input:focus{outline:2px solid var(--acc);outline-offset:2px}
   function kids(node, sc) {
     var out = [];
     // Keep a slot for every child (null when an sc-if is off). Dropping or splicing slots shifts the siblings that
-    // follow, and Preact then re-uses the wrong DOM nodes, which restarts running animations (the drip played twice).
+    // follow, and Preact then re-uses the wrong DOM nodes, which restarts running animations (the login animation played twice).
     node.childNodes.forEach(function (c) { out.push(build(c, sc)); });
     return out;
   }
@@ -443,11 +681,19 @@ input:focus{outline:2px solid var(--acc);outline-offset:2px}
 </script>
 <script>
 class Component extends DCLogic {
-  constructor(p) { super(p); this.state = { stage: 'login', fx: 'idle', pc: 'off', mcp: 'on', hole: true, lockdown: true, sel: 'pc', view: 'dash', name: 'Home lab', theme: 'orchid', sdWritten: 2.7, sdBase: 0, sdRated: 15, sdUnit: 'TB', sdSaved: null, sdConfirm: false, undoUntil: 0, now: Date.now(), range: 'week', leaving: false, nudge: false, unlockAsk: false }; }
-  goView(v) { this.setState({ leaving: true }); setTimeout(() => this.setState({ view: v, leaving: false }), 380); }
-  poke() { this.setState({ nudge: true }); setTimeout(() => this.setState({ nudge: false }), 650); }
-  go() { this.setState({ fx: 'drip' }); setTimeout(() => this.setState({ stage: 'app' }), 1020); setTimeout(() => this.setState({ fx: 'done' }), 2150); }
-  componentDidMount() { this.tick = setInterval(() => { if (this.state.undoUntil > Date.now() || this.state.sdSaved !== null) { const now = Date.now(); this.setState(now >= this.state.undoUntil ? { now, sdSaved: null, undoUntil: 0 } : { now }); } }, 1000); this.startModel(); this.startDots(); this.startViz(); }
+  constructor(p) { super(p); this.state = { stage: 'login', fx: 'idle', pc: 'off', mcp: 'on', hole: true, lockdown: true, sel: 'pc', view: 'dash', name: 'Athena', theme: 'amethyst', sdWritten: 2.7, sdBase: 0, sdRated: 15, sdUnit: 'TB', sdSaved: null, sdConfirm: false, undoUntil: 0, now: Date.now(), range: 'week', leaving: false, nudge: false, unlockAsk: false }; }
+  goView(v) { this.setState({ leaving: true }); setTimeout(() => this.setState({ view: v, leaving: false }), 200); }
+  poke() { this.setState({ nudge: true }); setTimeout(() => this.setState({ nudge: false }), 450); }
+  // The curtain covers the screen between ~0.5s and ~0.65s, so the swap to the app happens at 0.57s, out of sight.
+  go() { this.setState({ fx: 'curtain' }); setTimeout(() => this.setState({ stage: 'app' }), 570); setTimeout(() => this.setState({ fx: 'done' }), 1200); }
+  componentDidMount() { this.tick = setInterval(() => { if (this.state.undoUntil > Date.now() || this.state.sdSaved !== null) { const now = Date.now(); this.setState(now >= this.state.undoUntil ? { now, sdSaved: null, undoUntil: 0 } : { now }); } }, 1000); this.syncTheme(); this.startModel(); this.startDots(); this.startViz(); }
+  componentDidUpdate() { this.syncTheme(); }
+  // Keep the page behind the app (overscroll, the address bar on phones) in the same colour as the scheme.
+  syncTheme() {
+    const th = this.th; if (!th || this.syncedBg === th.bg) return;
+    this.syncedBg = th.bg; document.body.style.setProperty('--page', th.bg);
+    const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', th.bg);
+  }
   componentWillUnmount() { clearInterval(this.tick); cancelAnimationFrame(this.raf); cancelAnimationFrame(this.dotRaf); cancelAnimationFrame(this.vizRaf); this.dead = true; }
   startViz() {
     const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -461,7 +707,7 @@ class Component extends DCLogic {
       const dpr = Math.min(2, window.devicePixelRatio || 1), W = (w * dpr) | 0, H = (h * dpr) | 0;
       if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
       const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
-      const th = this.th || { acc: '#b46cff', hi: '#c79bff', lilac: '#e3d6ff', accrgb: '180,108,255', lrgb: '227,214,255' };
+      const th = this.th || { acc: '#9d6bff', hi: '#c9b2ff', lilac: '#e7dcff', accrgb: '157,107,255', lrgb: '231,220,255' };
       const t = still ? 3 : ts / 1000, breath = 0.5 + 0.5 * Math.sin(t * 0.55);
       const cx = w / 2, cy = h / 2, R0 = w * 0.1466, R1 = R0 * 1.07, maxL = R0 * 0.62, rot = still ? 0 : t * 0.035;
       c.globalCompositeOperation = 'lighter';
@@ -495,12 +741,14 @@ class Component extends DCLogic {
   }
   startDots() {
     const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const dotImg = document.createElement('canvas'); dotImg.width = dotImg.height = 32;
-    { const x = dotImg.getContext('2d'), g = x.createRadialGradient(16, 16, 0, 16, 16, 15); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.55, 'rgba(255,255,255,.7)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.beginPath(); x.arc(16, 16, 15, 0, 7); x.fill(); }
+    // The dot sprite is tinted to the colour scheme and redrawn when the scheme changes.
+    const dotImg = document.createElement('canvas'); dotImg.width = dotImg.height = 32; let dotTint = '';
+    const paintDot = (rgb) => { dotTint = rgb; const x = dotImg.getContext('2d'); x.clearRect(0, 0, 32, 32); const g = x.createRadialGradient(16, 16, 0, 16, 16, 15); g.addColorStop(0, 'rgba(' + rgb + ',1)'); g.addColorStop(0.55, 'rgba(' + rgb + ',.7)'); g.addColorStop(1, 'rgba(' + rgb + ',0)'); x.fillStyle = g; x.beginPath(); x.arc(16, 16, 15, 0, 7); x.fill(); };
     const draw = (ts) => {
       if (this.dead) return;
       this.dotRaf = requestAnimationFrame(draw);
       const cv = this.dot; if (!cv) return;
+      const tint = (this.th && this.th.lrgb) || '227,214,255'; if (tint !== dotTint) paintDot(tint);
       const dpr = Math.min(1.5, window.devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight;
       if (!w || !h) return;
       const W = (w * dpr) | 0, Hh = (h * dpr) | 0;
@@ -530,7 +778,9 @@ class Component extends DCLogic {
     const b64 = (str) => { const bin = atob(str); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; };
     const m = this.model, pos = new Int16Array(b64(m.pos)), idx = m.idx32 ? new Uint32Array(b64(m.idx)) : new Uint16Array(b64(m.idx));
     const vs = '#version 300 es\nin vec3 p; in vec3 k; uniform mat4 mvp; uniform vec3 sc; out vec3 w; out vec3 kc;\nvoid main(){ vec3 q = p * sc; w = q; kc = k; gl_Position = mvp * vec4(q, 1.0); }';
-    const fs = '#version 300 es\nprecision highp float; in vec3 w; in vec3 kc; uniform vec3 cA; uniform mat3 nm; out vec4 o;\nvoid main(){ vec3 n = normalize(cross(dFdx(w), dFdy(w))); vec3 vn = normalize(nm * n);\nif (vn.z < 0.0) vn = -vn; vec3 L1 = normalize(vec3(.35, .75, .55)); vec3 L2 = normalize(vec3(-.6, .2, .4));\nfloat d = .38 + .55 * max(dot(vn, L1), 0.0) + .18 * max(dot(vn, L2), 0.0);\nfloat lum = dot(kc, vec3(.3, .59, .11)); float metal = smoothstep(.55, .75, lum) * (1.0 - smoothstep(.04, .12, abs(kc.r - kc.b)));\nfloat sp = pow(max(dot(reflect(-L1, vn), vec3(0.0, 0.0, 1.0)), 0.0), 24.0) * (.12 + .5 * metal);\nvec3 c = kc * d + sp; c = pow(c, vec3(.95)); o = vec4(c, 1.0); }';
+    // The board is drawn as a two-tone hologram in the colour scheme: dark deep tone in the shade, light tone on lit
+    // and bright parts (cA = light, cD = deep). Specular stays so the metal parts still catch the light.
+    const fs = '#version 300 es\nprecision highp float; in vec3 w; in vec3 kc; uniform vec3 cA; uniform vec3 cD; uniform mat3 nm; out vec4 o;\nvoid main(){ vec3 n = normalize(cross(dFdx(w), dFdy(w))); vec3 vn = normalize(nm * n);\nif (vn.z < 0.0) vn = -vn; vec3 L1 = normalize(vec3(.35, .75, .55)); vec3 L2 = normalize(vec3(-.6, .2, .4));\nfloat d = .38 + .55 * max(dot(vn, L1), 0.0) + .18 * max(dot(vn, L2), 0.0);\nfloat lum = dot(kc, vec3(.3, .59, .11)); float metal = smoothstep(.55, .75, lum) * (1.0 - smoothstep(.04, .12, abs(kc.r - kc.b)));\nfloat sp = pow(max(dot(reflect(-L1, vn), vec3(0.0, 0.0, 1.0)), 0.0), 24.0) * (.12 + .5 * metal);\nfloat s = clamp(d * (.3 + 1.05 * lum), 0.0, 1.0);\nvec3 c = mix(cD * .3, cA, pow(s, 1.35)) + sp * cA; o = vec4(c, 1.0); }';
     const sh = (t, src) => { const x = gl.createShader(t); gl.shaderSource(x, src); gl.compileShader(x); return x; };
     const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr);
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return;
@@ -556,8 +806,8 @@ class Component extends DCLogic {
       if (!W || !H) return;
       if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
       gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      const th = this.th || { deep: '#6a3fd1', acc: '#b46cff', lilac: '#e3d6ff' };
-      gl.uniform3fv(U('cA'), hex(th.lilac));
+      const th = this.th || { deep: '#4b2bb0', acc: '#9d6bff', lilac: '#e7dcff' };
+      gl.uniform3fv(U('cA'), mix(hex(th.acc), hex(th.lilac), 0.35)); gl.uniform3fv(U('cD'), hex(th.deep));
       // The camera scales with viewport height, so in squarish or portrait windows the horizontal view narrows and the
       // board looks zoomed in and cropped. Below the reference aspect, shrink the focal length so the horizontal framing
       // stays the same as on a wide screen. The floor keeps it from shrinking to a speck on a phone.
@@ -585,14 +835,14 @@ class Component extends DCLogic {
     const sdWear = Math.min(100, Math.round(sdUsed / ratedTB * 100)), sdLeft = Math.max(0, ratedTB - sdUsed);
     const g = (fn) => (...a) => { if (this.state.lockdown) { this.poke(); return; } fn(...a); };
     const T = {
-      orchid: { name: 'Orchid', acc: '#b46cff', accrgb: '180,108,255', deep: '#6a3fd1', hi: '#c79bff', mid: '#8a4be8', panel: '#241544', bg: '#160d2e', bgrgb: '22,13,46', lilac: '#e3d6ff', lrgb: '227,214,255', onacc: '#ffffff' },
-      lagoon: { name: 'Lagoon', acc: '#3fd0e0', accrgb: '63,208,224', deep: '#1d6f9e', hi: '#8fe9f2', mid: '#1f86a8', panel: '#10283a', bg: '#081620', bgrgb: '8,22,32', lilac: '#cdeff5', lrgb: '205,239,245', onacc: '#062a30' },
-      ember: { name: 'Ember', acc: '#ff8a5c', accrgb: '255,138,92', deep: '#b5402a', hi: '#ffb894', mid: '#c4502f', panel: '#33171a', bg: '#1c0c10', bgrgb: '28,12,16', lilac: '#ffd9c8', lrgb: '255,217,200', onacc: '#2a0c04' },
-      moss: { name: 'Moss', acc: '#8fe07a', accrgb: '143,224,122', deep: '#3f8a3a', hi: '#c0f0a8', mid: '#3f8f3a', panel: '#17291a', bg: '#0c170e', bgrgb: '12,23,14', lilac: '#daf2cf', lrgb: '218,242,207', onacc: '#0c2a0a' }
+      amethyst: { name: 'Amethyst', acc: '#9d6bff', accrgb: '157,107,255', deep: '#4b2bb0', deeprgb: '75,43,176', hi: '#c9b2ff', hirgb: '201,178,255', mid: '#7545e6', panel: '#1a1030', bg: '#0b0716', bgrgb: '11,7,22', lilac: '#e7dcff', lrgb: '231,220,255', onacc: '#12082a' },
+      aegis: { name: 'Aegis', acc: '#3fd0e0', accrgb: '63,208,224', deep: '#1d6f9e', deeprgb: '29,111,158', hi: '#8fe9f2', hirgb: '143,233,242', mid: '#1f86a8', panel: '#10283a', bg: '#061119', bgrgb: '6,17,25', lilac: '#cdeff5', lrgb: '205,239,245', onacc: '#062a30' },
+      ember: { name: 'Ember', acc: '#ff8a5c', accrgb: '255,138,92', deep: '#b5402a', deeprgb: '181,64,42', hi: '#ffb894', hirgb: '255,184,148', mid: '#c4502f', panel: '#33171a', bg: '#150910', bgrgb: '21,9,16', lilac: '#ffd9c8', lrgb: '255,217,200', onacc: '#2a0c04' },
+      olive: { name: 'Olive', acc: '#a6e27a', accrgb: '166,226,122', deep: '#3f8a3a', deeprgb: '63,138,58', hi: '#c9f2a8', hirgb: '201,242,168', mid: '#4a9a3e', panel: '#17291a', bg: '#08120a', bgrgb: '8,18,10', lilac: '#daf2cf', lrgb: '218,242,207', onacc: '#0c2a0a' }
     };
     const th = T[theme]; this.th = th;
-    const themeVars = '--acc:' + th.acc + ';--accrgb:' + th.accrgb + ';--deep:' + th.deep + ';--hi:' + th.hi + ';--mid:' + th.mid + ';--panel:' + th.panel + ';--bg:' + th.bg + ';--lilac:' + th.lilac + ';--lrgb:' + th.lrgb + ';--onacc:' + th.onacc + ';--bgrgb:' + th.bgrgb + ';';
-    const themes = Object.keys(T).map((k) => ({ ...T[k], on: k === theme, edge: k === theme ? T[k].acc : 'rgba(255,255,255,.12)', pick: g(() => this.setState({ theme: k })) }));
+    const themeVars = '--acc:' + th.acc + ';--accrgb:' + th.accrgb + ';--deep:' + th.deep + ';--hi:' + th.hi + ';--mid:' + th.mid + ';--panel:' + th.panel + ';--deeprgb:' + th.deeprgb + ';--hirgb:' + th.hirgb + ';--bg:' + th.bg + ';--lilac:' + th.lilac + ';--lrgb:' + th.lrgb + ';--onacc:' + th.onacc + ';--bgrgb:' + th.bgrgb + ';';
+    const themes = Object.keys(T).map((k) => ({ ...T[k], on: k === theme, edge: k === theme ? T[k].acc : 'rgba(255,255,255,.14)', pick: g(() => this.setState({ theme: k })) }));
     const undoActive = sdSaved !== null && undoUntil > now;
     const secs = Math.max(0, Math.ceil((undoUntil - now) / 1000));
     const data = this.history(range);
@@ -615,11 +865,11 @@ class Component extends DCLogic {
       nas: 'M4 3h16v6H4zM4 15h16v6H4zM8 6h.01M8 18h.01',
       net: 'M2 9a15 15 0 0 1 20 0M5 13a10 10 0 0 1 14 0M8.5 16.5a5 5 0 0 1 7 0M12 20h.01'
     };
-    const live = '#5ef2a0', off = '#8d7fb0';
+    const live = '#6ee7a8', off = '#8b80a8', wait = '#ffd76a', bad = '#ff7a9a';
     const defs = [
-      { id: 'pc', short: 'PC', label: 'Desktop PC', dot: pc === 'on' ? live : pc === 'waking' ? '#f7f06d' : off },
-      { id: 'mcp', short: 'Mail MCP', label: 'Gmail MCP server', dot: busy ? '#f7f06d' : mcpOn ? live : '#ff7a9a' },
-      { id: 'hole', short: 'Pi-hole', label: 'Pi-hole', dot: hole ? live : '#ff7a9a' },
+      { id: 'pc', short: 'PC', label: 'Desktop PC', dot: pc === 'on' ? live : pc === 'waking' ? wait : off },
+      { id: 'mcp', short: 'Mail MCP', label: 'Gmail MCP server', dot: busy ? wait : mcpOn ? live : bad },
+      { id: 'hole', short: 'Pi-hole', label: 'Pi-hole', dot: hole ? live : bad },
       { id: 'sd', short: 'SD card', label: 'SD card health', dot: live },
       { id: 'nas', short: 'NAS', label: 'NAS', dot: live },
       { id: 'net', short: 'Network', label: 'Network rack', dot: live }
@@ -627,15 +877,14 @@ class Component extends DCLogic {
     const nodes = defs.map((d, i) => {
       const a = -Math.PI / 2 + i * Math.PI / 3;
       return { ...d, icon: icons[d.id], x: (50 + 50 * Math.cos(a)) + '%', y: (50 + 50 * Math.sin(a)) + '%', gx: Math.cos(a).toFixed(3), gy: Math.sin(a).toFixed(3), gd: (-i * 1.9) + 's',
-        skin: sel === d.id ? 'raise' : 'glass', bg: sel === d.id ? 'var(--acc)' : 'var(--panel)', edge: sel === d.id ? 'var(--lilac)' : 'rgba(var(--lrgb),.25)',
-        fg: sel === d.id ? 'var(--onacc)' : '#f3eeff', pick: () => this.setState({ sel: d.id }) };
+        cls: sel === d.id ? 'sel' : '', pick: () => this.setState({ sel: d.id }) };
     });
     const other = defs.find((d) => d.id === sel);
     const names = ['[Personal]', '[Work]', '[School]', '[Projects]'];
     const tint = ['var(--acc)', 'var(--hi)', 'var(--mid)', 'var(--deep)'];
     const toggleHole = g(() => this.setState({ hole: !hole }));
     return {
-      skyAlpha: stage === 'app' ? 0.22 : 1, vizRef: this.vizRef || (this.vizRef = (el) => { this.viz = el; }), dotRef: this.dotRef || (this.dotRef = (el) => { this.dot = el; }), showDrip: fx === 'drip', drips: [12, 3, 19, 8, 24, 0, 15, 6, 21, 10, 2, 17, 7, 23, 11, 4, 20, 9].map((d, i) => ({ l: 'calc(' + (i * 100 / 18) + '% - 8px)', w: 'calc(' + (100 / 18) + '% + 16px)', d: (d / 100) + 's' })),
+      skyAlpha: stage === 'app' ? 0.6 : 1, modelAlpha: stage === 'app' ? 0.5 : 0.9, vizRef: this.vizRef || (this.vizRef = (el) => { this.viz = el; }), dotRef: this.dotRef || (this.dotRef = (el) => { this.dot = el; }), showCurtain: fx === 'curtain', cols: [12, 3, 19, 8, 24, 0, 15, 6, 21, 10, 2, 17, 7, 23, 11, 4, 20, 9].map((d, i) => ({ l: 'calc(' + (i * 100 / 18) + '% - 1px)', w: 'calc(' + (100 / 18) + '% + 2px)', d: (d / 100 * 0.5).toFixed(3) + 's' })),
       showLogin: stage === 'login', showMaster: stage === 'master', showApp: stage === 'app', lockdown, hole,
       login: (e) => { e.preventDefault(); if (lockdown) this.setState({ stage: 'master' }); else this.go(); },
       unlock: (e) => { e.preventDefault(); this.setState({ lockdown: false }); this.go(); },
@@ -643,11 +892,9 @@ class Component extends DCLogic {
       toggleLock: () => this.setState(lockdown ? { unlockAsk: true } : { lockdown: true }), unlockAsk, cvRef: this.cvRef || (this.cvRef = (el) => { this.cv = el; }),
       confirmUnlock: (e) => { e.preventDefault(); this.setState({ lockdown: false, unlockAsk: false }); }, cancelUnlock: () => this.setState({ unlockAsk: false }),
       lockClass: lockdown ? 'lk' : '', pillClass: lockdown ? (nudge ? 'pill on nudge' : 'pill on') : 'pill',
-      lockBg: lockdown ? 'rgba(255,179,138,.14)' : 'transparent', lockFg: lockdown ? '#ffd2b8' : '#f3eeff',
-      lockEdge: lockdown ? '#ffb38a' : 'rgba(var(--lrgb),.3)', lockTrack: lockdown ? '#ffb38a' : 'rgba(var(--lrgb),.25)', lockKnob: lockdown ? '24px' : '4px',
-      toggleHole, holeEdge: hole ? 'var(--acc)' : 'rgba(var(--lrgb),.3)', holeTrack: hole ? 'var(--acc)' : 'rgba(var(--lrgb),.25)', holeKnob: hole ? '24px' : '4px',
+      toggleHole,
       holeHeadline: hole ? 'Pi-hole is blocking ads.' : 'Pi-hole is paused.',
-      holeBig: hole ? 'var(--mid)' : 'rgba(var(--lrgb),.18)', holeBigKnob: hole ? '144px' : '8px', holeTextX: hole ? '32px' : '96px', holeSwitch: hole ? 'On' : 'Off',
+      holeCls: hole ? 'on' : 'off', holeSwitch: hole ? 'On' : 'Off',
       nodes, totalW: lockdown ? 'Locked' : (pcW + 6.8).toFixed(1) + ' W',
       selPc: sel === 'pc', selMcp: sel === 'mcp', selHole: sel === 'hole', selSd: sel === 'sd', selOther: sel === 'nas' || sel === 'net',
       otherName: other ? other.label : '',
@@ -655,30 +902,29 @@ class Component extends DCLogic {
       pcWaking: pc === 'waking', pcW,
       wake: g(() => { if (pc !== 'off') return; this.setState({ pc: 'waking' }); setTimeout(() => this.setState({ pc: 'on' }), 2600); }),
       wakeLabel: pc === 'on' ? 'Awake' : pc === 'waking' ? 'Sending' : 'Wake',
-      wakeBg: pc === 'off' ? 'var(--acc)' : pc === 'waking' ? 'var(--deep)' : '#5ef2a0', wakeFg: pc === 'on' ? '#0e2a1c' : pc === 'off' ? 'var(--onacc)' : '#fff',
+      pcCls: pc,
       mcpHeadline: busy ? 'Working on it…' : mcpOn ? 'Mail MCP is running.' : 'Mail MCP is stopped.', mcpOn,
       toggleMcp: g(() => { if (busy) return; const next = mcpOn ? 'off' : 'on'; this.setState({ mcp: 'busy' }); setTimeout(() => this.setState({ mcp: next }), 1200); }),
       restartMcp: g(() => { if (busy) return; this.setState({ mcp: 'busy' }); setTimeout(() => this.setState({ mcp: 'on' }), 1600); }),
-      mcpTrack: busy ? 'var(--deep)' : mcpOn ? 'var(--mid)' : 'rgba(var(--lrgb),.18)', mcpKnob: mcpOn ? '144px' : '8px',
-      mcpTextX: mcpOn ? '32px' : '96px', mcpSwitch: busy ? 'Wait' : mcpOn ? 'On' : 'Off',
-      accounts: names.map((n, i) => ({ label: lockdown ? 'Hidden' : n, bg: mcpOn ? tint[i] : 'rgba(var(--lrgb),.2)' })),
+      mcpCls: busy ? 'busy' : mcpOn ? 'on' : 'off', mcpSwitch: busy ? 'Wait' : mcpOn ? 'On' : 'Off',
+      accounts: names.map((n, i) => ({ label: lockdown ? 'Hidden' : n, bg: mcpOn ? tint[i] : 'rgba(var(--lrgb),.22)' })),
       bars: [
-        { name: 'Desktop PC', w: H(pcW + ' W'), grow: lockdown ? 10 : pcW, bg: 'var(--acc)', fg: 'var(--onacc)' },
-        { name: 'Raspberry Pi', w: H('6.8 W'), grow: lockdown ? 10 : 6.8, bg: 'var(--lilac)', fg: '#2a1650' },
-        { name: 'NAS', w: H('[—]'), grow: lockdown ? 10 : 20, bg: 'var(--mid)', fg: '#fff' },
-        { name: 'Network', w: H('[—]'), grow: lockdown ? 10 : 12, bg: 'var(--panel)', fg: 'var(--lilac)' }
+        { name: 'Desktop PC', w: H(pcW + ' W'), grow: lockdown ? 10 : pcW, bg: 'var(--acc)' },
+        { name: 'Raspberry Pi', w: H('6.8 W'), grow: lockdown ? 10 : 6.8, bg: 'var(--lilac)' },
+        { name: 'NAS', w: H('[—]'), grow: lockdown ? 10 : 20, bg: 'var(--mid)' },
+        { name: 'Network', w: H('[—]'), grow: lockdown ? 10 : 12, bg: 'var(--deep)' }
       ],
       themeVars, themes, siteName: name, setName: g((e) => this.setState({ name: e.target.value })),
       showSettings: view === 'settings', showDash: view === 'dash',
       toggleSettings: () => this.goView(view === 'settings' ? 'dash' : 'settings'),
       showHist: view === 'history', openHist: () => this.goView('history'), closeHist: () => this.goView('dash'),
-      dashFx: leaving && view === 'dash' ? 'zout' : 'zback', setFx: leaving && view === 'settings' ? 'zout' : 'zback', histFx: leaving && view === 'history' ? 'zdown' : 'zin',
-      gearBg: view === 'settings' ? 'rgba(var(--accrgb),.3)' : 'transparent', gearRot: view === 'settings' ? '120deg' : '0deg',
+      dashFx: leaving && view === 'dash' ? 'vout' : 'vin', setFx: leaving && view === 'settings' ? 'vout' : 'vin', histFx: leaving && view === 'history' ? 'hout' : 'hin',
+      gearRot: view === 'settings' ? '90deg' : '0deg',
       sdDash: (lockdown ? 0 : sdWear / 100 * 314).toFixed(0) + ' 314', sdWearText: H(sdWear + '%'), sdRated, sdErrors: H('0'),
       sdUsedText: H(sdUsed.toFixed(2) + ' TB'), sdLeftText: H(sdLeft >= 1 ? sdLeft.toFixed(1) + ' TB' : Math.round(sdLeft * 1000) + ' GB'),
       sdHeadline: lockdown ? 'SD card health is hidden.' : sdWear < 50 ? 'The SD card looks healthy.' : sdWear < 80 ? 'The SD card is wearing in.' : 'Time to replace the SD card.',
       setRated: g((e) => { const v = parseFloat(e.target.value); if (v > 0) this.setState({ sdRated: v }); }),
-      sdUnits: ['GB', 'TB'].map((u) => ({ name: u, on: u === sdUnit, skin: u === sdUnit ? 'raise' : '', bg: u === sdUnit ? 'var(--acc)' : 'transparent', fg: u === sdUnit ? 'var(--onacc)' : '#f3eeff', pick: g(() => this.setState({ sdUnit: u, sdRated: u === sdUnit ? sdRated : (u === 'GB' ? sdRated * 1000 : sdRated / 1000) })) })),
+      sdUnits: ['GB', 'TB'].map((u) => ({ name: u, on: u === sdUnit, cls: u === sdUnit ? 'on' : '', pick: g(() => this.setState({ sdUnit: u, sdRated: u === sdUnit ? sdRated : (u === 'GB' ? sdRated * 1000 : sdRated / 1000) })) })),
       cpuTemp: H('48 °C'), pcIp: lockdown ? 'a hidden address' : '192.168.1.50', pcWText: H(pcW + ' W'), holeBlocked: H('[—]'), holePct: H('[—]%'),
       otherW: H('[—] W'), todayKwh: H('[—] kWh'), unlocked: !lockdown,
       sdIdle: !sdConfirm && !undoActive, sdConfirm, sdUndo: undoActive && !sdConfirm,
@@ -686,9 +932,9 @@ class Component extends DCLogic {
       doReset: g(() => this.setState({ sdConfirm: false, sdSaved: sdBase, sdBase: sdWritten, undoUntil: Date.now() + 300000, now: Date.now() })),
       undoReset: g(() => this.setState({ sdBase: sdSaved, sdSaved: null, undoUntil: 0 })),
       undoLeft: Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0'),
-      pillX: 'calc((100% - 8px) / 4 * ' + ri + ')',
-      ranges: ranges.map(([k, n]) => ({ name: n, on: k === range, fg: k === range ? 'var(--onacc)' : '#f3eeff', pick: () => this.setState({ range: k }) })),
-      histBars: data.map((d, i) => ({ label: d.label, tip: d.name + ': ' + d.v + ' kWh', h: Math.max(3, d.v / max * 100) + '%', delay: (i * 0.02).toFixed(2) + 's', bg: d === peak ? 'var(--hi)' : 'var(--acc)' })),
+      pillX: (ri * 100) + '%',
+      ranges: ranges.map(([k, n]) => ({ name: n, on: k === range, cls: k === range ? 'on' : '', pick: () => this.setState({ range: k }) })),
+      histBars: data.map((d, i) => ({ label: d.label, tip: d.name + ': ' + d.v + ' kWh', h: Math.max(3, d.v / max * 100) + '%', delay: (i * 0.012).toFixed(3) + 's', bg: d === peak ? 'var(--hi)' : 'var(--acc)' })),
       verdict: change <= -5 ? 'Looks good.' : change < 5 ? 'Holding steady.' : 'Running a bit high.',
       insight1: 'You used ' + total.toFixed(1) + ' kWh this ' + unit + ', ' + Math.abs(change) + '% ' + (change <= 0 ? 'less' : 'more') + ' than the ' + unit + ' before.',
       insight2: 'Your busiest ' + peakWord + ' was ' + peak.name + ' at ' + peak.v + ' kWh.',
