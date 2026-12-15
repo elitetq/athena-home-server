@@ -1,0 +1,25 @@
+# Secrets
+.env
+.env.*
+*.pem
+*.key
+
+# Kotlin / Gradle / JVM
+.gradle/
+build/
+out/
+*.class
+local.properties
+
+# Node
+node_modules/
+
+# Python
+__pycache__/
+.venv/
+
+# Editors and OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
