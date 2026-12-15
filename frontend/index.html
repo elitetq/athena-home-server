@@ -145,6 +145,8 @@ a{color:var(--hi)}a:hover{color:#fff}
 .node.sel:not([aria-disabled=true]):hover{background:var(--acc)}
 .dot{position:absolute;z-index:2;width:10px;height:10px;border-radius:50%;background:currentColor;box-shadow:0 0 0 2px var(--bg),0 0 10px currentColor;pointer-events:none}
 .node-dot{top:calc(14.6% - 5px);right:calc(14.6% - 5px)}
+.nwatt{display:none;position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:7px;font-size:clamp(11px,3.8cqw,13px);font-weight:600;line-height:1;white-space:nowrap;color:var(--hi);font-variant-numeric:tabular-nums;text-shadow:0 1px 10px rgba(var(--bgrgb),.95),0 0 3px rgba(var(--bgrgb),.9);pointer-events:none}
+.nwatt.has{display:block}
 
 .tiles{display:none;flex:1 1 100%;flex-direction:column;gap:10px}
 .tile-sum{display:flex;align-items:center;gap:16px;padding:18px 20px;border-radius:20px;border:1px solid rgba(var(--accrgb),.4);background:radial-gradient(circle at 12% 0,rgba(var(--accrgb),.34),rgba(var(--bgrgb),.85) 70%);box-shadow:0 14px 40px -18px rgba(var(--accrgb),.7)}
@@ -156,6 +158,9 @@ a{color:var(--hi)}a:hover{color:#fff}
 .tile svg{width:24px;height:24px}
 .tile.sel{background:var(--acc);border-color:transparent;color:var(--onacc)}
 .tile.sel:not([aria-disabled=true]):hover{background:var(--acc)}
+.tile{position:relative}
+.tile .nwatt{top:auto;bottom:9px;margin:0;font-size:12px;color:var(--mute);text-shadow:none}
+.tile.sel .nwatt{color:var(--onacc)}
 .tile .dot{top:10px;right:11px;width:8px;height:8px;box-shadow:0 0 0 2px var(--bg),0 0 8px currentColor}
 
 .detail{flex:1 1 380px;min-width:0}
@@ -445,6 +450,7 @@ a{color:var(--hi)}a:hover{color:#fff}
 <div class="up"><span class="dot node-dot" aria-hidden="true" style="color: {{ n.dot }}"></span>
 <button class="btn node {{ n.cls }}" type="button" onClick="{{ n.pick }}" aria-label="{{ n.label }}">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ n.icon }}"></path></svg>{{ n.short }}</button>
+<span class="nwatt {{ n.wcls }}">{{ n.watt }}</span>
 </div>
 </div>
 </sc-for>
@@ -461,7 +467,7 @@ a{color:var(--hi)}a:hover{color:#fff}
 <sc-for list="{{ nodes }}" as="n" hint-placeholder-count="6">
 <button class="btn tile {{ n.cls }}" type="button" onClick="{{ n.pick }}" aria-label="{{ n.label }}">
 <span class="dot" aria-hidden="true" style="color: {{ n.dot }}"></span>
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ n.icon }}"></path></svg>{{ n.short }}</button>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ n.icon }}"></path></svg>{{ n.short }}<span class="nwatt {{ n.wcls }}">{{ n.watt }}</span></button>
 </sc-for>
 </div>
 </div>
@@ -1031,7 +1037,7 @@ class Component extends DCLogic {
     const nodes = defs.map((d, i) => {
       const a = -Math.PI / 2 + i * Math.PI / 3;
       return { ...d, icon: icons[d.id], x: (50 + 50 * Math.cos(a)) + '%', y: (50 + 50 * Math.sin(a)) + '%', gx: Math.cos(a).toFixed(3), gy: Math.sin(a).toFixed(3), gd: (-i * 1.9) + 's',
-        cls: sel === d.id ? 'sel' : '', pick: () => this.setState({ sel: d.id }) };
+        watt: d.id === 'pc' ? H(pcW + ' W') : '', wcls: d.id === 'pc' ? 'has' : '', cls: sel === d.id ? 'sel' : '', pick: () => this.setState({ sel: d.id }) };
     });
     const other = defs.find((d) => d.id === sel);
     const names = ['[Personal]', '[Work]', '[School]', '[Projects]'];
@@ -1049,7 +1055,7 @@ class Component extends DCLogic {
       toggleHole,
       holeHeadline: hole ? 'Pi-hole is blocking ads.' : 'Pi-hole is paused.',
       holeCls: hole ? 'on' : 'off', holeSwitch: hole ? 'On' : 'Off',
-      nodes, totalW: lockdown ? 'Locked' : (pcW + 6.8).toFixed(1) + ' W',
+      nodes, totalW: lockdown ? 'Locked' : '6.8 W',
       selPc: sel === 'pc', selMcp: sel === 'mcp', selHole: sel === 'hole', selSd: sel === 'sd', selOther: sel === 'nas' || sel === 'net',
       otherName: other ? other.label : '',
       pcHeadline: pc === 'on' ? 'Your PC is awake.' : pc === 'waking' ? 'Waking it up…' : 'Your PC is asleep.',
