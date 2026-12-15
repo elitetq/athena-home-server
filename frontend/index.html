@@ -9,12 +9,13 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b0716'/%3E%3Cg fill='none' stroke='%239d6bff' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10' cy='16' r='5.6'/%3E%3Ccircle cx='22' cy='16' r='5.6'/%3E%3Cpath d='M14.4 22.4 16 25l1.6-2.6'/%3E%3C/g%3E%3Cg fill='%23e7dcff'%3E%3Ccircle cx='10' cy='16' r='1.9'/%3E%3Ccircle cx='22' cy='16' r='1.9'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500&amp;family=Instrument+Serif:ital@0;1&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;display=swap">
 <style>
 /* ---------- Athena ----------
-   Dark amethyst base, one accent, hairline surfaces. Serif for voice, sans for the UI, mono for data.
+   Dark amethyst base, one accent, hairline surfaces. One typeface throughout: Geist.
    Every colour that changes with the colour scheme comes from the --vars set on .app (see themeVars in the script). */
-:root{--serif:"Instrument Serif","Cormorant Garamond",Georgia,"Times New Roman",serif;--sans:"Geist",Figtree,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--mono:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--ease:cubic-bezier(.22,1,.36,1);--spring:cubic-bezier(.34,1.45,.5,1);--text:#f5f2ff;--ok:#6ee7a8;--idle:#8b80a8;--busy:#ffd76a;--bad:#ff7a9a;--warn:#ffbd72;--warnrgb:255,189,114}
+/* one family everywhere */
+:root{--sans:"Geist",Figtree,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--ease:cubic-bezier(.22,1,.36,1);--spring:cubic-bezier(.34,1.45,.5,1);--text:#f5f2ff;--ok:#6ee7a8;--idle:#8b80a8;--busy:#ffd76a;--bad:#ff7a9a;--warn:#ffbd72;--warnrgb:255,189,114}
 *,*::before,*::after{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;color-scheme:dark}
 body{margin:0;background:var(--page,#0b0716)}
@@ -43,12 +44,11 @@ a{color:var(--hi)}a:hover{color:#fff}
 .bg-grain{position:fixed;inset:0;pointer-events:none;opacity:.07;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
 
 /* ---------- Type ---------- */
-.eyebrow{font-family:var(--mono);font-size:11px;font-weight:400;letter-spacing:.16em;text-transform:uppercase;color:var(--mute);line-height:1.4}
-.display{font-family:var(--serif);font-weight:400;font-size:clamp(36px,4.6vw,58px);line-height:1;letter-spacing:-.015em}
-.display em{font-style:italic;color:var(--hi)}
+.eyebrow{font-size:11px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);line-height:1.4}
+.display{font-weight:600;font-size:clamp(30px,3.8vw,48px);line-height:1.05;letter-spacing:-.035em}
+.display em{font-style:normal;color:var(--hi)}
 .lede{color:var(--mute);font-size:15px;max-width:46ch}
-.stat{font-family:var(--serif);font-size:clamp(40px,5vw,60px);line-height:1;letter-spacing:-.01em}
-.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.stat{font-weight:600;font-size:clamp(34px,4.2vw,50px);line-height:1;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
 
 /* ---------- Surfaces ---------- */
 .card{background:linear-gradient(180deg,rgba(var(--lrgb),.065),rgba(var(--lrgb),.025));border:1px solid var(--line);border-radius:24px;-webkit-backdrop-filter:blur(18px) saturate(1.2);backdrop-filter:blur(18px) saturate(1.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 30px 60px -34px rgba(0,0,0,.8)}
@@ -118,7 +118,7 @@ a{color:var(--hi)}a:hover{color:#fff}
 .top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 10px}
 .brand{display:flex;align-items:center;gap:14px;min-width:0;margin-right:auto}
 .brand .mark{width:34px;height:34px}
-.brand-name{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1;letter-spacing:-.01em;overflow-wrap:anywhere}
+.brand-name{font-weight:600;font-size:24px;line-height:1;letter-spacing:-.03em;overflow-wrap:anywhere}
 .brand .eyebrow{margin-top:5px;font-size:10px}
 .hdr-toggles,.hdr-icons{display:flex;gap:10px}
 .hdr-icons .label{display:inline}
@@ -131,8 +131,8 @@ a{color:var(--hi)}a:hover{color:#fff}
 .viz{position:absolute;left:-8%;top:-8%;width:116%;height:116%;pointer-events:none}
 .core{position:absolute;left:50%;top:50%;width:34%;aspect-ratio:1/1;transform:translate(-50%,-50%);border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:min(3px,1cqw);text-align:center;white-space:nowrap;background:radial-gradient(circle at 50% 32%,rgba(var(--accrgb),.3),rgba(var(--bgrgb),.92) 72%);border:1px solid rgba(var(--accrgb),.5);box-shadow:0 0 70px -8px rgba(var(--accrgb),.55),inset 0 0 36px rgba(var(--accrgb),.16)}
 .core svg{width:min(26px,8cqw);height:min(26px,8cqw);color:var(--hi)}
-.core .w{font-family:var(--serif);font-size:min(36px,10cqw);line-height:1}
-.core .t{font-family:var(--mono);font-size:clamp(9px,3.3cqw,11px);letter-spacing:.08em;color:var(--mute)}
+.core .w{font-weight:600;font-size:min(30px,9cqw);line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.core .t{font-size:clamp(9px,3.3cqw,11px);font-weight:500;letter-spacing:.06em;color:var(--mute);font-variant-numeric:tabular-nums}
 @keyframes spin{to{transform:rotate(360deg)}}@keyframes unspin{to{transform:rotate(-360deg)}}
 .orbit{position:absolute;inset:0;animation:spin 90s linear infinite}
 .track{position:absolute;inset:0;border-radius:50%;border:1px dashed rgba(var(--lrgb),.18)}
@@ -149,8 +149,8 @@ a{color:var(--hi)}a:hover{color:#fff}
 .tiles{display:none;flex:1 1 100%;flex-direction:column;gap:10px}
 .tile-sum{display:flex;align-items:center;gap:16px;padding:18px 20px;border-radius:20px;border:1px solid rgba(var(--accrgb),.4);background:radial-gradient(circle at 12% 0,rgba(var(--accrgb),.34),rgba(var(--bgrgb),.85) 70%);box-shadow:0 14px 40px -18px rgba(var(--accrgb),.7)}
 .tile-sum svg{width:30px;height:30px;color:var(--hi);flex:none}
-.tile-sum .w{font-family:var(--serif);font-size:32px;line-height:1}
-.tile-sum .t{font-family:var(--mono);font-size:12px;letter-spacing:.08em;color:var(--mute);margin-top:4px}
+.tile-sum .w{font-weight:600;font-size:28px;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.tile-sum .t{font-size:12px;font-weight:500;letter-spacing:.06em;color:var(--mute);margin-top:4px}
 .tile-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .tile{height:92px;border-radius:18px;flex-direction:column;gap:7px;padding:0 6px;font-size:13px;background:rgba(var(--bgrgb),.6)}
 .tile svg{width:24px;height:24px}
@@ -160,8 +160,6 @@ a{color:var(--hi)}a:hover{color:#fff}
 
 .detail{flex:1 1 380px;min-width:0}
 .panel{display:flex;flex-direction:column;gap:20px;padding:clamp(20px,3vw,36px)}
-.panel .eyebrow{display:flex;align-items:center;gap:10px}
-.panel .eyebrow::before{content:"";width:18px;height:1px;background:var(--acc)}
 .panel .btn{align-self:flex-start}
 .row{display:flex;align-items:center;gap:clamp(18px,3vw,32px);flex-wrap:wrap}
 .cols{display:flex;gap:clamp(24px,4vw,44px);flex-wrap:wrap}
@@ -184,11 +182,10 @@ a{color:var(--hi)}a:hover{color:#fff}
 .acct svg{width:15px;height:15px}
 
 .ringchart{width:clamp(132px,38vw,168px);height:auto;flex:none}
-.ringchart .t1{font-family:var(--serif);font-size:24px}
-.ringchart .t2{font-family:var(--mono);font-size:8px;letter-spacing:.14em;text-transform:uppercase}
+.ringchart .t1{font-weight:600;font-size:22px;letter-spacing:-.03em}
+.ringchart .t2{font-weight:500;font-size:8px;letter-spacing:.12em;text-transform:uppercase}
 .facts{display:flex;flex-direction:column;gap:10px;font-size:14px;color:var(--mute)}
-.facts b{font-family:var(--mono);font-weight:500;font-size:15px;color:var(--text);margin-right:2px}
-.facts b.txt{font-family:inherit;font-weight:600;font-size:inherit;margin:0}
+.facts b{font-weight:600;font-size:15px;color:var(--text);font-variant-numeric:tabular-nums}
 .rated{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}
 .rated .field{flex:0 1 auto}
 .rated .inp{max-width:180px}
@@ -200,11 +197,11 @@ a{color:var(--hi)}a:hover{color:#fff}
 
 /* power breakdown */
 .power{display:flex;flex-direction:column;gap:14px}
-.power-head{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px 16px}
+.power-head{display:flex;flex-wrap:wrap;gap:6px 16px}
 .pbar{display:flex;gap:6px}
 .seg-b{min-width:84px;display:flex;flex-direction:column;gap:10px;padding-top:2px;transition:flex-grow .5s var(--ease)}
 .seg-b i{display:block;height:6px;border-radius:3px}
-.seg-b .v{font-family:var(--mono);font-size:15px;font-weight:500;line-height:1.1;font-variant-numeric:tabular-nums}
+.seg-b .v{font-size:15px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
 .seg-b .n{font-size:12px;color:var(--mute);line-height:1.2}
 .seg-b>div{overflow:hidden;white-space:nowrap;display:flex;flex-direction:column;gap:3px}
 .histbtn{align-self:center;margin-top:auto;flex:none;gap:8px;height:40px;padding:0 16px 0 18px;border-radius:999px;color:var(--hi)}
@@ -223,23 +220,63 @@ a{color:var(--hi)}a:hover{color:#fff}
 .theme[aria-pressed=true]{box-shadow:0 0 0 3px rgba(var(--accrgb),.2)}
 
 /* ---------- History ---------- */
-.hist{display:flex;flex-direction:column;gap:28px;padding:0 0 40px;transform-origin:50% 100%}
+.hist{display:flex;flex-direction:column;gap:20px;padding:0 0 40px;transform-origin:50% 100%}
 .hist-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px}
 .hist-head .seg{width:360px;max-width:100%}
 .locked{min-height:300px;border-radius:24px;border:1px dashed rgba(var(--warnrgb),.45);background:rgba(var(--warnrgb),.05);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:32px;color:var(--warn)}
-.locked .t{font-family:var(--serif);font-size:30px;line-height:1.1;color:var(--text)}
+.locked .t{font-size:24px;font-weight:600;letter-spacing:-.03em;line-height:1.1;color:var(--text)}
 .locked p{color:rgba(255,224,196,.72);font-size:15px;max-width:40ch}
-.hist-body{display:flex;flex-wrap:wrap;gap:32px;align-items:stretch}
-.chart{flex:2 1 520px;min-width:0;display:flex;flex-direction:column;gap:10px}
-.bars{height:clamp(220px,38vh,340px);display:flex;align-items:flex-end;gap:4px;border-bottom:1px solid var(--line);background:repeating-linear-gradient(to top,transparent 0,transparent calc(25% - 1px),rgba(var(--lrgb),.07) calc(25% - 1px),rgba(var(--lrgb),.07) 25%)}
-.hbar{flex:1 1 0;min-width:0;border-radius:5px 5px 0 0;background-image:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0) 70%);transition:height .45s var(--ease),background-color .2s,filter .15s}
-.hbar:hover{filter:brightness(1.3)}
-.labels{display:flex;gap:4px}
-.labels div{flex:1 1 0;min-width:0;text-align:center;font-family:var(--mono);font-size:11px;color:var(--mute);white-space:nowrap}
-.verdict{flex:1 1 280px;display:flex;flex-direction:column;gap:14px;padding:26px;border-radius:24px;border-color:rgba(var(--accrgb),.3);background:linear-gradient(180deg,rgba(var(--accrgb),.16),rgba(var(--accrgb),.05))}
-.verdict .t{font-family:var(--serif);font-size:34px;line-height:1}
-.verdict p{font-size:15px;line-height:1.55}
-.verdict p+p{color:var(--mute)}
+
+/* graph: every series is its own svg, so toggling fades a line instead of rebuilding it */
+.chartcard{padding:clamp(16px,2.4vw,26px);overflow-x:clip}
+.toggles{display:flex;flex-wrap:wrap;gap:12px 28px}
+.grp{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.grp .eyebrow{margin-right:4px}
+.tg{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 13px 0 11px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--mute);font-size:13px;font-weight:500;line-height:1;white-space:nowrap;transition:transform .14s var(--ease),background-color .16s,border-color .16s,color .16s}
+.nm-s{display:none}
+.tg i{width:9px;height:9px;border-radius:50%;border:1.5px solid var(--c);transition:background-color .16s,box-shadow .2s}
+.tg:hover{color:var(--text);border-color:rgba(var(--cr),.5)}
+.tg:active{transform:scale(.96);transition-duration:.05s}
+.tg[aria-pressed=true]{color:var(--text);background:rgba(var(--cr),.13);border-color:rgba(var(--cr),.55)}
+.tg[aria-pressed=true] i{background:var(--c);box-shadow:0 0 10px var(--c)}
+.chartbox{position:relative;padding:34px 12px 0 46px;transition:padding .2s var(--ease)}
+.chartbox.dual{padding-right:46px}
+.unit{position:absolute;top:12px;font-size:10px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+.unit.l{left:0}.unit.r{right:0}
+.plot{position:relative;height:clamp(240px,42vh,400px);cursor:crosshair;touch-action:pan-y;border-radius:6px}
+.plot:focus-visible{outline-offset:10px}
+.gline{position:absolute;left:0;right:0;height:1px;background:rgba(var(--lrgb),.08)}
+.gline.base{background:rgba(var(--lrgb),.22)}
+.yt{position:absolute;transform:translateY(-50%);font-size:11px;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums;transition:opacity .2s}
+.yt.l{right:calc(100% + 10px)}.yt.r{left:calc(100% + 10px)}.yt.off{opacity:0}
+.lines{position:absolute;inset:0}
+.ln{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;opacity:0;color:var(--c);transition:opacity .2s}
+.ln.on{opacity:1}
+.ln path{transition:d .4s var(--ease),opacity .25s}
+.ln .line{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.ln .area{opacity:0}
+.ln.solo .area{opacity:1}
+@keyframes wipe0{from{clip-path:inset(-6px 100% -6px 0)}to{clip-path:inset(-6px 0 -6px 0)}}
+@keyframes wipe1{from{clip-path:inset(-6px 100% -6px 0)}to{clip-path:inset(-6px 0 -6px 0)}}
+.lines.wipe0{animation:wipe0 .55s var(--ease) backwards}
+.lines.wipe1{animation:wipe1 .55s var(--ease) backwards}
+.xhair{position:absolute;top:0;bottom:0;width:1px;margin-left:-.5px;background:rgba(var(--lrgb),.32);pointer-events:none;opacity:0;transition:opacity .12s,left .07s linear}
+.hdot{position:absolute;width:11px;height:11px;margin:-5.5px 0 0 -5.5px;border-radius:50%;background:var(--bg);border:2px solid var(--c);box-shadow:0 0 12px rgba(var(--cr),.7);pointer-events:none;opacity:0;transition:opacity .12s,left .07s linear,top .25s var(--ease)}
+.plot.hov .xhair,.plot.hov .hdot.on{opacity:1}
+.tip{position:absolute;top:8px;z-index:3;min-width:148px;padding:10px 12px;border-radius:12px;background:rgba(var(--bgrgb),.92);border:1px solid var(--line2);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 14px 40px -12px rgba(0,0,0,.7);font-size:13px;pointer-events:none;opacity:0;transition:opacity .12s}
+.plot.hov .tip{opacity:1}
+.tip .tt{font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);margin-bottom:6px}
+.tip .tr{display:flex;align-items:center;gap:8px;padding:2px 0;white-space:nowrap}
+.tip .tr i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--c)}
+.tip .tr b{margin-left:auto;padding-left:16px;font-weight:600;font-variant-numeric:tabular-nums}
+.none{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 16px;color:var(--mute);font-size:14px;pointer-events:none;opacity:0;transition:opacity .2s}
+.none.on{opacity:1}
+.xlabels{position:relative;height:22px;margin-top:12px}
+.xlabels span{position:absolute;top:0;transform:translateX(-50%);font-size:11px;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
+.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px 32px;padding:clamp(18px,2.4vw,26px);border-color:rgba(var(--accrgb),.28);background:linear-gradient(180deg,rgba(var(--accrgb),.14),rgba(var(--accrgb),.04))}
+.summary .t{grid-column:1/-1;font-size:24px;font-weight:600;letter-spacing:-.03em;line-height:1.15}
+.summary p{font-size:14px;line-height:1.5}
+.summary p.mute{color:var(--mute)}
 
 /* ---------- Overlays ---------- */
 .pill{position:fixed;left:50%;bottom:24px;z-index:6;display:flex;align-items:center;justify-content:center;gap:10px;width:max-content;max-width:calc(100vw - 32px);padding:11px 18px;border-radius:12px;background:rgba(var(--bgrgb),.9);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid rgba(var(--warnrgb),.5);color:var(--warn);font-size:14px;text-align:center;transform:translate(-50%,14px);opacity:0;pointer-events:none;transition:opacity .22s,transform .3s var(--ease)}
@@ -270,10 +307,9 @@ a{color:var(--hi)}a:hover{color:#fff}
 @keyframes hout{to{opacity:0;transform:translateY(28px)}}
 .vin{animation:vin .3s var(--ease) backwards}.vout{animation:vout .2s cubic-bezier(.6,0,.8,.4) both}
 .hin{animation:hin .38s var(--ease) backwards}.hout{animation:hout .2s cubic-bezier(.6,0,.8,.4) both}
-@keyframes bar{from{transform:scaleY(0)}}.hbar{transform-origin:50% 100%;animation:bar .5s var(--ease) backwards}
 
 /* ---------- Small windows ---------- */
-@media (max-width:720px){.solar{display:none!important}.tiles{display:flex!important}.brand-name{font-size:28px}}
+@media (max-width:720px){.solar{display:none!important}.tiles{display:flex!important}.brand-name{font-size:22px}}
 @media (max-width:640px){
   .brand{flex:1 1 auto}
   .hdr-icons{order:2}
@@ -285,8 +321,13 @@ a{color:var(--hi)}a:hover{color:#fff}
 @media (max-width:560px){
   .pbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px}
   .seg-b{min-width:0}
-  .hist-body{gap:20px}
-  .verdict{padding:22px}
+  .chartbox{padding-left:38px}.chartbox.dual{padding-right:38px}
+  .yt{font-size:10px}
+  .xlabels.yr .alt{display:none}
+  .tip{min-width:132px}
+  .toggles{gap:10px 16px}.grp{gap:6px}.grp .eyebrow{margin-right:2px;font-size:10px}
+  .tg{height:30px;padding:0 10px 0 9px;gap:6px;font-size:12.5px;border-radius:9px}
+  .nm{display:none}.nm-s{display:inline}
 }
 @media (max-width:400px){
   .stage.lk{padding-bottom:108px}
@@ -368,10 +409,9 @@ a{color:var(--hi)}a:hover{color:#fff}
 
 <sc-if value="{{ showSettings }}" hint-placeholder-val="{{ false }}">
 <section class="{{ setFx }} settings stag">
-<div><div class="eyebrow" style="margin-bottom: 10px">Preferences</div><h2 class="display" style="font-size: clamp(40px, 6vw, 64px)">Settings</h2></div>
+<h2 class="display">Settings</h2>
 <label class="field" style="font-size: 15px; color: var(--text); font-weight: 500">Dashboard name
-<input class="inp act" type="text" value="{{ siteName }}" onChange="{{ setName }}" readonly="{{ lockdown }}" maxlength="32">
-<span style="font-weight: 400; font-size: 13px; color: var(--mute)">Shown at the top of the dashboard.</span></label>
+<input class="inp act" type="text" value="{{ siteName }}" onChange="{{ setName }}" readonly="{{ lockdown }}" maxlength="32"></label>
 <div style="display: flex; flex-direction: column; gap: 14px">
 <div style="font-size: 15px; font-weight: 500">Colour scheme</div>
 <div class="themes">
@@ -430,9 +470,8 @@ a{color:var(--hi)}a:hover{color:#fff}
 
 <sc-if value="{{ selPc }}" hint-placeholder-val="{{ true }}">
 <section class="enter card panel stag">
-<div class="eyebrow">Desktop PC</div>
+<div class="eyebrow">Desktop PC · {{ pcIp }}</div>
 <h2 class="display">{{ pcHeadline }}</h2>
-<p class="lede">Desktop PC at {{ pcIp }}. Waking sends a magic packet over your network.</p>
 <div class="row">
 <div class="wakebox">
 <sc-if value="{{ pcWaking }}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" class="pulse"></span></sc-if>
@@ -451,7 +490,6 @@ a{color:var(--hi)}a:hover{color:#fff}
 <section class="enter card panel stag">
 <div class="eyebrow">Mail MCP</div>
 <h2 class="display">{{ mcpHeadline }}</h2>
-<p class="lede">The Gmail MCP server your agents use. It runs as the [gmail-mcp] service on Ubuntu, and the Pi checks on it every 10 seconds.</p>
 <button class="btn act bigsw {{ mcpCls }}" type="button" onClick="{{ toggleMcp }}" aria-disabled="{{ lockdown }}" aria-pressed="{{ mcpOn }}">
 <span class="lbl">{{ mcpSwitch }}</span>
 <span class="knob"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 2v10"></path><path d="M6.3 6.3a8 8 0 1 0 11.4 0"></path></svg></span></button>
@@ -468,7 +506,6 @@ a{color:var(--hi)}a:hover{color:#fff}
 <section class="enter card panel stag">
 <div class="eyebrow">Pi-hole</div>
 <h2 class="display">{{ holeHeadline }}</h2>
-<p class="lede">Pi-hole blocks ads and trackers for every device on your network. Turn it off if a site breaks.</p>
 <button class="btn act bigsw {{ holeCls }}" type="button" onClick="{{ toggleHole }}" aria-disabled="{{ lockdown }}" aria-pressed="{{ hole }}">
 <span class="lbl">{{ holeSwitch }}</span>
 <span class="knob"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"></path></svg></span></button>
@@ -483,7 +520,6 @@ a{color:var(--hi)}a:hover{color:#fff}
 <section class="enter card panel stag">
 <div class="eyebrow">SD card</div>
 <h2 class="display">{{ sdHeadline }}</h2>
-<p class="lede">This is an estimate. It compares how much has been written to the card with how much it's rated for, and watches the system log for card errors.</p>
 <div class="row">
 <svg class="ringchart" viewBox="0 0 120 120" role="img" aria-label="About 18 percent of rated write life used">
 <circle cx="60" cy="60" r="50" fill="none" stroke="rgba(var(--lrgb),.12)" stroke-width="6"></circle>
@@ -495,11 +531,11 @@ a{color:var(--hi)}a:hover{color:#fff}
 <div><b>{{ sdUsedText }}</b> written since tracking started</div>
 <div><b>{{ sdLeftText }}</b> left before it wears out</div>
 <div><b>{{ sdErrors }}</b> card errors this week</div>
-<div><b class="txt">Writable</b>, not stuck read-only</div>
+<div><b>Writable</b>, not stuck read-only</div>
 </div>
 </div>
 <div class="rated">
-<label class="field">Rated endurance (how much it can write before it wears out)
+<label class="field">Rated endurance
 <input class="inp act" type="number" min="1" step="1" value="{{ sdRated }}" onChange="{{ setRated }}" readonly="{{ lockdown }}"></label>
 <div class="seg act" style="width: 130px">
 <sc-for list="{{ sdUnits }}" as="u" hint-placeholder-count="2">
@@ -534,7 +570,6 @@ a{color:var(--hi)}a:hover{color:#fff}
 <div class="eyebrow">Device</div>
 <h2 class="display">{{ otherName }}</h2>
 <div class="stat">{{ otherW }}</div>
-<p class="lede">Plug this device into a smart plug that reports power and its draw will show here.</p>
 </section>
 </sc-if>
 
@@ -543,7 +578,6 @@ a{color:var(--hi)}a:hover{color:#fff}
 
 <section class="power">
 <div class="power-head">
-<h2 class="eyebrow">Where the power goes</h2>
 <span class="eyebrow">Today so far: {{ todayKwh }}</span>
 </div>
 <div class="pbar">
@@ -555,7 +589,7 @@ a{color:var(--hi)}a:hover{color:#fff}
 </div>
 </section>
 
-<button class="btn histbtn" type="button" onClick="{{ openHist }}" aria-label="Show power history">Power history
+<button class="btn histbtn" type="button" onClick="{{ openHist }}" aria-label="Show history">History
 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v17M7 15l5 5 5-5"></path></svg></button>
 
 </div>
@@ -566,7 +600,7 @@ a{color:var(--hi)}a:hover{color:#fff}
 <button class="btn histbtn back" type="button" onClick="{{ closeHist }}" aria-label="Back to dashboard">
 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21V4M7 9l5-5 5 5"></path></svg>Dashboard</button>
 <div class="hist-head">
-<div><div class="eyebrow" style="margin-bottom: 10px">Usage</div><h2 class="display" style="font-size: clamp(38px, 5.4vw, 60px)">Power history</h2></div>
+<h2 class="display">History</h2>
 <div class="seg ranges" style="--i: {{ pillX }}">
 <span class="ind" aria-hidden="true"></span>
 <sc-for list="{{ ranges }}" as="r" hint-placeholder-count="4">
@@ -577,30 +611,67 @@ a{color:var(--hi)}a:hover{color:#fff}
 <sc-if value="{{ lockdown }}" hint-placeholder-val="{{ false }}">
 <div class="vin locked">
 <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="3"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
-<div class="t">Power history is locked</div>
+<div class="t">History is locked</div>
 <p>Turn off lockdown with the master password to see your charts.</p>
 </div>
 </sc-if>
 <sc-if value="{{ unlocked }}" hint-placeholder-val="{{ true }}">
-<div class="hist-body">
-<div class="chart">
-<div class="bars">
-<sc-for list="{{ histBars }}" as="h" hint-placeholder-count="7">
-<div class="hbar" title="{{ h.tip }}" style="animation-delay: {{ h.delay }}; transition-delay: {{ h.delay }}, 0s, 0s; height: {{ h.h }}; background-color: {{ h.bg }}"></div>
+<div class="card chartcard">
+<div class="toggles">
+<div class="grp"><span class="eyebrow">Power</span>
+<sc-for list="{{ powerTgs }}" as="s" hint-placeholder-count="3">
+<button class="tg" type="button" onClick="{{ s.pick }}" aria-pressed="{{ s.on }}" style="--c: {{ s.color }}; --cr: {{ s.rgb }}"><i></i><span class="nm">{{ s.name }}</span><span class="nm-s">{{ s.short }}</span></button>
 </sc-for>
 </div>
-<div class="labels">
-<sc-for list="{{ histBars }}" as="h" hint-placeholder-count="7">
-<div>{{ h.label }}</div>
+<div class="grp"><span class="eyebrow">Thermals</span>
+<sc-for list="{{ thermTgs }}" as="s" hint-placeholder-count="3">
+<button class="tg" type="button" onClick="{{ s.pick }}" aria-pressed="{{ s.on }}" style="--c: {{ s.color }}; --cr: {{ s.rgb }}"><i></i><span class="nm">{{ s.name }}</span><span class="nm-s">{{ s.short }}</span></button>
 </sc-for>
 </div>
 </div>
-<div class="card verdict">
+<div class="chartbox {{ boxCls }}">
+<span class="unit l">{{ unitL }}</span><span class="unit r">{{ unitR }}</span>
+<div class="plot {{ plotCls }}" tabindex="0" role="img" aria-label="{{ chartLabel }}" onPointerMove="{{ plotMove }}" onPointerDown="{{ plotMove }}" onPointerLeave="{{ plotLeave }}" onKeyDown="{{ plotKey }}" onBlur="{{ plotLeave }}">
+<sc-for list="{{ ticksL }}" as="g" hint-placeholder-count="5">
+<div class="gline {{ g.cls }}" style="top: {{ g.top }}%"></div>
+<span class="yt l" style="top: {{ g.top }}%">{{ g.label }}</span>
+</sc-for>
+<sc-for list="{{ ticksR }}" as="g" hint-placeholder-count="5">
+<span class="yt r {{ g.cls }}" style="top: {{ g.top }}%">{{ g.label }}</span>
+</sc-for>
+<div class="lines {{ wipeCls }}">
+<sc-for list="{{ lines }}" as="s" hint-placeholder-count="6">
+<svg class="ln {{ s.cls }}" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true" style="--c: {{ s.color }}">
+<defs><linearGradient id="ga-{{ s.id }}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".3"></stop><stop offset="1" stop-color="currentColor" stop-opacity="0"></stop></linearGradient></defs>
+<path class="area" fill="url(#ga-{{ s.id }})" d="{{ s.area }}" style="d: path('{{ s.area }}')"></path>
+<path class="line" d="{{ s.d }}" style="d: path('{{ s.d }}')"></path>
+</svg>
+</sc-for>
+</div>
+<div class="xhair" style="left: {{ hoverX }}%"></div>
+<sc-for list="{{ dots }}" as="s" hint-placeholder-count="6">
+<span class="hdot {{ s.cls }}" style="left: {{ hoverX }}%; top: {{ s.top }}%; --c: {{ s.color }}; --cr: {{ s.rgb }}"></span>
+</sc-for>
+<div class="tip" style="{{ tipStyle }}">
+<div class="tt">{{ tipTitle }}</div>
+<sc-for list="{{ tipRows }}" as="r" hint-placeholder-count="2">
+<div class="tr" style="--c: {{ r.color }}"><i></i>{{ r.name }}<b>{{ r.value }}</b></div>
+</sc-for>
+</div>
+<div class="none {{ noneCls }}">Turn on a series above to plot it.</div>
+</div>
+<div class="xlabels {{ xCls }}">
+<sc-for list="{{ xlabels }}" as="x" hint-placeholder-count="7">
+<span class="{{ x.cls }}" style="left: {{ x.left }}%">{{ x.label }}</span>
+</sc-for>
+</div>
+</div>
+</div>
+<div class="card summary">
 <div class="t">{{ verdict }}</div>
-<p>{{ insight1 }}</p>
-<p>{{ insight2 }}</p>
-<p>{{ insight3 }}</p>
-</div>
+<sc-for list="{{ insights }}" as="n" hint-placeholder-count="3">
+<p class="{{ n.cls }}">{{ n.text }}</p>
+</sc-for>
 </div>
 </sc-if>
 </section>
@@ -680,8 +751,50 @@ a{color:var(--hi)}a:hover{color:#fff}
 })();
 </script>
 <script>
+// The graph's series. Power is plotted as average watts; thermals as degrees C. Each can be toggled on or off.
+const SERIES = [
+  { id: 'total', name: 'Total', short: 'Total', grp: 'power', unit: 'W', color: 'var(--acc)', rgb: 'var(--accrgb)' },
+  { id: 'pc', name: 'Desktop PC', short: 'PC', grp: 'power', unit: 'W', color: '#5ec8ff', rgb: '94,200,255' },
+  { id: 'pi', name: 'Raspberry Pi', short: 'Pi', grp: 'power', unit: 'W', color: '#6ee7a8', rgb: '110,231,168' },
+  { id: 'tpi', name: 'Pi CPU', short: 'Pi CPU', grp: 'therm', unit: '°C', color: '#ffbd72', rgb: '255,189,114' },
+  { id: 'tpc', name: 'PC CPU', short: 'PC CPU', grp: 'therm', unit: '°C', color: '#ff7a9a', rgb: '255,122,154' },
+  { id: 'tgpu', name: 'PC GPU', short: 'PC GPU', grp: 'therm', unit: '°C', color: '#e879f9', rgb: '232,121,249' }
+];
+const SERIES_KEY = 'athena.series';
+function loadSeries() {
+  try {
+    const v = JSON.parse(localStorage.getItem(SERIES_KEY));
+    if (Array.isArray(v)) return SERIES.map((s) => s.id).filter((id) => v.indexOf(id) >= 0);
+  } catch (e) {}
+  return ['total', 'tpi'];
+}
+// Four even steps on a round number, so the left and right gridlines line up.
+function scaleFor(mn, mx, n, zero) {
+  for (let e = -1; e < 6; e++) for (const m of [1, 2, 2.5, 5]) {
+    const st = m * Math.pow(10, e), lo = zero ? 0 : Math.floor(mn / st) * st;
+    if (lo + st * n >= mx) return { lo, hi: lo + st * n, st };
+  }
+  return { lo: 0, hi: mx || 1, st: (mx || 1) / n };
+}
+// Smooth line through the points that never overshoots them (monotone cubic).
+function curve(P) {
+  const n = P.length, f = (v) => v.toFixed(1);
+  if (n < 2) return '';
+  const dx = [], m = [], t = [];
+  for (let i = 0; i < n - 1; i++) { dx[i] = P[i + 1][0] - P[i][0]; m[i] = (P[i + 1][1] - P[i][1]) / dx[i]; }
+  t[0] = m[0]; t[n - 1] = m[n - 2];
+  for (let i = 1; i < n - 1; i++) t[i] = m[i - 1] * m[i] <= 0 ? 0 : (m[i - 1] + m[i]) / 2;
+  for (let i = 0; i < n - 1; i++) {
+    if (m[i] === 0) { t[i] = 0; t[i + 1] = 0; continue; }
+    const a = t[i] / m[i], b = t[i + 1] / m[i], q = a * a + b * b;
+    if (q > 9) { const k = 3 / Math.sqrt(q); t[i] = k * a * m[i]; t[i + 1] = k * b * m[i]; }
+  }
+  let d = 'M' + f(P[0][0]) + ' ' + f(P[0][1]);
+  for (let i = 0; i < n - 1; i++) { const h = dx[i] / 3; d += 'C' + f(P[i][0] + h) + ' ' + f(P[i][1] + t[i] * h) + ' ' + f(P[i + 1][0] - h) + ' ' + f(P[i + 1][1] - t[i + 1] * h) + ' ' + f(P[i + 1][0]) + ' ' + f(P[i + 1][1]); }
+  return d;
+}
 class Component extends DCLogic {
-  constructor(p) { super(p); this.state = { stage: 'login', fx: 'idle', pc: 'off', mcp: 'on', hole: true, lockdown: true, sel: 'pc', view: 'dash', name: 'Athena', theme: 'amethyst', sdWritten: 2.7, sdBase: 0, sdRated: 15, sdUnit: 'TB', sdSaved: null, sdConfirm: false, undoUntil: 0, now: Date.now(), range: 'week', leaving: false, nudge: false, unlockAsk: false }; }
+  constructor(p) { super(p); this.state = { stage: 'login', fx: 'idle', pc: 'off', mcp: 'on', hole: true, lockdown: true, sel: 'pc', view: 'dash', name: 'Athena', theme: 'amethyst', sdWritten: 2.7, sdBase: 0, sdRated: 15, sdUnit: 'TB', sdSaved: null, sdConfirm: false, undoUntil: 0, now: Date.now(), range: 'week', leaving: false, nudge: false, unlockAsk: false, series: loadSeries(), hover: null, drawN: 0 }; }
   goView(v) { this.setState({ leaving: true }); setTimeout(() => this.setState({ view: v, leaving: false }), 200); }
   poke() { this.setState({ nudge: true }); setTimeout(() => this.setState({ nudge: false }), 450); }
   // The curtain covers the screen between ~0.5s and ~0.65s, so the swap to the app happens at 0.57s, out of sight.
@@ -828,6 +941,30 @@ class Component extends DCLogic {
     if (range === 'month') return Array.from({ length: 30 }, (_, i) => ({ v: +(wave(i, 1.2, 0.4) + (i % 7 >= 5 ? 0.6 : 0)).toFixed(2), label: (i + 1) % 5 === 0 ? String(i + 1) : '', name: 'Day ' + (i + 1) }));
     return ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].map((m, i) => ({ v: Math.round(32 + 10 * Math.cos((i - 0.5) * Math.PI / 6) + 3 * Math.sin(i * 2.3)), label: m, name: m }));
   }
+  toggle(id) {
+    const cur = this.state.series, next = SERIES.map((x) => x.id).filter((k) => (k === id ? cur.indexOf(k) < 0 : cur.indexOf(k) >= 0));
+    try { localStorage.setItem(SERIES_KEY, JSON.stringify(next)); } catch (e) {}
+    this.setState({ series: next });
+  }
+  setRange(k) { if (this.state.range !== k) this.setState({ range: k, hover: null, drawN: this.state.drawN + 1 }); }
+  // Placeholder readings for every series, from the same kWh figures the old bars used.
+  seriesData(range) {
+    if (this.sdCache && this.sdCache.range === range) return this.sdCache;
+    const kwh = this.history(range), n = kwh.length, hrs = { day: 1, week: 24, month: 24, year: 730 }[range];
+    const full = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' };
+    const names = kwh.map((d, i) => (range === 'day' ? (i % 12 || 12) + (i < 12 ? ' AM' : ' PM') : full[d.name] || d.name));
+    const W = kwh.map((d) => d.v * 1000 / hrs), lo = Math.min(...W), span = Math.max(1, Math.max(...W) - lo);
+    const r1 = (v) => Math.round(v * 10) / 10, l = W.map((w) => (w - lo) / span);
+    const pi = W.map((_, i) => r1(6.8 + 0.5 * Math.sin(i * 1.9)));
+    const vals = {
+      total: W.map(r1), pi,
+      pc: W.map((w, i) => r1(Math.max(0, w * 0.9 - pi[i]))),
+      tpi: l.map((x, i) => r1(41 + 15 * x + 1.6 * Math.sin(2.1 * i))),
+      tpc: l.map((x, i) => r1(36 + 40 * x + 2.2 * Math.sin(1.3 * i + 1))),
+      tgpu: l.map((x, i) => r1(33 + 31 * x * (0.65 + 0.35 * Math.cos(0.9 * i)) + 1.4 * Math.sin(1.7 * i)))
+    };
+    return (this.sdCache = { range, n, names, vals, labels: kwh.map((d) => d.label) });
+  }
   renderVals() {
     const { stage, fx, pc, mcp, hole, lockdown, sel, view, name, theme, sdWritten, sdBase, sdRated, sdUnit, sdSaved, sdConfirm, undoUntil, now, range, leaving, nudge, unlockAsk } = this.state;
     const H = (v) => (lockdown ? '•••' : v);
@@ -846,7 +983,6 @@ class Component extends DCLogic {
     const undoActive = sdSaved !== null && undoUntil > now;
     const secs = Math.max(0, Math.ceil((undoUntil - now) / 1000));
     const data = this.history(range);
-    const max = Math.max(...data.map((d) => d.v));
     const total = data.reduce((s, d) => s + d.v, 0);
     const prevF = { day: 1.09, week: 0.93, month: 1.14, year: 1.04 }[range];
     const prev = total * prevF, change = Math.round((total - prev) / prev * 100);
@@ -854,7 +990,25 @@ class Component extends DCLogic {
     const unit = { day: 'day', week: 'week', month: 'month', year: 'year' }[range];
     const peakWord = { day: 'hour', week: 'day', month: 'day', year: 'month' }[range];
     const ranges = [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year']];
-    const ri = ranges.findIndex((r) => r[0] === range);
+    const sd = this.seriesData(range), N = sd.n, on = this.state.series, hov = this.state.hover;
+    const act = SERIES.filter((x) => on.indexOf(x.id) >= 0), pOn = act.filter((x) => x.grp === 'power'), tOn = act.filter((x) => x.grp === 'therm');
+    const dual = pOn.length > 0 && tOn.length > 0;
+    const scaleOf = (grp) => {
+      const src = (grp === 'power' ? pOn : tOn), use = src.length ? src : SERIES.filter((x) => x.grp === grp);
+      let mn = Infinity, mx = -Infinity; use.forEach((x) => sd.vals[x.id].forEach((v) => { if (v < mn) mn = v; if (v > mx) mx = v; }));
+      return grp === 'power' ? scaleFor(0, mx * 1.03, 4, true) : scaleFor(mn, mx + (mx - mn) * 0.05, 4, false);
+    };
+    const sc = { power: scaleOf('power'), therm: scaleOf('therm') };
+    const leftGrp = pOn.length || !tOn.length ? 'power' : 'therm';
+    const frac = (x, v) => (v - sc[x.grp].lo) / (sc[x.grp].hi - sc[x.grp].lo);
+    const num = (v) => String(+v.toFixed(2));
+    const tick = (k, cls, grp) => ({ top: k * 25, label: num(sc[grp].hi - sc[grp].st * k), cls });
+    const hi = hov != null ? Math.min(hov, N - 1) : Math.min(this.lastHover || 0, N - 1);
+    if (hov != null) this.lastHover = hov;
+    const hx = N > 1 ? hi / (N - 1) * 100 : 0;
+    const money = (x, v) => (x.unit === 'W' ? (v < 10 ? v.toFixed(1) : Math.round(v)) + ' W' : v.toFixed(1) + ' °C');
+    const tb = tOn[0] || SERIES[3], tv = sd.vals[tb.id];
+    const tpk = tv.reduce((a, v, i) => (v > tv[a] ? i : a), 0), tavg = tv.reduce((a, v) => a + v, 0) / tv.length;
     const mcpOn = mcp === 'on', busy = mcp === 'busy';
     const pcW = pc === 'on' ? 142 : pc === 'waking' ? 38 : 4;
     const icons = {
@@ -925,20 +1079,55 @@ class Component extends DCLogic {
       sdHeadline: lockdown ? 'SD card health is hidden.' : sdWear < 50 ? 'The SD card looks healthy.' : sdWear < 80 ? 'The SD card is wearing in.' : 'Time to replace the SD card.',
       setRated: g((e) => { const v = parseFloat(e.target.value); if (v > 0) this.setState({ sdRated: v }); }),
       sdUnits: ['GB', 'TB'].map((u) => ({ name: u, on: u === sdUnit, cls: u === sdUnit ? 'on' : '', pick: g(() => this.setState({ sdUnit: u, sdRated: u === sdUnit ? sdRated : (u === 'GB' ? sdRated * 1000 : sdRated / 1000) })) })),
-      cpuTemp: H('48 °C'), pcIp: lockdown ? 'a hidden address' : '192.168.1.50', pcWText: H(pcW + ' W'), holeBlocked: H('[—]'), holePct: H('[—]%'),
+      cpuTemp: H('48 °C'), pcIp: lockdown ? '•••' : '192.168.1.50', pcWText: H(pcW + ' W'), holeBlocked: H('[—]'), holePct: H('[—]%'),
       otherW: H('[—] W'), todayKwh: H('[—] kWh'), unlocked: !lockdown,
       sdIdle: !sdConfirm && !undoActive, sdConfirm, sdUndo: undoActive && !sdConfirm,
       askReset: g(() => this.setState({ sdConfirm: true })), cancelReset: () => this.setState({ sdConfirm: false }),
       doReset: g(() => this.setState({ sdConfirm: false, sdSaved: sdBase, sdBase: sdWritten, undoUntil: Date.now() + 300000, now: Date.now() })),
       undoReset: g(() => this.setState({ sdBase: sdSaved, sdSaved: null, undoUntil: 0 })),
       undoLeft: Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0'),
-      pillX: (ri * 100) + '%',
-      ranges: ranges.map(([k, n]) => ({ name: n, on: k === range, cls: k === range ? 'on' : '', pick: () => this.setState({ range: k }) })),
-      histBars: data.map((d, i) => ({ label: d.label, tip: d.name + ': ' + d.v + ' kWh', h: Math.max(3, d.v / max * 100) + '%', delay: (i * 0.012).toFixed(3) + 's', bg: d === peak ? 'var(--hi)' : 'var(--acc)' })),
+      pillX: (ranges.findIndex((r) => r[0] === range) * 100) + '%',
+      ranges: ranges.map(([k, n]) => ({ name: n, on: k === range, cls: k === range ? 'on' : '', pick: () => this.setRange(k) })),
+      powerTgs: SERIES.filter((x) => x.grp === 'power').map((x) => ({ ...x, on: on.indexOf(x.id) >= 0, pick: () => this.toggle(x.id) })),
+      thermTgs: SERIES.filter((x) => x.grp === 'therm').map((x) => ({ ...x, on: on.indexOf(x.id) >= 0, pick: () => this.toggle(x.id) })),
+      boxCls: dual ? 'dual' : '', plotCls: hov != null && act.length ? 'hov' : '', wipeCls: 'wipe' + (this.state.drawN % 2),
+      unitL: act.length ? (leftGrp === 'power' ? 'W' : '°C') : '', unitR: dual ? '°C' : '',
+      chartLabel: act.length ? 'Line chart of ' + act.map((x) => x.name).join(', ') + ' over the ' + range : 'Chart with nothing selected',
+      ticksL: [0, 1, 2, 3, 4].map((k) => tick(k, k === 4 ? 'base' : '', leftGrp)),
+      ticksR: [0, 1, 2, 3, 4].map((k) => tick(k, dual ? '' : 'off', 'therm')),
+      lines: SERIES.map((x) => {
+        const d = curve(sd.vals[x.id].map((v, i) => [N > 1 ? i / (N - 1) * 1000 : 0, (1 - frac(x, v)) * 1000]));
+        const isOn = on.indexOf(x.id) >= 0;
+        return { id: x.id, color: x.color, d, area: d + 'L1000 1000L0 1000Z', cls: isOn ? (act.length === 1 ? 'on solo' : 'on') : '' };
+      }),
+      hoverX: hx.toFixed(2),
+      dots: SERIES.map((x) => ({ color: x.color, rgb: x.rgb, cls: on.indexOf(x.id) >= 0 ? 'on' : '', top: ((1 - frac(x, sd.vals[x.id][hi])) * 100).toFixed(2) })),
+      tipStyle: hx > 50 ? 'right: calc(' + (100 - hx).toFixed(2) + '% + 14px)' : 'left: calc(' + hx.toFixed(2) + '% + 14px)',
+      tipTitle: sd.names[hi],
+      tipRows: act.map((x) => ({ color: x.color, name: x.name, value: money(x, sd.vals[x.id][hi]) })),
+      noneCls: act.length ? '' : 'on',
+      xCls: range === 'year' ? 'yr' : '',
+      xlabels: sd.labels.map((t, i) => (t ? { label: t, left: (N > 1 ? i / (N - 1) * 100 : 0).toFixed(2), cls: i % 2 ? 'alt' : '' } : null)).filter(Boolean),
+      plotMove: (e) => {
+        const r = e.currentTarget.getBoundingClientRect(); if (!r.width) return;
+        const i = Math.max(0, Math.min(N - 1, Math.round((e.clientX - r.left) / r.width * (N - 1))));
+        if (this.state.hover !== i) this.setState({ hover: i });
+      },
+      plotLeave: (e) => { if (e && e.pointerType === 'touch') return; if (this.state.hover !== null) this.setState({ hover: null }); },
+      plotKey: (e) => {
+        const cur = this.state.hover, k = e.key;
+        if (k === 'Escape') { if (cur !== null) this.setState({ hover: null }); return; }
+        const to = k === 'ArrowLeft' ? (cur === null ? N - 1 : cur - 1) : k === 'ArrowRight' ? (cur === null ? 0 : cur + 1) : k === 'Home' ? 0 : k === 'End' ? N - 1 : null;
+        if (to === null) return;
+        e.preventDefault(); this.setState({ hover: Math.max(0, Math.min(N - 1, to)) });
+      },
       verdict: change <= -5 ? 'Looks good.' : change < 5 ? 'Holding steady.' : 'Running a bit high.',
-      insight1: 'You used ' + total.toFixed(1) + ' kWh this ' + unit + ', ' + Math.abs(change) + '% ' + (change <= 0 ? 'less' : 'more') + ' than the ' + unit + ' before.',
-      insight2: 'Your busiest ' + peakWord + ' was ' + peak.name + ' at ' + peak.v + ' kWh.',
-      insight3: change > 0 ? 'Your desktop PC is most of it. Putting it to sleep when you step away is the quickest saving.' : 'Your desktop PC is still most of it, but it slept more than usual.'
+      insights: [
+        { cls: '', text: 'You used ' + total.toFixed(1) + ' kWh this ' + unit + ', ' + Math.abs(change) + '% ' + (change <= 0 ? 'less' : 'more') + ' than the ' + unit + ' before.' },
+        { cls: 'mute', text: 'Your busiest ' + peakWord + ' was ' + peak.name + ' at ' + peak.v + ' kWh.' },
+        { cls: 'mute', text: change > 0 ? 'Your desktop PC is most of it. Putting it to sleep when you step away is the quickest saving.' : 'Your desktop PC is still most of it, but it slept more than usual.' },
+        { cls: 'mute', text: tb.name + ' peaked at ' + tv[tpk].toFixed(0) + ' °C (' + sd.names[tpk] + ') and averaged ' + tavg.toFixed(0) + ' °C.' }
+      ]
     };
   }
 }

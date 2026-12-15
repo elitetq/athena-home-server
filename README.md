@@ -18,7 +18,8 @@ Then open `http://<pi-address>:8080` on your home network. This is for testing o
 
 ## Front end files
 
-- `frontend/index.html`: the whole dashboard (login, lockdown, dashboard, settings, power history).
-  Look: dark amethyst with one accent, serif headlines (Instrument Serif), Geist and Geist Mono, loaded from Google Fonts (system fonts are the fallback offline). The colour scheme (Amethyst, Aegis, Ember, Olive) is chosen in Settings.
+- `frontend/index.html`: the whole dashboard (login, lockdown, dashboard, settings, history).
+  Look: dark amethyst with one accent and one typeface, Geist, loaded from Google Fonts (system fonts are the fallback offline). The colour scheme (Amethyst, Aegis, Ember, Olive) is chosen in Settings.
+  History is a line graph over Day, Week, Month or Year. Power (Total, Desktop PC, Raspberry Pi) and thermals (Pi CPU, PC CPU, PC GPU) are each a toggle, and the choice is remembered in the browser. The numbers are placeholders until the Pi reports real readings.
 - `frontend/assets/pi5-model.json`: the 3D Raspberry Pi model drawn in the background.
 - `frontend/vendor/preact.min.js`: Preact 10 (MIT), used to render the page.
