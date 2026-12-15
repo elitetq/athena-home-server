@@ -1,0 +1,699 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pi home lab</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800&amp;family=Figtree:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#160d2e}
+a{color:var(--lilac)}a:hover{color:#fff}
+input:focus{outline:2px solid var(--acc);outline-offset:2px}
+@keyframes d1{0%,100%{transform:translate(-30vw,-20vh) scale(1)}33%{transform:translate(25vw,-28vh) scale(1.3)}66%{transform:translate(10vw,22vh) scale(.8)}}
+@keyframes d2{0%,100%{transform:translate(28vw,24vh) scale(1.1)}40%{transform:translate(-26vw,10vh) scale(.75)}75%{transform:translate(4vw,-26vh) scale(1.35)}}
+@keyframes d3{0%,100%{transform:translate(0,30vh) scale(.9)}50%{transform:translate(-6vw,-30vh) scale(1.4)}}
+@keyframes d4{0%,100%{transform:translate(-22vw,26vh) scale(1.2)}50%{transform:translate(30vw,-6vh) scale(.7)}}
+@keyframes grid{to{background-position:48px 48px}}
+@keyframes drip{0%{transform:translateY(-178vh) scaleY(1);animation-timing-function:cubic-bezier(.5,0,.8,.45)}36%{transform:translateY(-46vh) scaleY(1.04);animation-timing-function:cubic-bezier(.3,0,.3,1)}46%{transform:translateY(-50vh) scaleY(1)}60%{transform:translateY(-50vh) scaleY(1);animation-timing-function:cubic-bezier(.55,0,.85,.5)}100%{transform:translateY(112vh) scaleY(1.06)}}
+@keyframes wob{0%,100%{transform:translateX(-50%) scale(1,1)}30%{transform:translateX(-50%) scale(.82,1.3)}60%{transform:translateX(-50%) scale(1.12,.86)}}
+@keyframes spin{to{transform:rotate(360deg)}}@keyframes unspin{to{transform:rotate(-360deg)}}
+@keyframes ring{from{transform:scale(.8);opacity:.9}to{transform:scale(1.9);opacity:0}}
+@keyframes enter{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
+.blob{position:absolute;left:50%;top:50%;width:52vmax;height:52vmax;margin:-26vmax 0 0 -26vmax;border-radius:50%;filter:blur(70px);mix-blend-mode:screen;opacity:.75}
+.grid{background-image:radial-gradient(rgba(var(--lrgb),.22) 1px,transparent 1.5px);background-size:24px 24px;animation:grid 6s linear infinite}
+.drip{position:absolute;top:0;height:170vh;border-radius:30px;transform:translateY(-178vh);transform-origin:50% 0;animation:drip 1.8s both;background:linear-gradient(180deg,var(--deep) 0%,var(--mid) 60%,var(--acc) 93%,var(--hi) 100%);box-shadow:inset 10px 0 16px -6px rgba(255,255,255,.28),inset -10px 0 18px -6px rgba(0,0,0,.35)}
+.drop{position:absolute;left:50%;bottom:-50px;width:44%;height:36px;border-radius:999px;background:radial-gradient(circle at 35% 30%,#fff,var(--hi) 35%,var(--acc) 100%);box-shadow:0 6px 14px -4px rgba(0,0,0,.45);transform:translateX(-50%);animation:wob .5s ease-in-out infinite}
+/* one 3D language: raise = lit convex surface, glass = clear raised surface, well = recessed, knob/orb = spheres, cyl = shaded bar, pane = lifted panel */
+.raise{background-image:radial-gradient(farthest-corner at 32% 20%,rgba(255,255,255,.18),rgba(255,255,255,0) 50%),linear-gradient(180deg,rgba(255,255,255,.03),rgba(0,0,0,.24))!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.26),inset 0 -4px 10px rgba(0,0,0,.24),0 2px 4px rgba(0,0,0,.3),0 12px 26px -14px rgba(var(--accrgb),.5)!important}
+.raise:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -4px 10px rgba(0,0,0,.22),0 3px 6px rgba(0,0,0,.3),0 18px 36px -14px rgba(var(--accrgb),.7)!important}
+.glass{background-image:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.015) 55%,rgba(0,0,0,.14))!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.13),inset 0 -3px 8px rgba(0,0,0,.28),0 2px 3px rgba(0,0,0,.3),0 12px 26px -14px rgba(0,0,0,.75)!important}
+.glass:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 -3px 8px rgba(0,0,0,.24),0 3px 5px rgba(0,0,0,.3),0 16px 34px -14px rgba(var(--accrgb),.7)!important}
+.raise:active,.glass:active{box-shadow:inset 0 4px 12px rgba(0,0,0,.45),inset 0 -1px 0 rgba(255,255,255,.18)!important}
+.well{background-image:linear-gradient(180deg,rgba(0,0,0,.22),rgba(255,255,255,.04))!important;box-shadow:inset 0 3px 9px rgba(0,0,0,.5),inset 0 -1px 0 rgba(255,255,255,.14),0 1px 0 rgba(255,255,255,.06)!important}
+.knob,.orb{background-image:radial-gradient(circle at 35% 30%,rgba(255,255,255,.55),rgba(255,255,255,0) 42%),radial-gradient(circle at 50% 50%,rgba(0,0,0,0) 58%,rgba(0,0,0,.16))!important}
+.knob{box-shadow:0 4px 10px rgba(0,0,0,.45),0 1px 2px rgba(0,0,0,.3)!important}.orb{box-shadow:0 3px 8px rgba(0,0,0,.4)!important}
+.cyl{background-image:linear-gradient(90deg,rgba(255,255,255,.14),rgba(255,255,255,.02) 35%,rgba(0,0,0,.24))!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.22)!important}
+.pane{background-image:linear-gradient(160deg,rgba(255,255,255,.045),rgba(255,255,255,0) 45%)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.11),inset 0 -1px 0 rgba(0,0,0,.35),0 30px 60px -30px rgba(0,0,0,.85)!important}
+.lk .act.raise,.lk .act.glass{box-shadow:inset 0 1px 0 rgba(255,255,255,.12)!important}
+.orbit{animation:spin 90s linear infinite}.up{animation:unspin 90s linear infinite}
+.btn{position:relative;isolation:isolate;overflow:hidden;cursor:pointer;transition:transform .5s cubic-bezier(.2,1.2,.3,1),padding .5s cubic-bezier(.2,1.2,.3,1),box-shadow .5s}
+.btn::before{content:"";position:absolute;left:50%;top:50%;width:250%;aspect-ratio:1/1;z-index:-1;border-radius:50%;background:radial-gradient(circle,currentColor 0,transparent 62%);opacity:.22;transform:translate(-50%,-50%) scale(0);transition:transform .7s cubic-bezier(.2,.9,.2,1)}
+.btn:hover{transform:scale(1.04);box-shadow:0 16px 40px -14px rgba(var(--accrgb),.75)}
+.btn:hover::before{transform:translate(-50%,-50%) scale(1)}
+.btn:active{transform:scale(.97);transition-duration:.12s}
+.btn:focus-visible{outline:3px solid var(--lilac);outline-offset:4px}
+.ring{animation:ring 1.4s ease-out infinite}.enter{animation:enter .6s cubic-bezier(.2,.9,.2,1) both}
+@keyframes emanate{0%{transform:translate(-50%,-50%) scale(1) rotate(0);opacity:0;filter:blur(0)}8%{opacity:.75}55%{opacity:.38;filter:blur(.5px)}100%{transform:translate(-50%,-50%) scale(2.9) rotate(150deg);opacity:0;filter:blur(4px)}}
+.ripple{position:absolute;left:50%;top:50%;width:34%;aspect-ratio:1/1;border-radius:50%;opacity:0;pointer-events:none;animation:emanate 8s cubic-bezier(.22,.6,.35,1) infinite;background:conic-gradient(from 0deg,transparent 0 6%,currentColor 22%,transparent 38% 56%,currentColor 72%,transparent 88%);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 16px),rgba(0,0,0,.22) calc(100% - 7px),#000 calc(100% - 3px),#000 100%);mask:radial-gradient(farthest-side,transparent calc(100% - 16px),rgba(0,0,0,.22) calc(100% - 7px),#000 calc(100% - 3px),#000 100%)}
+@keyframes zin{from{opacity:0;transform:translateY(30vh) scale(.55);filter:blur(12px)}to{opacity:1;transform:none;filter:none}}@keyframes zdown{to{opacity:0;transform:translateY(30vh) scale(.55);filter:blur(12px)}}
+@keyframes zout{to{opacity:0;transform:scale(1.1);filter:blur(12px)}}@keyframes zback{from{opacity:0;transform:scale(1.1);filter:blur(12px)}to{opacity:1;transform:none;filter:none}}
+.zin{animation:zin .8s cubic-bezier(.2,1,.3,1) both}.zdown{animation:zdown .4s cubic-bezier(.6,0,.8,.4) both}.zout{animation:zout .4s cubic-bezier(.6,0,.8,.4) both}.zback{animation:zback .7s cubic-bezier(.2,1,.3,1) both}
+@keyframes bar{from{transform:scaleY(0)}}.bar{transform-origin:50% 100%;animation:bar .9s cubic-bezier(.2,1.1,.3,1) both}@keyframes fade{from{opacity:0}}
+.lk .act{opacity:.4;filter:grayscale(.7);cursor:not-allowed}.lk .act:hover{transform:none;box-shadow:none}.lk .act:hover::before{transform:translate(-50%,-50%) scale(0)}
+.pill{position:fixed;left:50%;bottom:28px;z-index:6;transform:translate(-50%,24px);opacity:0;filter:blur(8px);pointer-events:none;transition:opacity 1s,transform 1s cubic-bezier(.2,1,.3,1),filter 1s}.pill.on{opacity:1;transform:translate(-50%,0);filter:none}
+@keyframes nudge{30%{transform:translate(-50%,0) scale(1.1)}}.pill.nudge{animation:nudge .6s cubic-bezier(.2,1.4,.3,1)}
+@keyframes grav{0%,100%{translate:calc(var(--dx) * -3px) calc(var(--dy) * -3px)}50%{translate:calc(var(--dx) * 9px) calc(var(--dy) * 9px)}}
+.grav{animation:grav 11s ease-in-out infinite}
+.tiles{display:none}
+@media (max-width:720px){.solar{display:none!important}.tiles{display:flex!important}.hd{font-size:26px!important}.bigh{font-size:28px!important}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<template id="dc-template">
+<div style="{{ themeVars }} position: relative; min-height: 100vh; overflow: hidden; box-sizing: border-box; background: var(--bg); transition: background .6s; color: #f3eeff; font-family: Figtree, system-ui, sans-serif">
+<canvas ref="{{ cvRef }}" aria-hidden="true" style="position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: .9; filter: blur(1px); mask-image: linear-gradient(to bottom, transparent 0%, #000 30%, #000 70%, transparent 100%); -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 30%, #000 70%, transparent 100%)"></canvas>
+<div aria-hidden="true" style="position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse 70% 60% at 50% 45%, rgba(6,5,10,.5), rgba(6,5,10,.8))"></div>
+
+<div aria-hidden="true" style="position: fixed; inset: 0; overflow: hidden; pointer-events: none">
+<div style="position: absolute; inset: 0; opacity: {{ skyAlpha }}; transition: opacity .8s">
+<div class="blob" style="background: #ff5fa2; animation: d1 14s ease-in-out infinite"></div>
+<div class="blob" style="background: #4fc3ff; animation: d2 17s ease-in-out infinite"></div>
+<div class="blob" style="background: #8b6cff; animation: d3 12s ease-in-out infinite"></div>
+<div class="blob" style="background: #ffb347; opacity: .5; animation: d4 19s ease-in-out infinite"></div>
+</div>
+<canvas ref="{{ dotRef }}" style="position: absolute; inset: 0; width: 100%; height: 100%"></canvas>
+</div>
+
+<sc-if value="{{ showLogin }}" hint-placeholder-val="{{ true }}">
+<div style="position: relative; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box">
+<form class="enter pane" onSubmit="{{ login }}" style="width: 100%; max-width: 420px; background: rgba(22,13,46,.62); backdrop-filter: blur(24px); border: 1px solid rgba(var(--lrgb),.25); border-radius: 32px; padding: clamp(28px, 7vw, 44px) clamp(22px, 6vw, 40px); box-sizing: border-box; display: flex; flex-direction: column; gap: 18px">
+<h1 style="margin: 0 0 6px; font-family: Unbounded, sans-serif; font-weight: 800; font-size: clamp(34px, 9vw, 44px); line-height: 1; letter-spacing: -0.03em">Hey,<br>welcome back.</h1>
+<p style="margin: 0 0 8px; color: #d9ccf5; font-size: 16px">Sign in to your Raspberry Pi.</p>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #d9ccf5">Username
+<input class="well" type="text" value="admin" style="height: 50px; border-radius: 16px; border: 1px solid rgba(var(--lrgb),.25); background: rgba(255,255,255,.06); color: #f3eeff; padding: 0 16px; font-size: 16px; font-family: inherit"></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #d9ccf5">Password
+<input class="well" type="password" value="password" style="height: 50px; border-radius: 16px; border: 1px solid rgba(var(--lrgb),.25); background: rgba(255,255,255,.06); color: #f3eeff; padding: 0 16px; font-size: 16px; font-family: inherit"></label>
+<button class="btn raise" type="submit" style="height: 56px; margin-top: 6px; border: 0; border-radius: 999px; background: #f3eeff; color: #2a1650; font-family: Unbounded, sans-serif; font-weight: 700; font-size: 16px">Sign in</button>
+</form>
+</div>
+</sc-if>
+
+<sc-if value="{{ showMaster }}" hint-placeholder-val="{{ false }}">
+<div style="position: relative; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box">
+<form class="enter pane" onSubmit="{{ unlock }}" style="width: 100%; max-width: 420px; background: rgba(40,18,30,.78); backdrop-filter: blur(24px); border: 1px solid #ffb38a; border-radius: 32px; padding: clamp(28px, 7vw, 44px) clamp(22px, 6vw, 40px); box-sizing: border-box; display: flex; flex-direction: column; gap: 18px">
+<svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#ffb38a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="3"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path><circle cx="12" cy="16" r="1.4"></circle></svg>
+<h1 style="margin: 0; font-family: Unbounded, sans-serif; font-weight: 800; font-size: 34px; line-height: 1.05; letter-spacing: -0.03em">The Pi is locked down.</h1>
+<p style="margin: 0; color: #f0d3c2; font-size: 16px">Your login worked. Enter the master password to get in.</p>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #f0d3c2">Master password
+<input class="well" type="password" style="height: 50px; border-radius: 16px; border: 1px solid #a86a4c; background: rgba(255,255,255,.05); color: #f3eeff; padding: 0 16px; font-size: 16px; font-family: inherit"></label>
+<button class="btn raise" type="submit" style="height: 56px; border: 0; border-radius: 999px; background: #ffb38a; color: #3a1a0a; font-family: Unbounded, sans-serif; font-weight: 700; font-size: 16px">Unlock</button>
+<p style="margin: 0; font-size: 13px; color: #d8b3a0; text-align: center">After 5 wrong tries, the Pi blocks sign-ins for an hour.</p>
+</form>
+</div>
+</sc-if>
+
+<sc-if value="{{ showDrip }}" hint-placeholder-val="{{ false }}">
+<div aria-hidden="true" style="position: fixed; inset: 0; z-index: 5; overflow: hidden; pointer-events: none">
+<sc-for list="{{ drips }}" as="d" hint-placeholder-count="18">
+<div class="drip" style="left: {{ d.l }}; width: {{ d.w }}; animation-delay: {{ d.d }}"><span class="drop" style="animation-delay: {{ d.d }}"></span></div>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{ showApp }}" hint-placeholder-val="{{ false }}">
+<div aria-hidden="true" style="position: absolute; inset: 0; overflow: hidden; pointer-events: none">
+<svg width="100%" height="100%" style="position: absolute; inset: 0; opacity: .14; mix-blend-mode: overlay"><filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"></feTurbulence></filter><rect width="100%" height="100%" filter="url(#grain)"></rect></svg><sc-if value="{{ showApp }}" hint-placeholder-val="{{ false }}"><div style="position: absolute; inset: 0; background: radial-gradient(800px 500px at calc(50% - 256px) 300px, rgba(var(--accrgb),.12), transparent 70%)"></div></sc-if>
+</div>
+<div class="{{ lockClass }}" style="position: relative; max-width: 1600px; min-height: 100vh; box-sizing: border-box; margin: 0 auto; padding: clamp(16px, 3vh, 28px) clamp(16px, 3vw, 40px) clamp(16px, 3vh, 32px); display: flex; flex-direction: column; gap: clamp(14px, 2.6vh, 28px)">
+
+<header style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between">
+<h1 class="hd" style="margin: 0; font-family: Unbounded, sans-serif; font-weight: 800; font-size: 30px; letter-spacing: -0.03em">{{ siteName }}</h1>
+<div style="display: flex; gap: 12px; flex-wrap: wrap">
+<button class="btn act glass" type="button" onClick="{{ toggleHole }}" aria-disabled="{{ lockdown }}" aria-pressed="{{ hole }}" style="height: 48px; padding: 0 8px 0 18px; border-radius: 999px; border: 1px solid {{ holeEdge }}; background: transparent; color: #f3eeff; font-family: inherit; font-weight: 600; font-size: 15px; display: flex; align-items: center; gap: 12px">Pi-hole
+<span class="well" style="width: 52px; height: 32px; border-radius: 999px; background: {{ holeTrack }}; position: relative; display: block; transition: background .4s"><span class="knob" style="position: absolute; top: 4px; left: {{ holeKnob }}; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: left .45s cubic-bezier(.2,1.2,.3,1)"></span></span></button>
+<button class="btn glass" type="button" onClick="{{ toggleLock }}" aria-pressed="{{ lockdown }}" style="height: 48px; padding: 0 8px 0 18px; border-radius: 999px; border: 1px solid {{ lockEdge }}; background: {{ lockBg }}; color: {{ lockFg }}; font-family: inherit; font-weight: 600; font-size: 15px; display: flex; align-items: center; gap: 12px">Lockdown
+<span class="well" style="width: 52px; height: 32px; border-radius: 999px; background: {{ lockTrack }}; position: relative; display: block; transition: background .4s"><span class="knob" style="position: absolute; top: 4px; left: {{ lockKnob }}; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: left .45s cubic-bezier(.2,1.2,.3,1); display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2a1650" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0"></path></svg></span></span></button>
+<button class="btn glass" type="button" onClick="{{ toggleSettings }}" aria-pressed="{{ showSettings }}" aria-label="Settings" style="width: 48px; height: 48px; border-radius: 50%; border: 1px solid rgba(var(--lrgb),.3); background: {{ gearBg }}; color: #f3eeff; display: flex; align-items: center; justify-content: center">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: rotate({{ gearRot }}); transition: transform .7s cubic-bezier(.2,1.2,.3,1)"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg></button>
+<button class="btn glass" type="button" onClick="{{ logout }}" style="height: 48px; padding: 0 20px; border-radius: 999px; border: 1px solid rgba(var(--lrgb),.3); background: transparent; color: #f3eeff; font-family: inherit; font-weight: 600; font-size: 15px">Sign out</button>
+</div>
+</header>
+
+<sc-if value="{{ showSettings }}" hint-placeholder-val="{{ false }}">
+<section class="{{ setFx }}" style="display: flex; flex-direction: column; gap: 36px; max-width: 760px; padding: 12px 0 40px">
+<h2 style="margin: 0; font-family: Unbounded, sans-serif; font-weight: 800; font-size: 44px; letter-spacing: -0.03em">Settings</h2>
+<label style="display: flex; flex-direction: column; gap: 10px; font-size: 16px; font-weight: 600">Dashboard name
+<input class="well" type="text" value="{{ siteName }}" onChange="{{ setName }}" readonly="{{ lockdown }}" maxlength="32" style="height: 56px; max-width: 420px; border-radius: 16px; border: 1px solid rgba(var(--lrgb),.3); background: rgba(255,255,255,.06); color: #f3eeff; padding: 0 18px; font-size: 18px; font-family: inherit">
+<span style="font-weight: 400; font-size: 14px; color: #d9ccf5">Shown at the top of the dashboard.</span></label>
+<div style="display: flex; flex-direction: column; gap: 14px">
+<div style="font-size: 16px; font-weight: 600">Colour scheme</div>
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<sc-for list="{{ themes }}" as="t" hint-placeholder-count="4">
+<button class="btn act glass" type="button" onClick="{{ t.pick }}" aria-disabled="{{ lockdown }}" aria-pressed="{{ t.on }}" style="width: 150px; padding: 16px; border-radius: 24px; border: 2px solid {{ t.edge }}; background: {{ t.panel }}; color: #f3eeff; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; font-family: inherit; font-size: 15px; font-weight: 600">
+<span style="display: flex"><span class="orb" style="width: 36px; height: 36px; border-radius: 50%; background: {{ t.acc }}"></span><span class="orb" style="width: 36px; height: 36px; border-radius: 50%; margin-left: -10px; background: {{ t.hi }}"></span><span class="orb" style="width: 36px; height: 36px; border-radius: 50%; margin-left: -10px; background: {{ t.deep }}"></span></span>{{ t.name }}</button>
+</sc-for>
+</div>
+</div>
+<button class="btn raise" type="button" onClick="{{ toggleSettings }}" style="align-self: flex-start; height: 52px; padding: 0 26px; border-radius: 999px; border: 0; background: var(--acc); color: var(--onacc); font-family: Unbounded, sans-serif; font-weight: 700; font-size: 15px">Back to dashboard</button>
+</section>
+</sc-if>
+
+<sc-if value="{{ showDash }}" hint-placeholder-val="{{ true }}">
+<div class="{{ dashFx }}" style="flex: 1 1 auto; display: flex; flex-direction: column; gap: clamp(14px, 2.6vh, 28px)">
+
+<div style="flex: 1 1 auto; display: flex; flex-wrap: wrap; gap: clamp(20px, 3vw, 48px); align-items: center">
+
+<div class="solar" style="flex: 1 1 460px; min-width: 0; display: flex; justify-content: center">
+<div style="position: relative; width: min(calc(100% - 104px), clamp(220px, calc(100vh - 440px), 660px)); margin: 52px; aspect-ratio: 1 / 1">
+<canvas ref="{{ vizRef }}" aria-hidden="true" style="position: absolute; left: -8%; top: -8%; width: 116%; height: 116%; pointer-events: none"></canvas>
+<div style="position: absolute; left: 50%; top: 50%; width: 34%; aspect-ratio: 1 / 1; transform: translate(-50%,-50%); border-radius: 50%; background: radial-gradient(circle at 35% 30%, var(--hi), var(--deep) 70%); box-shadow: inset 0 1px 0 rgba(255,255,255,.28), inset 0 -10px 22px rgba(0,0,0,.28), 0 0 70px rgba(var(--accrgb),.45); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center">
+<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"></rect><rect x="9" y="9" width="6" height="6"></rect><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"></path></svg>
+<div style="font-family: Unbounded, sans-serif; font-weight: 700; font-size: 20px">{{ totalW }}</div>
+<div style="font-size: 13px; color: #efe6ff">{{ cpuTemp }}</div>
+</div>
+<div class="orbit" style="position: absolute; inset: 0">
+<sc-for list="{{ nodes }}" as="n" hint-placeholder-count="6">
+<div class="grav" style="position: absolute; left: {{ n.x }}; top: {{ n.y }}; transform: translate(-50%,-50%); --dx: {{ n.gx }}; --dy: {{ n.gy }}; animation-delay: {{ n.gd }}">
+<div class="up" style="position: relative"><span aria-hidden="true" style="position: absolute; z-index: 2; top: calc(14.6% - 7px); right: calc(14.6% - 7px); width: 14px; height: 14px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--bg); background: {{ n.dot }}; box-shadow: 0 2px 6px rgba(0,0,0,.45); pointer-events: none"></span>
+<button class="btn {{ n.skin }}" type="button" onClick="{{ n.pick }}" aria-label="{{ n.label }}" style="width: clamp(72px, 9.5vh, 96px); height: clamp(72px, 9.5vh, 96px); border-radius: 50%; border: 2px solid {{ n.edge }}; background: {{ n.bg }}; color: {{ n.fg }}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-family: inherit; font-size: 12px; font-weight: 600">
+
+<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ n.icon }}"></path></svg>{{ n.short }}</button>
+</div>
+</div>
+</sc-for>
+</div>
+</div>
+</div>
+
+<div class="tiles" style="flex: 1 1 100%; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 16px; padding: 18px 20px; border-radius: 28px; background: radial-gradient(circle at 18% 20%, var(--hi), var(--deep) 75%); box-shadow: inset 0 1px 0 rgba(255,255,255,.28), inset 0 -10px 22px rgba(0,0,0,.28), 0 14px 40px -16px rgba(var(--accrgb),.6)">
+<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"></rect><rect x="9" y="9" width="6" height="6"></rect><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"></path></svg>
+<div style="display: flex; flex-direction: column; gap: 2px"><div style="font-family: Unbounded, sans-serif; font-weight: 700; font-size: 24px">{{ totalW }}</div><div style="font-size: 14px; color: #efe6ff">{{ cpuTemp }}</div></div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+<sc-for list="{{ nodes }}" as="n" hint-placeholder-count="6">
+<button class="btn {{ n.skin }}" type="button" onClick="{{ n.pick }}" aria-label="{{ n.label }}" style="height: 92px; border-radius: 24px; border: 2px solid {{ n.edge }}; background: {{ n.bg }}; color: {{ n.fg }}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-family: inherit; font-size: 13px; font-weight: 600">
+<span aria-hidden="true" style="position: absolute; top: 10px; right: 12px; width: 10px; height: 10px; border-radius: 50%; background: {{ n.dot }}"></span>
+<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ n.icon }}"></path></svg>{{ n.short }}</button>
+</sc-for>
+</div>
+</div>
+
+<div style="flex: 1 1 380px; min-width: 0">
+
+<sc-if value="{{ selPc }}" hint-placeholder-val="{{ true }}">
+<section class="enter" style="display: flex; flex-direction: column; gap: 22px">
+<h2 class="bigh" style="margin: 0; font-family: Unbounded, sans-serif; font-weight: 700; font-size: 34px; letter-spacing: -0.03em; line-height: 1.05">{{ pcHeadline }}</h2>
+<p style="margin: 0; color: #d9ccf5; font-size: 16px; max-width: 46ch">Desktop PC at {{ pcIp }}. Waking sends a magic packet over your network.</p>
+<div style="display: flex; align-items: center; gap: 28px; flex-wrap: wrap">
+<div style="position: relative; width: 168px; height: 168px">
+<sc-if value="{{ pcWaking }}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" class="ring" style="position: absolute; inset: 0; border-radius: 50%; border: 3px solid var(--acc)"></span></sc-if>
+<button class="btn act raise" type="button" onClick="{{ wake }}" aria-disabled="{{ lockdown }}" style="position: absolute; inset: 0; border-radius: 50%; border: 0; background: {{ wakeBg }}; color: {{ wakeFg }}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; font-family: Unbounded, sans-serif; font-weight: 700; font-size: 16px; transition: background .5s">
+<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 2v10"></path><path d="M6.3 6.3a8 8 0 1 0 11.4 0"></path></svg>{{ wakeLabel }}</button>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<div style="font-family: Unbounded, sans-serif; font-weight: 700; font-size: 44px">{{ pcWText }}</div>
+<div style="color: #d9ccf5; font-size: 15px">drawn from the wall right now</div>
+</div>
+</div>
+</section>
+</sc-if>
+
+<sc-if value="{{ selMcp }}" hint-placeholder-val="{{ false }}">
+<section class="enter" style="display: flex; flex-direction: column; gap: 22px">
+<h2 class="bigh" style="margin: 0; font-family: Unbounded, sans-serif; font-weight: 700; font-size: 34px; letter-spacing: -0.03em; line-height: 1.05">{{ mcpHeadline }}</h2>
+<p style="margin: 0; color: #d9ccf5; font-size: 16px; max-width: 46ch">The Gmail MCP server your agents use. It runs as the [gmail-mcp] service on Ubuntu, and the Pi checks on it every 10 seconds.</p>
+<button class="btn act well" type="button" onClick="{{ toggleMcp }}" aria-disabled="{{ lockdown }}" aria-pressed="{{ mcpOn }}" style="align-self: flex-start; width: 220px; height: 84px; border-radius: 999px; border: 0; background: {{ mcpTrack }}; font-family: Unbounded, sans-serif; font-weight: 700; font-size: 16px; color: #fff; transition: background .5s">
+<span class="knob" style="position: absolute; top: 8px; left: {{ mcpKnob }}; width: 68px; height: 68px; border-radius: 50%; background: #fff; transition: left .5s cubic-bezier(.2,1.2,.3,1); display: flex; align-items: center; justify-content: center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#2a1650" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 2v10"></path><path d="M6.3 6.3a8 8 0 1 0 11.4 0"></path></svg></span>
+<span style="position: absolute; top: 50%; transform: translateY(-50%); left: {{ mcpTextX }}">{{ mcpSwitch }}</span></button>
+<div style="display: flex; flex-wrap: wrap; gap: 12px">
+<sc-for list="{{ accounts }}" as="a" hint-placeholder-count="4">
+<div class="glass" style="display: flex; align-items: center; gap: 10px; padding: 10px 16px 10px 10px; border-radius: 999px; background: rgba(255,255,255,.07)">
+<span class="raise" style="width: 36px; height: 36px; border-radius: 50%; background: {{ a.bg }}; display: flex; align-items: center; justify-content: center; transition: background .5s"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="m3 7 9 6 9-6"></path></svg></span>
+<span style="font-size: 15px; font-weight: 600">{{ a.label }}</span>
+</div>
+</sc-for>
+</div>
+<button class="btn act glass" type="button" onClick="{{ restartMcp }}" aria-disabled="{{ lockdown }}" style="align-self: flex-start; height: 48px; padding: 0 22px; border-radius: 999px; border: 1px solid rgba(var(--lrgb),.3); background: transparent; color: #f3eeff; font-family: inherit; font-weight: 600; font-size: 15px">Restart service</button>
+</section>
+</sc-if>
+
+<sc-if value="{{ selHole }}" hint-placeholder-val="{{ false }}">
+<section class="enter" style="display: flex; flex-direction: column; gap: 22px">
+<h2 class="bigh" style="margin: 0; font-family: Unbounded, sans-serif; font-weight: 700; font-size: 34px; letter-spacing: -0.03em; line-height: 1.05">{{ holeHeadline }}</h2>
+<p style="margin: 0; color: #d9ccf5; font-size: 16px; max-width: 46ch">Pi-hole blocks ads and trackers for every device on your network. Turn it off if a site breaks.</p>
+<button class="btn act well" type="button" onClick="{{ toggleHole }}" aria-disabled="{{ lockdown }}" aria-pressed="{{ hole }}" style="align-self: flex-start; width: 220px; height: 84px; border-radius: 999px; border: 0; background: {{ holeBig }}; font-family: Unbounded, sans-serif; font-weight: 700; font-size: 16px; color: #fff; transition: background .5s">
+<span class="knob" style="position: absolute; top: 8px; left: {{ holeBigKnob }}; width: 68px; height: 68px; border-radius: 50%; background: #fff; transition: left .5s cubic-bezier(.2,1.2,.3,1); display: flex; align-items: center; justify-content: center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#2a1650" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"></path></svg></span>
+<span style="position: absolute; top: 50%; transform: translateY(-50%); left: {{ holeTextX }}">{{ holeSwitch }}</span></button>
+<div style="display: flex; gap: 36px; flex-wrap: wrap">
+<div><div style="font-family: Unbounded, sans-serif; font-weight: 700; font-size: 36px">{{ holeBlocked }}</div><div style="color: #d9ccf5; font-size: 15px">ads blocked today</div></div>
+<div><div style="font-family: Unbounded, sans-serif; font-weight: 700; font-size: 36px">{{ holePct }}</div><div style="color: #d9ccf5; font-size: 15px">of lookups blocked</div></div>
+</div>
+</section>
+</sc-if>
+
+<sc-if value="{{ selSd }}" hint-placeholder-val="{{ false }}">
+<section class="enter" style="display: flex; flex-direction: column; gap: 22px">
+<h2 class="bigh" style="margin: 0; font-family: Unbounded, sans-serif; font-weight: 700; font-size: 34px; letter-spacing: -0.03em; line-height: 1.05">{{ sdHeadline }}</h2>
+<p style="margin: 0; color: #d9ccf5; font-size: 16px; max-width: 46ch">This is an estimate. It compares how much has been written to the card with how much it's rated for, and watches the system log for card errors.</p>
+<div style="display: flex; align-items: center; gap: 28px; flex-wrap: wrap">
+<svg width="168" height="168" viewBox="0 0 120 120" role="img" aria-label="About 18 percent of rated write life used">
+<circle cx="60" cy="60" r="50" fill="none" stroke="rgba(var(--lrgb),.15)" stroke-width="12"></circle>
+<circle cx="60" cy="60" r="50" fill="none" style="stroke: var(--acc); transition: stroke-dasharray 1s cubic-bezier(.2,1,.3,1)" stroke-width="12" stroke-linecap="round" stroke-dasharray="{{ sdDash }}" transform="rotate(-90 60 60)"></circle>
+<text x="60" y="58" text-anchor="middle" fill="#f3eeff" font-family="Unbounded, sans-serif" font-weight="700" font-size="22">{{ sdWearText }}</text>
+<text x="60" y="76" text-anchor="middle" fill="#d9ccf5" font-family="Figtree, sans-serif" font-size="10">worn</text>
+</svg>
+<div style="display: flex; flex-direction: column; gap: 12px; font-size: 15px">
+<div><strong style="font-size: 20px">{{ sdUsedText }}</strong> written since tracking started</div>
+<div><strong style="font-size: 20px">{{ sdLeftText }}</strong> left before it wears out</div>
+<div><strong style="font-size: 20px">{{ sdErrors }}</strong> card errors this week</div>
+<div><strong style="font-size: 20px">Writable</strong>, not stuck read-only</div>
+</div>
+</div>
+<div style="display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap">
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #d9ccf5">Rated endurance (how much it can write before it wears out)
+<input class="act well" type="number" min="1" step="1" value="{{ sdRated }}" onChange="{{ setRated }}" readonly="{{ lockdown }}" style="height: 48px; width: 160px; border-radius: 14px; border: 1px solid rgba(var(--lrgb),.3); background: rgba(255,255,255,.06); color: #f3eeff; padding: 0 14px; font-size: 17px; font-family: inherit"></label>
+<div class="well" style="display: flex; padding: 4px; border-radius: 999px; background: rgba(255,255,255,.07)">
+<sc-for list="{{ sdUnits }}" as="u" hint-placeholder-count="2">
+<button class="act {{ u.skin }}" type="button" onClick="{{ u.pick }}" aria-pressed="{{ u.on }}" aria-disabled="{{ lockdown }}" style="height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: {{ u.bg }}; color: {{ u.fg }}; font-family: inherit; font-weight: 700; font-size: 14px; cursor: pointer; transition: background .4s, color .4s">{{ u.name }}</button>
+</sc-for>
+</div>
+</div>
+<sc-if value="{{ sdIdle }}" hint-placeholder-val="{{ true }}">
+<button class="btn act glass" type="button" onClick="{{ askReset }}" aria-disabled="{{ lockdown }}" style="align-self: flex-start; height: 48px; padding: 0 22px; border-radius: 999px; border: 1px solid rgba(var(--lrgb),.3); background: transparent; color: #f3eeff; font-family: inherit; font-weight: 600; font-size: 15px">Reset wear tracking</button>
+</sc-if>
+<sc-if value="{{ sdConfirm }}" hint-placeholder-val="{{ false }}">
+<div class="enter pane" style="display: flex; flex-direction: column; gap: 14px; padding: 20px; border-radius: 20px; border: 1px solid #ffb38a; background: rgba(255,179,138,.08)">
+<p style="margin: 0; font-size: 16px; color: #ffd2b8">Reset wear tracking to 0%? Do this only after swapping in a new card. You'll have 5 minutes to undo it.</p>
+<div style="display: flex; gap: 12px; flex-wrap: wrap">
+<button class="btn act raise" type="button" onClick="{{ doReset }}" aria-disabled="{{ lockdown }}" style="height: 48px; padding: 0 22px; border-radius: 999px; border: 0; background: #ffb38a; color: #3a1a0a; font-family: inherit; font-weight: 700; font-size: 15px">Reset to 0%</button>
+<button class="btn glass" type="button" onClick="{{ cancelReset }}" style="height: 48px; padding: 0 22px; border-radius: 999px; border: 1px solid rgba(var(--lrgb),.3); background: transparent; color: #f3eeff; font-family: inherit; font-weight: 600; font-size: 15px">Keep tracking</button>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{ sdUndo }}" hint-placeholder-val="{{ false }}">
+<div class="enter" style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap">
+<button class="btn act raise" type="button" onClick="{{ undoReset }}" aria-disabled="{{ lockdown }}" style="height: 48px; padding: 0 18px 0 14px; border-radius: 999px; border: 0; background: var(--acc); color: var(--onacc); font-family: inherit; font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 8px">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7v6h6"></path><path d="M3.5 13a9 9 0 1 0 2.6-7.4L3 8"></path></svg>Undo reset</button>
+<span style="font-size: 14px; color: #d9ccf5">Tracking was reset. Undo available for {{ undoLeft }}.</span>
+</div>
+</sc-if>
+</section>
+</sc-if>
+
+<sc-if value="{{ selOther }}" hint-placeholder-val="{{ false }}">
+<section class="enter" style="display: flex; flex-direction: column; gap: 18px">
+<h2 class="bigh" style="margin: 0; font-family: Unbounded, sans-serif; font-weight: 700; font-size: 34px; letter-spacing: -0.03em; line-height: 1.05">{{ otherName }}</h2>
+<div style="font-family: Unbounded, sans-serif; font-weight: 700; font-size: 44px">{{ otherW }}</div>
+<p style="margin: 0; color: #d9ccf5; font-size: 16px; max-width: 46ch">Plug this device into a smart plug that reports power and its draw will show here.</p>
+</section>
+</sc-if>
+
+</div>
+</div>
+
+<section style="display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px">
+<h2 style="margin: 0; font-family: Unbounded, sans-serif; font-weight: 700; font-size: 20px">Where the power goes</h2>
+<span style="color: #d9ccf5; font-size: 14px">Today so far: {{ todayKwh }}</span>
+</div>
+<div style="display: flex; height: 64px; border-radius: 20px; overflow: hidden; gap: 4px">
+<sc-for list="{{ bars }}" as="b" hint-placeholder-count="4">
+<div class="raise" style="flex: {{ b.grow }} 1 0; min-width: 84px; background: {{ b.bg }}; display: flex; flex-direction: column; justify-content: center; padding: 0 14px; transition: flex-grow .9s cubic-bezier(.2,1.1,.3,1); overflow: hidden; white-space: nowrap">
+<span style="font-weight: 700; font-size: 15px; color: {{ b.fg }}">{{ b.w }}</span><span style="font-size: 12px; color: {{ b.fg }}">{{ b.name }}</span>
+</div>
+</sc-for>
+</div>
+</section>
+
+<button class="btn glass" type="button" onClick="{{ openHist }}" aria-label="Show power history" style="align-self: center; margin-top: auto; flex: none; width: 56px; height: 56px; border-radius: 50%; border: 0; background: transparent; color: var(--lilac); display: flex; align-items: center; justify-content: center">
+<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v17M7 15l5 5 5-5"></path></svg></button>
+
+</div>
+</sc-if>
+
+<sc-if value="{{ showHist }}" hint-placeholder-val="{{ false }}">
+<section class="{{ histFx }}" style="display: flex; flex-direction: column; gap: 28px; padding: 0 0 40px; transform-origin: 50% 100%">
+<button class="btn glass" type="button" onClick="{{ closeHist }}" aria-label="Back to dashboard" style="align-self: center; width: 56px; height: 56px; border-radius: 50%; border: 0; background: transparent; color: var(--lilac); display: flex; align-items: center; justify-content: center">
+<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21V4M7 9l5-5 5 5"></path></svg></button>
+<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px">
+<h2 style="margin: 0; font-family: Unbounded, sans-serif; font-weight: 700; font-size: 44px; letter-spacing: -0.03em">Power history</h2>
+<div class="well" style="position: relative; display: flex; padding: 4px; border-radius: 999px; background: rgba(255,255,255,.07); width: 360px; max-width: 100%; box-sizing: border-box">
+<span class="raise" aria-hidden="true" style="position: absolute; top: 4px; bottom: 4px; left: calc(4px + {{ pillX }}); width: calc((100% - 8px) / 4); border-radius: 999px; background: var(--acc); transition: left .5s cubic-bezier(.2,1.2,.3,1)"></span>
+<sc-for list="{{ ranges }}" as="r" hint-placeholder-count="4">
+<button type="button" onClick="{{ r.pick }}" aria-pressed="{{ r.on }}" style="position: relative; flex: 1; height: 40px; border: 0; background: transparent; color: {{ r.fg }}; font-family: inherit; font-weight: 600; font-size: 14px; cursor: pointer; transition: color .4s">{{ r.name }}</button>
+</sc-for>
+</div>
+</div>
+<sc-if value="{{ lockdown }}" hint-placeholder-val="{{ false }}">
+<div class="zback" style="min-height: 340px; border-radius: 28px; border: 1px dashed rgba(255,179,138,.5); background: rgba(255,179,138,.06); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 32px">
+<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#ffb38a" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="3"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
+<div style="font-family: Unbounded, sans-serif; font-weight: 700; font-size: 22px">Power history is locked</div>
+<p style="margin: 0; color: #f0d3c2; font-size: 15px; max-width: 40ch">Turn off lockdown with the master password to see your charts.</p>
+</div>
+</sc-if>
+<sc-if value="{{ unlocked }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-wrap: wrap; gap: 32px; align-items: stretch">
+<div style="flex: 2 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+<div style="height: 340px; display: flex; align-items: flex-end; gap: 4px">
+<sc-for list="{{ histBars }}" as="h" hint-placeholder-count="7">
+<div class="bar cyl" title="{{ h.tip }}" style="animation-delay: {{ h.delay }}; flex: 1 1 0; min-width: 0; height: {{ h.h }}; border-radius: 6px 6px 2px 2px; background: {{ h.bg }}; transition: height .8s cubic-bezier(.2,1.1,.3,1) {{ h.delay }}, background .4s"></div>
+</sc-for>
+</div>
+<div style="display: flex; gap: 4px">
+<sc-for list="{{ histBars }}" as="h" hint-placeholder-count="7">
+<div style="flex: 1 1 0; min-width: 0; text-align: center; font-size: 12px; color: #d9ccf5; white-space: nowrap">{{ h.label }}</div>
+</sc-for>
+</div>
+</div>
+<div class="pane" style="flex: 1 1 280px; display: flex; flex-direction: column; gap: 14px; padding: 24px; border-radius: 24px; background: rgba(var(--accrgb),.12)">
+<div style="font-family: Unbounded, sans-serif; font-weight: 700; font-size: 24px">{{ verdict }}</div>
+<p style="margin: 0; font-size: 16px; line-height: 1.5">{{ insight1 }}</p>
+<p style="margin: 0; font-size: 16px; line-height: 1.5; color: #d9ccf5">{{ insight2 }}</p>
+<p style="margin: 0; font-size: 16px; line-height: 1.5; color: #d9ccf5">{{ insight3 }}</p>
+</div>
+</div>
+</sc-if>
+</section>
+</sc-if>
+
+</div>
+</sc-if>
+
+<div class="{{ pillClass }}" role="status" style="display: flex; align-items: center; gap: 10px; padding: 14px 22px; border-radius: 999px; background: rgba(60,30,24,.85); backdrop-filter: blur(16px); border: 1px solid #ffb38a; color: #ffd2b8; font-size: 15px; white-space: nowrap">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>Lockdown is on. Controls are locked.</div>
+
+<sc-if value="{{ unlockAsk }}" hint-placeholder-val="{{ false }}">
+<div style="position: fixed; inset: 0; z-index: 7; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(10,5,20,.55); backdrop-filter: blur(10px); animation: fade .5s both">
+<form class="zback pane" onSubmit="{{ confirmUnlock }}" style="width: 100%; max-width: 400px; background: rgba(40,18,30,.92); border: 1px solid #ffb38a; border-radius: 28px; padding: 36px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-family: Unbounded, sans-serif; font-weight: 800; font-size: 26px; letter-spacing: -0.02em">Turn off lockdown?</h2>
+<p style="margin: 0; color: #f0d3c2; font-size: 15px">Enter the master password to unlock the controls.</p>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #f0d3c2">Master password
+<input class="well" type="password" style="height: 50px; border-radius: 16px; border: 1px solid #a86a4c; background: rgba(255,255,255,.05); color: #f3eeff; padding: 0 16px; font-size: 16px; font-family: inherit"></label>
+<div style="display: flex; gap: 12px; flex-wrap: wrap">
+<button class="btn raise" type="submit" style="flex: 1 1 140px; height: 52px; border: 0; border-radius: 999px; background: #ffb38a; color: #3a1a0a; font-family: Unbounded, sans-serif; font-weight: 700; font-size: 15px">Turn off</button>
+<button class="btn glass" type="button" onClick="{{ cancelUnlock }}" style="flex: 0 1 120px; height: 52px; border-radius: 999px; border: 1px solid rgba(255,179,138,.5); background: transparent; color: #ffd2b8; font-family: inherit; font-weight: 600; font-size: 15px">Cancel</button>
+</div>
+</form>
+</div>
+</sc-if>
+
+</div>
+</template>
+<script src="vendor/preact.min.js"></script>
+<script>
+// Tiny renderer for the design's template syntax: {{ holes }}, <sc-if>, <sc-for>.
+(function () {
+  var h = preact.h, Component = preact.Component;
+  var ROOT = document.getElementById('dc-template').content;
+  function look(p, sc) {
+    p = p.trim();
+    if (p === 'true') return true; if (p === 'false') return false; if (p === 'null') return null;
+    if (/^-?\d+(\.\d+)?$/.test(p)) return +p;
+    if (/^(['"]).*\1$/.test(p)) return p.slice(1, -1);
+    var v = sc, ks = p.split('.');
+    for (var i = 0; i < ks.length; i++) { if (v == null) return undefined; v = v[ks[i]]; }
+    return v;
+  }
+  function interp(str, sc) {
+    var m = str.match(/^\s*\{\{([^}]*)\}\}\s*$/);
+    if (m) return look(m[1], sc);
+    return str.replace(/\{\{([^}]*)\}\}/g, function (_, p) { var v = look(p, sc); return v == null ? '' : v; });
+  }
+  function kids(node, sc) {
+    var out = [];
+    node.childNodes.forEach(function (c) { var r = build(c, sc); if (Array.isArray(r)) out.push.apply(out, r); else if (r != null) out.push(r); });
+    return out;
+  }
+  function build(node, sc) {
+    if (node.nodeType === 3) { var t = node.nodeValue; if (t.indexOf('{{') < 0) return t; var v = interp(t, sc); return v == null ? '' : String(v); }
+    if (node.nodeType !== 1) return null;
+    var tag = node.localName;
+    if (tag === 'sc-if') return interp(node.getAttribute('value'), sc) ? kids(node, sc) : null;
+    if (tag === 'sc-for') {
+      var list = interp(node.getAttribute('list'), sc) || [], as = node.getAttribute('as'), out = [];
+      list.forEach(function (it, i) { var s2 = Object.create(sc); s2[as] = it; s2.$index = i; out.push.apply(out, kids(node, s2)); });
+      return out;
+    }
+    var props = {};
+    for (var i = 0; i < node.attributes.length; i++) {
+      var a = node.attributes[i];
+      if (a.name.indexOf('hint-') === 0) continue;
+      props[a.name] = a.value.indexOf('{{') >= 0 ? interp(a.value, sc) : a.value;
+    }
+    return h.apply(null, [tag, props].concat(kids(node, sc)));
+  }
+  window.DCLogic = class extends Component {
+    render() { return kids(ROOT, this.renderVals()); }
+  };
+})();
+</script>
+<script>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { stage: 'login', fx: 'idle', pc: 'off', mcp: 'on', hole: true, lockdown: true, sel: 'pc', view: 'dash', name: 'Home lab', theme: 'orchid', sdWritten: 2.7, sdBase: 0, sdRated: 15, sdUnit: 'TB', sdSaved: null, sdConfirm: false, undoUntil: 0, now: Date.now(), range: 'week', leaving: false, nudge: false, unlockAsk: false }; }
+  goView(v) { this.setState({ leaving: true }); setTimeout(() => this.setState({ view: v, leaving: false }), 380); }
+  poke() { this.setState({ nudge: true }); setTimeout(() => this.setState({ nudge: false }), 650); }
+  go() { this.setState({ fx: 'drip' }); setTimeout(() => this.setState({ stage: 'app' }), 1020); setTimeout(() => this.setState({ fx: 'done' }), 2150); }
+  componentDidMount() { this.tick = setInterval(() => { if (this.state.undoUntil > Date.now() || this.state.sdSaved !== null) { const now = Date.now(); this.setState(now >= this.state.undoUntil ? { now, sdSaved: null, undoUntil: 0 } : { now }); } }, 1000); this.startModel(); this.startDots(); this.startViz(); }
+  componentWillUnmount() { clearInterval(this.tick); cancelAnimationFrame(this.raf); cancelAnimationFrame(this.dotRaf); cancelAnimationFrame(this.vizRaf); this.dead = true; }
+  startViz() {
+    const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const TAU = Math.PI * 2, M = 240;
+    const field = (u, t, k) => 0.42 + 0.2 * Math.sin(TAU * u * 2 + t * 0.32 + k) + 0.14 * Math.sin(TAU * u * 3 - t * 0.21 + 1.3 + k * 0.7) + 0.08 * Math.sin(TAU * u * 5 + t * 0.47 + 2.1 - k);
+    const draw = (ts) => {
+      if (this.dead) return;
+      this.vizRaf = requestAnimationFrame(draw);
+      const cv = this.viz; if (!cv) return;
+      const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return;
+      const dpr = Math.min(2, window.devicePixelRatio || 1), W = (w * dpr) | 0, H = (h * dpr) | 0;
+      if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+      const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+      const th = this.th || { acc: '#b46cff', hi: '#c79bff', lilac: '#e3d6ff', accrgb: '180,108,255', lrgb: '227,214,255' };
+      const t = still ? 3 : ts / 1000, breath = 0.5 + 0.5 * Math.sin(t * 0.55);
+      const cx = w / 2, cy = h / 2, R0 = w * 0.1466, R1 = R0 * 1.07, maxL = R0 * 0.62, rot = still ? 0 : t * 0.035;
+      c.globalCompositeOperation = 'lighter';
+      const halo = c.createRadialGradient(cx, cy, R0, cx, cy, R0 * (1.75 + breath * 0.2));
+      halo.addColorStop(0, 'rgba(' + th.accrgb + ',' + (0.14 + breath * 0.08) + ')'); halo.addColorStop(1, 'rgba(' + th.accrgb + ',0)');
+      c.fillStyle = halo; c.beginPath(); c.arc(cx, cy, R0 * 2.2, 0, TAU); c.fill();
+      const gr = c.createRadialGradient(cx, cy, R1, cx, cy, R1 + maxL);
+      gr.addColorStop(0, 'rgba(' + th.accrgb + ',.9)'); gr.addColorStop(0.6, 'rgba(' + th.lrgb + ',.35)'); gr.addColorStop(1, 'rgba(' + th.lrgb + ',0)');
+      c.beginPath();
+      const N = 144;
+      for (let i = 0; i < N; i++) {
+        const u = i / N, a = -Math.PI / 2 + rot + u * TAU, L = 3 + field(u, t, 0) * maxL * (0.85 + breath * 0.15), ca = Math.cos(a), sa = Math.sin(a);
+        c.moveTo(cx + ca * R1, cy + sa * R1); c.lineTo(cx + ca * (R1 + L), cy + sa * (R1 + L));
+      }
+      c.lineCap = 'round'; c.lineWidth = Math.max(1.2, TAU * R1 / N * 0.32); c.strokeStyle = gr; c.globalAlpha = 0.55; c.stroke();
+      const rings = [[th.hi, 0, 0.5, 0.7], [th.acc, 2.1, 0.42, 0.52], [th.lilac, 4.2, 0.26, 0.36]];
+      rings.forEach((rg, k) => {
+        c.beginPath();
+        for (let j = 0; j <= M; j++) {
+          const u = j / M, a = -Math.PI / 2 + rot * (k % 2 ? -1.3 : 1) + u * TAU;
+          const r = R1 + field(u, t, rg[1]) * maxL * rg[3] * (0.85 + breath * 0.15);
+          const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
+          if (j) c.lineTo(x, y); else c.moveTo(x, y);
+        }
+        c.closePath(); c.lineWidth = 1.6; c.strokeStyle = rg[0]; c.shadowColor = rg[0]; c.shadowBlur = 16; c.globalAlpha = rg[2]; c.stroke();
+      });
+      c.shadowBlur = 0; c.globalCompositeOperation = 'source-over';
+      c.beginPath(); c.arc(cx, cy, R0 * 1.035, 0, TAU); c.lineWidth = 1.5; c.strokeStyle = 'rgba(' + th.lrgb + ',.38)'; c.globalAlpha = 1; c.stroke();
+    };
+    this.vizRaf = requestAnimationFrame(draw);
+  }
+  startDots() {
+    const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const dotImg = document.createElement('canvas'); dotImg.width = dotImg.height = 32;
+    { const x = dotImg.getContext('2d'), g = x.createRadialGradient(16, 16, 0, 16, 16, 15); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.55, 'rgba(255,255,255,.7)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.beginPath(); x.arc(16, 16, 15, 0, 7); x.fill(); }
+    const draw = (ts) => {
+      if (this.dead) return;
+      this.dotRaf = requestAnimationFrame(draw);
+      const cv = this.dot; if (!cv) return;
+      const dpr = Math.min(1.5, window.devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight;
+      if (!w || !h) return;
+      const W = (w * dpr) | 0, Hh = (h * dpr) | 0;
+      if (cv.width !== W || cv.height !== Hh) { cv.width = W; cv.height = Hh; }
+      const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+      const t = still ? 0 : ts / 1000, gap = 32, ox = (t * 6) % gap, oy = (t * 4) % gap, r = 2.4;
+      const span = w + h, sweep = ((t * 0.09) % 1.4 - 0.2) * span, band = span * 0.22;
+      for (let gy = -gap + oy; gy < h + gap; gy += gap) {
+        for (let gx = -gap + ox; gx < w + gap; gx += gap) {
+          const d = (gx + gy) - sweep, s2 = Math.exp(-(d * d) / (band * band));
+          const flick = 0.5 + 0.5 * Math.sin(gx * 0.021 + gy * 0.017 + t * 0.6);
+          c.globalAlpha = 0.04 + s2 * 0.16 + flick * 0.03;
+          c.drawImage(dotImg, gx - r, gy - r, r * 2, r * 2);
+        }
+      }
+      c.globalAlpha = 1;
+    };
+    this.dotRaf = requestAnimationFrame(draw);
+  }
+  startModel() {
+    fetch('assets/pi5-model.json').then((r) => r.json()).then((m) => { this.model = m; this.initGL(); }).catch(() => {});
+  }
+  initGL() {
+    if (this.dead) return;
+    const cv = this.cv; if (!cv) { this.raf = requestAnimationFrame(() => this.initGL()); return; }
+    const gl = cv.getContext('webgl2', { alpha: true, antialias: true }); if (!gl) return;
+    const b64 = (str) => { const bin = atob(str); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; };
+    const m = this.model, pos = new Int16Array(b64(m.pos)), idx = m.idx32 ? new Uint32Array(b64(m.idx)) : new Uint16Array(b64(m.idx));
+    const vs = '#version 300 es\nin vec3 p; in vec3 k; uniform mat4 mvp; uniform vec3 sc; out vec3 w; out vec3 kc;\nvoid main(){ vec3 q = p * sc; w = q; kc = k; gl_Position = mvp * vec4(q, 1.0); }';
+    const fs = '#version 300 es\nprecision highp float; in vec3 w; in vec3 kc; uniform vec3 cA; uniform mat3 nm; out vec4 o;\nvoid main(){ vec3 n = normalize(cross(dFdx(w), dFdy(w))); vec3 vn = normalize(nm * n);\nif (vn.z < 0.0) vn = -vn; vec3 L1 = normalize(vec3(.35, .75, .55)); vec3 L2 = normalize(vec3(-.6, .2, .4));\nfloat d = .38 + .55 * max(dot(vn, L1), 0.0) + .18 * max(dot(vn, L2), 0.0);\nfloat lum = dot(kc, vec3(.3, .59, .11)); float metal = smoothstep(.55, .75, lum) * (1.0 - smoothstep(.04, .12, abs(kc.r - kc.b)));\nfloat sp = pow(max(dot(reflect(-L1, vn), vec3(0.0, 0.0, 1.0)), 0.0), 24.0) * (.12 + .5 * metal);\nvec3 c = kc * d + sp; c = pow(c, vec3(.95)); o = vec4(c, 1.0); }';
+    const sh = (t, src) => { const x = gl.createShader(t); gl.shaderSource(x, src); gl.compileShader(x); return x; };
+    const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr);
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return;
+    gl.useProgram(pr);
+    const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, pos, gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 3, gl.SHORT, true, 0, 0);
+    const cb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, cb); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(b64(m.col)), gl.STATIC_DRAW);
+    const kl = gl.getAttribLocation(pr, 'k'); gl.enableVertexAttribArray(kl); gl.vertexAttribPointer(kl, 3, gl.UNSIGNED_BYTE, true, 0, 0);
+    const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+    const U = (n) => gl.getUniformLocation(pr, n);
+    const mx = Math.max(...m.half); gl.uniform3f(U('sc'), m.half[0] / mx, m.half[1] / mx, m.half[2] / mx);
+    gl.enable(gl.DEPTH_TEST);
+    const mul = (a, b) => { const r = new Array(16).fill(0); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) for (let k = 0; k < 4; k++) r[j * 4 + i] += a[k * 4 + i] * b[j * 4 + k]; return r; };
+    const rx = (t) => { const c = Math.cos(t), s = Math.sin(t); return [1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]; };
+    const ry = (t) => { const c = Math.cos(t), s = Math.sin(t); return [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]; };
+    const hex = (hx) => [1, 3, 5].map((i) => parseInt(hx.slice(i, i + 2), 16) / 255);
+    const mix = (a, b, t) => a.map((v, i) => v * (1 - t) + b[i] * t);
+    const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const draw = (ts) => {
+      if (this.dead) return;
+      this.raf = requestAnimationFrame(draw);
+      const dpr = Math.min(1.5, window.devicePixelRatio || 1), W = (cv.clientWidth * dpr) | 0, H = (cv.clientHeight * dpr) | 0;
+      if (!W || !H) return;
+      if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+      gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      const th = this.th || { deep: '#6a3fd1', acc: '#b46cff', lilac: '#e3d6ff' };
+      gl.uniform3fv(U('cA'), hex(th.lilac));
+      const f = 1 / Math.tan(0.31), a = W / H, n = 0.6, fa = 4.5;
+      const P = [f / a, 0, 0, 0, 0, f, 0, 0, 0, 0, (fa + n) / (n - fa), -1, 0, 0, 2 * fa * n / (n - fa), 0];
+      const rot = mul(rx(0.55), ry(still ? 0.7 : ts * 0.00005));
+      const T = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, -1.9, 1];
+      gl.uniformMatrix4fv(U('mvp'), false, new Float32Array(mul(P, mul(T, rot))));
+      gl.uniformMatrix3fv(U('nm'), false, new Float32Array([rot[0], rot[1], rot[2], rot[4], rot[5], rot[6], rot[8], rot[9], rot[10]]));
+      gl.drawElements(gl.TRIANGLES, m.count, m.idx32 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, 0);
+    };
+    this.raf = requestAnimationFrame(draw);
+  }
+  history(range) {
+    const wave = (i, a, b) => Math.max(0.05, a + b * Math.sin(i * 1.7) * Math.cos(i * 0.6));
+    if (range === 'day') return Array.from({ length: 24 }, (_, i) => ({ v: +(0.03 + (i >= 18 && i <= 23 ? 0.13 : i >= 9 && i <= 12 ? 0.05 : 0) + 0.01 * Math.sin(i)).toFixed(2), label: i % 6 === 0 ? ['12a', '6a', '12p', '6p'][i / 6] : '', name: i + ':00' }));
+    if (range === 'week') return ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d, i) => ({ v: +wave(i, 1.1, 0.35).toFixed(2) + (i >= 5 ? 0.7 : 0), label: d, name: d }));
+    if (range === 'month') return Array.from({ length: 30 }, (_, i) => ({ v: +(wave(i, 1.2, 0.4) + (i % 7 >= 5 ? 0.6 : 0)).toFixed(2), label: (i + 1) % 5 === 0 ? String(i + 1) : '', name: 'Day ' + (i + 1) }));
+    return ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].map((m, i) => ({ v: Math.round(32 + 10 * Math.cos((i - 0.5) * Math.PI / 6) + 3 * Math.sin(i * 2.3)), label: m, name: m }));
+  }
+  renderVals() {
+    const { stage, fx, pc, mcp, hole, lockdown, sel, view, name, theme, sdWritten, sdBase, sdRated, sdUnit, sdSaved, sdConfirm, undoUntil, now, range, leaving, nudge, unlockAsk } = this.state;
+    const H = (v) => (lockdown ? '•••' : v);
+    const ratedTB = sdUnit === 'TB' ? sdRated : sdRated / 1000, sdUsed = Math.max(0, sdWritten - sdBase);
+    const sdWear = Math.min(100, Math.round(sdUsed / ratedTB * 100)), sdLeft = Math.max(0, ratedTB - sdUsed);
+    const g = (fn) => (...a) => { if (this.state.lockdown) { this.poke(); return; } fn(...a); };
+    const T = {
+      orchid: { name: 'Orchid', acc: '#b46cff', accrgb: '180,108,255', deep: '#6a3fd1', hi: '#c79bff', mid: '#8a4be8', panel: '#241544', bg: '#160d2e', bgrgb: '22,13,46', lilac: '#e3d6ff', lrgb: '227,214,255', onacc: '#ffffff' },
+      lagoon: { name: 'Lagoon', acc: '#3fd0e0', accrgb: '63,208,224', deep: '#1d6f9e', hi: '#8fe9f2', mid: '#1f86a8', panel: '#10283a', bg: '#081620', bgrgb: '8,22,32', lilac: '#cdeff5', lrgb: '205,239,245', onacc: '#062a30' },
+      ember: { name: 'Ember', acc: '#ff8a5c', accrgb: '255,138,92', deep: '#b5402a', hi: '#ffb894', mid: '#c4502f', panel: '#33171a', bg: '#1c0c10', bgrgb: '28,12,16', lilac: '#ffd9c8', lrgb: '255,217,200', onacc: '#2a0c04' },
+      moss: { name: 'Moss', acc: '#8fe07a', accrgb: '143,224,122', deep: '#3f8a3a', hi: '#c0f0a8', mid: '#3f8f3a', panel: '#17291a', bg: '#0c170e', bgrgb: '12,23,14', lilac: '#daf2cf', lrgb: '218,242,207', onacc: '#0c2a0a' }
+    };
+    const th = T[theme]; this.th = th;
+    const themeVars = '--acc:' + th.acc + ';--accrgb:' + th.accrgb + ';--deep:' + th.deep + ';--hi:' + th.hi + ';--mid:' + th.mid + ';--panel:' + th.panel + ';--bg:' + th.bg + ';--lilac:' + th.lilac + ';--lrgb:' + th.lrgb + ';--onacc:' + th.onacc + ';--bgrgb:' + th.bgrgb + ';';
+    const themes = Object.keys(T).map((k) => ({ ...T[k], on: k === theme, edge: k === theme ? T[k].acc : 'rgba(255,255,255,.12)', pick: g(() => this.setState({ theme: k })) }));
+    const undoActive = sdSaved !== null && undoUntil > now;
+    const secs = Math.max(0, Math.ceil((undoUntil - now) / 1000));
+    const data = this.history(range);
+    const max = Math.max(...data.map((d) => d.v));
+    const total = data.reduce((s, d) => s + d.v, 0);
+    const prevF = { day: 1.09, week: 0.93, month: 1.14, year: 1.04 }[range];
+    const prev = total * prevF, change = Math.round((total - prev) / prev * 100);
+    const peak = data.reduce((a, d) => (d.v > a.v ? d : a), data[0]);
+    const unit = { day: 'day', week: 'week', month: 'month', year: 'year' }[range];
+    const peakWord = { day: 'hour', week: 'day', month: 'day', year: 'month' }[range];
+    const ranges = [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year']];
+    const ri = ranges.findIndex((r) => r[0] === range);
+    const mcpOn = mcp === 'on', busy = mcp === 'busy';
+    const pcW = pc === 'on' ? 142 : pc === 'waking' ? 38 : 4;
+    const icons = {
+      pc: 'M3 4h18v12H3zM8 20h8M12 16v4',
+      mcp: 'M3 5h18v14H3zM3 7l9 6 9-6',
+      hole: 'M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6zM9 12l2 2 4-4',
+      sd: 'M7 2h8l4 4v16H7zM10 6v3M13 6v3M16 7v2',
+      nas: 'M4 3h16v6H4zM4 15h16v6H4zM8 6h.01M8 18h.01',
+      net: 'M2 9a15 15 0 0 1 20 0M5 13a10 10 0 0 1 14 0M8.5 16.5a5 5 0 0 1 7 0M12 20h.01'
+    };
+    const live = '#5ef2a0', off = '#8d7fb0';
+    const defs = [
+      { id: 'pc', short: 'PC', label: 'Desktop PC', dot: pc === 'on' ? live : pc === 'waking' ? '#f7f06d' : off },
+      { id: 'mcp', short: 'Mail MCP', label: 'Gmail MCP server', dot: busy ? '#f7f06d' : mcpOn ? live : '#ff7a9a' },
+      { id: 'hole', short: 'Pi-hole', label: 'Pi-hole', dot: hole ? live : '#ff7a9a' },
+      { id: 'sd', short: 'SD card', label: 'SD card health', dot: live },
+      { id: 'nas', short: 'NAS', label: 'NAS', dot: live },
+      { id: 'net', short: 'Network', label: 'Network rack', dot: live }
+    ];
+    const nodes = defs.map((d, i) => {
+      const a = -Math.PI / 2 + i * Math.PI / 3;
+      return { ...d, icon: icons[d.id], x: (50 + 50 * Math.cos(a)) + '%', y: (50 + 50 * Math.sin(a)) + '%', gx: Math.cos(a).toFixed(3), gy: Math.sin(a).toFixed(3), gd: (-i * 1.9) + 's',
+        skin: sel === d.id ? 'raise' : 'glass', bg: sel === d.id ? 'var(--acc)' : 'var(--panel)', edge: sel === d.id ? 'var(--lilac)' : 'rgba(var(--lrgb),.25)',
+        fg: sel === d.id ? 'var(--onacc)' : '#f3eeff', pick: () => this.setState({ sel: d.id }) };
+    });
+    const other = defs.find((d) => d.id === sel);
+    const names = ['[Personal]', '[Work]', '[School]', '[Projects]'];
+    const tint = ['var(--acc)', 'var(--hi)', 'var(--mid)', 'var(--deep)'];
+    const toggleHole = g(() => this.setState({ hole: !hole }));
+    return {
+      skyAlpha: stage === 'app' ? 0.22 : 1, vizRef: this.vizRef || (this.vizRef = (el) => { this.viz = el; }), dotRef: this.dotRef || (this.dotRef = (el) => { this.dot = el; }), showDrip: fx === 'drip', drips: [12, 3, 19, 8, 24, 0, 15, 6, 21, 10, 2, 17, 7, 23, 11, 4, 20, 9].map((d, i) => ({ l: 'calc(' + (i * 100 / 18) + '% - 8px)', w: 'calc(' + (100 / 18) + '% + 16px)', d: (d / 100) + 's' })),
+      showLogin: stage === 'login', showMaster: stage === 'master', showApp: stage === 'app', lockdown, hole,
+      login: (e) => { e.preventDefault(); if (lockdown) this.setState({ stage: 'master' }); else this.go(); },
+      unlock: (e) => { e.preventDefault(); this.setState({ lockdown: false }); this.go(); },
+      logout: () => this.setState({ stage: 'login', fx: 'idle', pc: 'off', view: 'dash', unlockAsk: false }),
+      toggleLock: () => this.setState(lockdown ? { unlockAsk: true } : { lockdown: true }), unlockAsk, cvRef: this.cvRef || (this.cvRef = (el) => { this.cv = el; }),
+      confirmUnlock: (e) => { e.preventDefault(); this.setState({ lockdown: false, unlockAsk: false }); }, cancelUnlock: () => this.setState({ unlockAsk: false }),
+      lockClass: lockdown ? 'lk' : '', pillClass: lockdown ? (nudge ? 'pill on nudge' : 'pill on') : 'pill',
+      lockBg: lockdown ? 'rgba(255,179,138,.14)' : 'transparent', lockFg: lockdown ? '#ffd2b8' : '#f3eeff',
+      lockEdge: lockdown ? '#ffb38a' : 'rgba(var(--lrgb),.3)', lockTrack: lockdown ? '#ffb38a' : 'rgba(var(--lrgb),.25)', lockKnob: lockdown ? '24px' : '4px',
+      toggleHole, holeEdge: hole ? 'var(--acc)' : 'rgba(var(--lrgb),.3)', holeTrack: hole ? 'var(--acc)' : 'rgba(var(--lrgb),.25)', holeKnob: hole ? '24px' : '4px',
+      holeHeadline: hole ? 'Pi-hole is blocking ads.' : 'Pi-hole is paused.',
+      holeBig: hole ? 'var(--mid)' : 'rgba(var(--lrgb),.18)', holeBigKnob: hole ? '144px' : '8px', holeTextX: hole ? '32px' : '96px', holeSwitch: hole ? 'On' : 'Off',
+      nodes, totalW: lockdown ? 'Locked' : (pcW + 6.8).toFixed(1) + ' W',
+      selPc: sel === 'pc', selMcp: sel === 'mcp', selHole: sel === 'hole', selSd: sel === 'sd', selOther: sel === 'nas' || sel === 'net',
+      otherName: other ? other.label : '',
+      pcHeadline: pc === 'on' ? 'Your PC is awake.' : pc === 'waking' ? 'Waking it up…' : 'Your PC is asleep.',
+      pcWaking: pc === 'waking', pcW,
+      wake: g(() => { if (pc !== 'off') return; this.setState({ pc: 'waking' }); setTimeout(() => this.setState({ pc: 'on' }), 2600); }),
+      wakeLabel: pc === 'on' ? 'Awake' : pc === 'waking' ? 'Sending' : 'Wake',
+      wakeBg: pc === 'off' ? 'var(--acc)' : pc === 'waking' ? 'var(--deep)' : '#5ef2a0', wakeFg: pc === 'on' ? '#0e2a1c' : pc === 'off' ? 'var(--onacc)' : '#fff',
+      mcpHeadline: busy ? 'Working on it…' : mcpOn ? 'Mail MCP is running.' : 'Mail MCP is stopped.', mcpOn,
+      toggleMcp: g(() => { if (busy) return; const next = mcpOn ? 'off' : 'on'; this.setState({ mcp: 'busy' }); setTimeout(() => this.setState({ mcp: next }), 1200); }),
+      restartMcp: g(() => { if (busy) return; this.setState({ mcp: 'busy' }); setTimeout(() => this.setState({ mcp: 'on' }), 1600); }),
+      mcpTrack: busy ? 'var(--deep)' : mcpOn ? 'var(--mid)' : 'rgba(var(--lrgb),.18)', mcpKnob: mcpOn ? '144px' : '8px',
+      mcpTextX: mcpOn ? '32px' : '96px', mcpSwitch: busy ? 'Wait' : mcpOn ? 'On' : 'Off',
+      accounts: names.map((n, i) => ({ label: lockdown ? 'Hidden' : n, bg: mcpOn ? tint[i] : 'rgba(var(--lrgb),.2)' })),
+      bars: [
+        { name: 'Desktop PC', w: H(pcW + ' W'), grow: lockdown ? 10 : pcW, bg: 'var(--acc)', fg: 'var(--onacc)' },
+        { name: 'Raspberry Pi', w: H('6.8 W'), grow: lockdown ? 10 : 6.8, bg: 'var(--lilac)', fg: '#2a1650' },
+        { name: 'NAS', w: H('[—]'), grow: lockdown ? 10 : 20, bg: 'var(--mid)', fg: '#fff' },
+        { name: 'Network', w: H('[—]'), grow: lockdown ? 10 : 12, bg: 'var(--panel)', fg: 'var(--lilac)' }
+      ],
+      themeVars, themes, siteName: name, setName: g((e) => this.setState({ name: e.target.value })),
+      showSettings: view === 'settings', showDash: view === 'dash',
+      toggleSettings: () => this.goView(view === 'settings' ? 'dash' : 'settings'),
+      showHist: view === 'history', openHist: () => this.goView('history'), closeHist: () => this.goView('dash'),
+      dashFx: leaving && view === 'dash' ? 'zout' : 'zback', setFx: leaving && view === 'settings' ? 'zout' : 'zback', histFx: leaving && view === 'history' ? 'zdown' : 'zin',
+      gearBg: view === 'settings' ? 'rgba(var(--accrgb),.3)' : 'transparent', gearRot: view === 'settings' ? '120deg' : '0deg',
+      sdDash: (lockdown ? 0 : sdWear / 100 * 314).toFixed(0) + ' 314', sdWearText: H(sdWear + '%'), sdRated, sdErrors: H('0'),
+      sdUsedText: H(sdUsed.toFixed(2) + ' TB'), sdLeftText: H(sdLeft >= 1 ? sdLeft.toFixed(1) + ' TB' : Math.round(sdLeft * 1000) + ' GB'),
+      sdHeadline: lockdown ? 'SD card health is hidden.' : sdWear < 50 ? 'The SD card looks healthy.' : sdWear < 80 ? 'The SD card is wearing in.' : 'Time to replace the SD card.',
+      setRated: g((e) => { const v = parseFloat(e.target.value); if (v > 0) this.setState({ sdRated: v }); }),
+      sdUnits: ['GB', 'TB'].map((u) => ({ name: u, on: u === sdUnit, skin: u === sdUnit ? 'raise' : '', bg: u === sdUnit ? 'var(--acc)' : 'transparent', fg: u === sdUnit ? 'var(--onacc)' : '#f3eeff', pick: g(() => this.setState({ sdUnit: u, sdRated: u === sdUnit ? sdRated : (u === 'GB' ? sdRated * 1000 : sdRated / 1000) })) })),
+      cpuTemp: H('48 °C'), pcIp: lockdown ? 'a hidden address' : '192.168.1.50', pcWText: H(pcW + ' W'), holeBlocked: H('[—]'), holePct: H('[—]%'),
+      otherW: H('[—] W'), todayKwh: H('[—] kWh'), unlocked: !lockdown,
+      sdIdle: !sdConfirm && !undoActive, sdConfirm, sdUndo: undoActive && !sdConfirm,
+      askReset: g(() => this.setState({ sdConfirm: true })), cancelReset: () => this.setState({ sdConfirm: false }),
+      doReset: g(() => this.setState({ sdConfirm: false, sdSaved: sdBase, sdBase: sdWritten, undoUntil: Date.now() + 300000, now: Date.now() })),
+      undoReset: g(() => this.setState({ sdBase: sdSaved, sdSaved: null, undoUntil: 0 })),
+      undoLeft: Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0'),
+      pillX: 'calc((100% - 8px) / 4 * ' + ri + ')',
+      ranges: ranges.map(([k, n]) => ({ name: n, on: k === range, fg: k === range ? 'var(--onacc)' : '#f3eeff', pick: () => this.setState({ range: k }) })),
+      histBars: data.map((d, i) => ({ label: d.label, tip: d.name + ': ' + d.v + ' kWh', h: Math.max(3, d.v / max * 100) + '%', delay: (i * 0.02).toFixed(2) + 's', bg: d === peak ? 'var(--hi)' : 'var(--acc)' })),
+      verdict: change <= -5 ? 'Looks good.' : change < 5 ? 'Holding steady.' : 'Running a bit high.',
+      insight1: 'You used ' + total.toFixed(1) + ' kWh this ' + unit + ', ' + Math.abs(change) + '% ' + (change <= 0 ? 'less' : 'more') + ' than the ' + unit + ' before.',
+      insight2: 'Your busiest ' + peakWord + ' was ' + peak.name + ' at ' + peak.v + ' kWh.',
+      insight3: change > 0 ? 'Your desktop PC is most of it. Putting it to sleep when you step away is the quickest saving.' : 'Your desktop PC is still most of it, but it slept more than usual.'
+    };
+  }
+}
+
+preact.render(preact.h(Component), document.getElementById('app'));
+</script>
+</body>
+</html>
