@@ -151,7 +151,7 @@ a{color:var(--hi)}a:hover{color:#fff}
 .alert-head::before{content:"";flex:none;align-self:center;width:8px;height:8px;border-radius:50%;background:var(--lvl);box-shadow:0 0 8px var(--lvl)}
 .alert-head strong{font-weight:600;font-size:14px}
 .alert-head span{margin-left:auto;flex:none;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
-.alert p,.note p{margin-top:4px;font-size:13px;line-height:1.5;color:var(--mute)}
+.alert p{margin-top:4px;font-size:13px;line-height:1.5;color:var(--mute)}
 .alert-btns{display:flex;gap:8px;margin-top:10px}
 .btn.sm{height:32px;padding:0 12px;border-radius:9px;font-size:13px}
 .btn.sm.ghost{border-color:transparent;background:transparent;color:var(--mute)}
@@ -174,12 +174,33 @@ a{color:var(--hi)}a:hover{color:#fff}
 .split .btn.sess{position:relative;border-radius:12px 0 0 12px;border-right:0;gap:7px;padding:0 12px;font-variant-numeric:tabular-nums}
 .split .btn.sess+.btn{border-radius:0 12px 12px 0}
 .sess i{position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--bad);box-shadow:0 0 8px var(--bad)}
-/* a device's problem sits small in the top right of its card, beside the name, so it adds no height */
-.dev-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
-.dev-head>div:first-child{display:flex;flex-direction:column;gap:20px;min-width:0}
-.note{flex:0 1 232px;margin:-8px -8px 0 auto;padding:10px 12px;border-radius:12px;background:rgba(255,122,154,.1);box-shadow:inset 0 0 0 1px rgba(255,122,154,.35)}
-.note strong{display:block;font-size:13px;line-height:1.35}
-.note p{font-size:12px;line-height:1.45}
+/* the Network card: Pi-hole's switch sits top right, then what is coming in and what got blocked on one 24 hour clock */
+.dev-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+.dev-head>div{display:flex;flex-direction:column;gap:12px;min-width:0}
+.dev-head .display{font-size:clamp(24px,2.5vw,32px)}
+.panel.net{gap:16px}
+.panel.net .dev-head>.btn{margin:-6px -6px 0 0;flex:none}
+.traffic{position:relative;border-radius:14px;padding:12px 14px 10px;background:rgba(var(--bgrgb),.52);touch-action:pan-y}
+.tr-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 10px;font-size:12px;color:var(--mute)}
+.tr-head b{margin-right:5px;font-size:20px;font-weight:600;letter-spacing:-.02em;color:var(--text);font-variant-numeric:tabular-nums}
+.tr-plot{position:relative;margin-top:6px}
+.tr-plot.in{height:62px;margin-bottom:12px}
+.tr-plot.out{height:40px;display:flex;align-items:flex-end;gap:2px}
+.tr-plot svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.tr-plot .area{fill:rgba(var(--hirgb),.14)}
+.tr-plot .line{fill:none;stroke:var(--hi);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.tr-plot.out i{flex:1;min-width:0;min-height:3px;border-radius:4px 4px 0 0;background:var(--acc);transition:opacity .12s}
+.tr-plot.out i.paused{background:none;border:1px dashed rgba(var(--warnrgb),.8);border-bottom:0}
+.traffic.scrub .tr-plot.out i:not(.on){opacity:.4}
+.tr-x,.tr-dot{position:absolute;pointer-events:none}
+.tr-x{top:0;bottom:0;width:1px;background:rgba(var(--lrgb),.4);opacity:0}
+.traffic.scrub .tr-x{opacity:1}
+.tr-dot{width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--hi);box-shadow:0 0 0 2px var(--bg)}
+.tr-axis{display:flex;justify-content:space-between;margin-top:6px;font-size:11px;color:var(--mute)}
+.tr-hits{position:absolute;inset:0 14px;display:flex}
+.tr-hits span{flex:1}
+.tr-foot{margin-top:-8px;font-size:12px;color:var(--mute)}
+.tr-locked{display:flex;align-items:center;justify-content:center;min-height:132px;padding:16px;border-radius:14px;border:1px dashed rgba(var(--warnrgb),.45);background:rgba(var(--warnrgb),.05);color:var(--warn);font-size:14px;text-align:center}
 /* the arrow beside the devices button: Pi-hole, Lockdown and Settings slide out to its left */
 .drawer{position:relative;flex:none;margin-left:auto}
 .drawer-bar{position:absolute;right:calc(100% + 8px);top:50%;translate:0 -50%;display:flex;align-items:center;gap:8px;padding:5px;border-radius:17px;border:1px solid var(--line);background:rgba(var(--bgrgb),.92);box-shadow:0 14px 34px -18px rgba(0,0,0,.85);white-space:nowrap;visibility:hidden;clip-path:inset(-40px -40px -40px 100%);transform:translateX(14px);transition:clip-path .28s var(--ease),transform .28s var(--ease),visibility 0s .28s}
@@ -221,7 +242,7 @@ a{color:var(--hi)}a:hover{color:#fff}
 .tile-sum svg{width:30px;height:30px;color:var(--hi);flex:none}
 .tile-sum .w{font-weight:600;font-size:28px;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .tile-sum .t{font-size:12px;font-weight:500;letter-spacing:.06em;color:var(--mute);margin-top:4px}
-.tile-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.tile-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .tile{height:92px;border-radius:18px;flex-direction:column;gap:7px;padding:0 6px;font-size:13px;background:rgba(var(--bgrgb),.6)}
 .tile svg{width:24px;height:24px}
 .tile.sel{background:var(--acc);border-color:transparent;color:var(--onacc)}
@@ -699,16 +720,25 @@ a{color:var(--hi)}a:hover{color:#fff}
 </sc-if>
 
 <sc-if value="{{ selHole }}" hint-placeholder-val="{{ false }}">
-<section class="enter card panel stag">
-<div class="eyebrow">Pi-hole</div>
-<h2 class="display">{{ holeHeadline }}</h2>
-<button class="btn act bigsw {{ holeCls }}" type="button" onClick="{{ toggleHole }}" aria-disabled="{{ lockdown }}" aria-pressed="{{ hole }}">
-<span class="lbl">{{ holeSwitch }}</span>
-<span class="knob"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"></path></svg></span></button>
-<div class="cols">
-<div><div class="stat">{{ holeBlocked }}</div><div class="eyebrow cap">ads blocked today</div></div>
-<div><div class="stat">{{ holePct }}</div><div class="eyebrow cap">of lookups blocked</div></div>
+<section class="enter card panel net stag">
+<div class="dev-head">
+<div><div class="eyebrow">Network</div><h2 class="display">{{ holeHeadline }}</h2></div>
+<button class="btn act chip" type="button" onClick="{{ toggleHole }}" aria-disabled="{{ lockdown }}" aria-pressed="{{ hole }}">Pi-hole<span class="sw"><i></i></span></button>
 </div>
+<sc-if value="{{ unlocked }}" hint-placeholder-val="{{ true }}">
+<div class="traffic {{ trCls }}" tabindex="0" role="group" aria-label="Traffic over the last 24 hours. Arrow keys read each hour." onKeyDown="{{ scrubKey }}" onBlur="{{ scrubOff }}" onPointerLeave="{{ scrubOff }}">
+<div class="tr-head"><span>Coming in</span><span><b>{{ inVal }}</b>{{ inNote }}</span></div>
+<div class="tr-plot in"><svg viewBox="0 0 240 100" preserveAspectRatio="none" aria-hidden="true"><path class="area" d="{{ inArea }}"></path><path class="line" d="{{ inLine }}" vector-effect="non-scaling-stroke"></path></svg><i class="tr-x" style="left: {{ trX }}"></i><i class="tr-dot" style="left: {{ trX }}; top: {{ trY }}"></i></div>
+<div class="tr-head"><span>Blocked by Pi-hole</span><span><b>{{ blVal }}</b>{{ blNote }}</span></div>
+<div class="tr-plot out" aria-hidden="true"><sc-for list="{{ blBars }}" as="b"><i class="{{ b.cls }}" style="height: {{ b.h }}"></i></sc-for></div>
+<div class="tr-axis" aria-hidden="true"><span>24 h ago</span><span>12 h ago</span><span>now</span></div>
+<div class="tr-hits" aria-hidden="true"><sc-for list="{{ trHits }}" as="q"><span onPointerEnter="{{ q.on }}" onPointerDown="{{ q.on }}"></span></sc-for></div>
+</div>
+<span class="sr" role="status">{{ scrubSay }}</span>
+<ul class="sr"><sc-for list="{{ trRows }}" as="r"><li>{{ r }}</li></sc-for></ul>
+<div class="tr-foot">Sample data until the back end is connected.</div>
+</sc-if>
+<sc-if value="{{ lockdown }}" hint-placeholder-val="{{ false }}"><div class="tr-locked">Traffic is hidden while Lockdown is on.</div></sc-if>
 </section>
 </sc-if>
 
@@ -761,15 +791,6 @@ a{color:var(--hi)}a:hover{color:#fff}
 </section>
 </sc-if>
 
-<sc-if value="{{ selOther }}" hint-placeholder-val="{{ false }}">
-<section class="enter card panel stag">
-<div class="dev-head">
-<div><div class="eyebrow">Device</div><h2 class="display">{{ otherName }}</h2></div>
-<sc-if value="{{ otherAlert }}" hint-placeholder-val="{{ false }}"><div class="note"><strong>{{ otherAlert.title }}</strong><p>{{ otherAlert.detail }}</p></div></sc-if>
-</div>
-<div class="stat">{{ otherW }}</div>
-</section>
-</sc-if>
 
 </div>
 </div>
@@ -953,6 +974,10 @@ a{color:var(--hi)}a:hover{color:#fff}
 })();
 </script>
 <script>
+// A made-up day of network traffic, by hour of the day, until the router and Pi-hole report real figures.
+const TRAFFIC_IN = [9, 6, 4, 3, 3, 4, 8, 18, 26, 22, 19, 21, 30, 27, 23, 25, 34, 46, 63, 72, 68, 55, 34, 18]; // Mb/s
+const TRAFFIC_BLOCKED = [21, 14, 9, 7, 6, 8, 17, 44, 71, 62, 55, 58, 83, 74, 61, 66, 78, 92, 110, 118, 104, 86, 57, 33]; // lookups
+const TRAFFIC_PCT = 18; // share of all lookups that were blocked
 // The graph's series. Power is plotted as average watts; thermals as degrees C. Each can be toggled on or off.
 const SERIES = [
   { id: 'total', name: 'Total', short: 'Total', grp: 'power', unit: 'W', color: 'var(--acc)', rgb: 'var(--accrgb)' },
@@ -1009,7 +1034,7 @@ function sampleSessions() {
 }
 
 class Component extends DCLogic {
-  constructor(p) { super(p); this.state = { pop: null, away: false, bar: false, note: false, dismissed: {}, sessions: sampleSessions(), ending: [], stage: 'login', fx: 'idle', pc: 'off', mcp: 'on', hole: true, lockdown: true, sel: 'pc', view: 'dash', name: 'Athena', theme: 'amethyst', sdWritten: 2.7, sdBase: 0, sdRated: 15, sdUnit: 'TB', sdSaved: null, sdConfirm: false, undoUntil: 0, now: Date.now(), range: 'week', leaving: false, nudge: false, unlockAsk: false, series: loadSeries(), hover: null, drawN: 0 }; }
+  constructor(p) { super(p); this.state = { pop: null, away: false, bar: false, note: false, dismissed: {}, sessions: sampleSessions(), ending: [], stage: 'login', fx: 'idle', pc: 'off', mcp: 'on', hole: true, lockdown: true, sel: 'pc', view: 'dash', name: 'Athena', theme: 'amethyst', sdWritten: 2.7, sdBase: 0, sdRated: 15, sdUnit: 'TB', sdSaved: null, sdConfirm: false, undoUntil: 0, now: Date.now(), range: 'week', leaving: false, nudge: false, unlockAsk: false, series: loadSeries(), hover: null, drawN: 0, scrub: null, scrubKeys: false }; }
   goView(v) { this.setState({ leaving: true }); setTimeout(() => this.setState({ view: v, leaving: false }), 200); }
   poke() { this.setState({ nudge: true }); setTimeout(() => this.setState({ nudge: false }), 450); }
   // Signing in: the owl wakes (eyes flare, wings rise, it crouches) while the form fades, then the app is rendered
@@ -1125,6 +1150,30 @@ class Component extends DCLogic {
   // Watchdog speaks up by itself (a tiny bubble) only when you come back to something critical: sign-in, or a tab left for 2 minutes.
   greetSoon() { clearTimeout(this.greetT); this.greetT = setTimeout(() => this.greet(), 450); }
   greet() { if (!this.dead && this.state.stage === 'app' && !this.state.unlockAsk && this.hasCrit && this.state.pop !== 'watch') this.setState({ note: true }); }
+  traffic(hole) {
+    const { scrub, scrubKeys } = this.state, nowH = new Date().getHours(), at = scrub == null ? 23 : scrub;
+    const hours = TRAFFIC_IN.map((_, i) => (nowH + 1 + i) % 24), clock = (i) => String(hours[i]).padStart(2, '0') + ':00';
+    const inMax = Math.max(...TRAFFIC_IN), blMax = Math.max(...TRAFFIC_BLOCKED), y = (h) => 100 - TRAFFIC_IN[h] / inMax * 92;
+    const pts = hours.map((h, i) => [i * 10 + 5, y(h)]), line = curve([[0, pts[0][1]], ...pts, [240, pts[23][1]]]);
+    const total = TRAFFIC_BLOCKED.reduce((a, b) => a + b, 0).toLocaleString('en-US');
+    const say = (i) => clock(i) + ': ' + TRAFFIC_IN[hours[i]] + ' Mb/s coming in, ' + TRAFFIC_BLOCKED[hours[i]] + ' lookups blocked';
+    const set = (i, keys) => this.setState({ scrub: i, scrubKeys: keys });
+    return {
+      trCls: scrub == null ? '' : 'scrub', inLine: line, inArea: line + 'L240 100L0 100Z',
+      trX: (at + 0.5) / 24 * 100 + '%', trY: y(hours[at]).toFixed(1) + '%',
+      inVal: TRAFFIC_IN[hours[at]], inNote: scrub == null ? 'Mb/s now' : 'Mb/s at ' + clock(at),
+      blVal: scrub == null ? total : TRAFFIC_BLOCKED[hours[at]],
+      blNote: scrub != null ? 'at ' + clock(at) : hole ? 'in 24 h, ' + TRAFFIC_PCT + '% of lookups' : 'in 24 h, paused now',
+      blBars: hours.map((h, i) => !hole && i === 23 ? { cls: 'paused' + (i === scrub ? ' on' : ''), h: '12px' } : { cls: i === scrub ? 'on' : '', h: (TRAFFIC_BLOCKED[h] / blMax * 100).toFixed(1) + '%' }),
+      trHits: hours.map((_, i) => ({ on: () => { if (this.state.scrub !== i) set(i, false); } })),
+      scrubKey: (e) => {
+        const to = { ArrowLeft: Math.max(0, at - 1), ArrowRight: Math.min(23, at + 1), Home: 0, End: 23 }[e.key];
+        if (to != null) { e.preventDefault(); set(to, true); }
+      },
+      scrubOff: () => { if (this.state.scrub != null) set(null, false); },
+      scrubSay: scrubKeys && scrub != null ? say(scrub) : '', trRows: hours.map((_, i) => say(i))
+    };
+  }
   togglePop(name) { const open = this.state.pop !== name, next = { pop: open ? name : null, away: false }; if (name === 'watch' && open) { next.away = this.state.note; next.note = false; } this.setState(next); }
   endSessions(ids) { this.setState({ ending: ids }); setTimeout(() => this.setState((s) => ({ sessions: s.sessions.filter((x) => ids.indexOf(x.id) < 0), ending: [] })), 240); }
   // The owl watches the pointer, looks at a field when it is focused, and looks away from a password field.
@@ -1374,27 +1423,21 @@ class Component extends DCLogic {
     const icons = {
       pc: 'M3 4h18v12H3zM8 20h8M12 16v4',
       mcp: 'M3 5h18v14H3zM3 7l9 6 9-6',
-      hole: 'M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6zM9 12l2 2 4-4',
-      sd: 'M7 2h8l4 4v16H7zM10 6v3M13 6v3M16 7v2',
-      nas: 'M4 3h16v6H4zM4 15h16v6H4zM8 6h.01M8 18h.01',
-      net: 'M2 9a15 15 0 0 1 20 0M5 13a10 10 0 0 1 14 0M8.5 16.5a5 5 0 0 1 7 0M12 20h.01'
+      hole: 'M2 9a15 15 0 0 1 20 0M5 13a10 10 0 0 1 14 0M8.5 16.5a5 5 0 0 1 7 0M12 20h.01',
+      sd: 'M7 2h8l4 4v16H7zM10 6v3M13 6v3M16 7v2'
     };
     const live = '#6ee7a8', off = '#8b80a8', wait = '#ffd76a', bad = '#ff7a9a';
     const defs = [
       { id: 'pc', short: 'PC', label: 'Desktop PC', dot: pc === 'on' ? live : pc === 'waking' ? wait : off },
       { id: 'mcp', short: 'Mail MCP', label: 'Gmail MCP server', dot: busy ? wait : mcpOn ? live : bad },
-      { id: 'hole', short: 'Pi-hole', label: 'Pi-hole', dot: hole ? live : bad },
-      { id: 'sd', short: 'SD card', label: 'SD card health', dot: live },
-      { id: 'nas', short: 'NAS', label: 'NAS', dot: live },
-      { id: 'net', short: 'Network', label: 'Network rack', dot: live }
+      { id: 'hole', short: 'Network', label: 'Network and Pi-hole', dot: hole ? live : bad },
+      { id: 'sd', short: 'SD card', label: 'SD card health', dot: live }
     ];
     const { pop, away, bar, note, dismissed, sessions, ending } = this.state;
     const toggleMcpNow = g(() => { if (busy) return; const next = mcpOn ? 'off' : 'on'; this.setState({ mcp: 'busy' }); setTimeout(() => this.setState({ mcp: next }), 1200); });
     const toggleHole = g(() => this.setState({ hole: !hole }));
-    const show = (id) => () => { this.setState({ sel: id, pop: null }); if (view !== 'dash') this.goView('dash'); };
-    // Critical first. The first two are sample events; the last two follow what the dashboard is really set to.
+    // Critical first. The first is a sample event; the other two follow what the dashboard is really set to.
     const alerts = [
-      { id: 'nas', level: 'crit', node: 'nas', ago: '5 h ago', title: 'NAS drive 2 has bad sectors', detail: '14 sectors were remapped overnight. Back up now, then plan a replacement.', goLabel: 'Show NAS', go: show('nas') },
       sessions.some((x) => x.id === 'unknown') && { id: 'signin', level: 'crit', ago: '9 h ago', title: 'Unfamiliar sign-in', detail: 'Firefox on Linux signed in from outside your network. If that wasn’t you, sign it out and change your password.', goLabel: 'Review devices', go: () => this.setState({ pop: 'sessions' }) },
       !hole && { id: 'hole', level: 'warn', node: 'hole', ago: 'now', live: true, title: 'Pi-hole is paused', detail: 'Ads and trackers are getting through.', goLabel: 'Resume', goCls: 'act', goOff: lockdown, go: toggleHole },
       mcp === 'off' && { id: 'mcp', level: 'warn', node: 'mcp', ago: 'now', live: true, title: 'Mail MCP is stopped', detail: 'Your mail can’t be reached until it runs again.', goLabel: 'Start', goCls: 'act', goOff: lockdown, go: toggleMcpNow }
@@ -1405,11 +1448,10 @@ class Component extends DCLogic {
     const others = sessions.filter((x) => !x.current);
     defs.forEach((d) => { const a = alertOf(d.id); d.dcls = ''; if (a && a.level === 'crit') { d.dot = bad; d.dcls = 'alarm'; } d.say = a ? d.label + ': ' + a.title : d.label; });
     const nodes = defs.map((d, i) => {
-      const a = -Math.PI / 2 + i * Math.PI / 3;
+      const a = -Math.PI / 2 + i * 2 * Math.PI / defs.length;
       return { ...d, icon: icons[d.id], x: (50 + 50 * Math.cos(a)) + '%', y: (50 + 50 * Math.sin(a)) + '%', gx: Math.cos(a).toFixed(3), gy: Math.sin(a).toFixed(3), gd: (-i * 1.9) + 's',
         watt: d.id === 'pc' ? H(pcW + ' W') : '', wcls: d.id === 'pc' ? 'has' : '', cls: sel === d.id ? 'sel' : '', pick: () => this.setState({ sel: d.id }) };
     });
-    const other = defs.find((d) => d.id === sel);
     const names = ['[Personal]', '[Work]', '[School]', '[Projects]'];
     const tint = ['var(--acc)', 'var(--hi)', 'var(--mid)', 'var(--deep)'];
     return {
@@ -1424,7 +1466,7 @@ class Component extends DCLogic {
       confirmUnlock: (e) => { e.preventDefault(); this.setState({ lockdown: false, unlockAsk: false }); }, cancelUnlock: () => this.setState({ unlockAsk: false }),
       lockClass: lockdown ? 'lk' : '', pillClass: stage === 'app' && lockdown ? (nudge ? 'pill on nudge' : 'pill on') : 'pill',
       toggleHole,
-      alerts, allClear: !alerts.length, otherAlert: alertOf(sel) || null,
+      alerts, allClear: !alerts.length,
       wdCls: alerts.length ? 'lv-' + alerts[0].level : 'lv-ok', wdCount: alerts.length || '', tipOpen, tipText: crits.length === 1 ? '1 thing needs a look' : crits.length + ' things need a look',
       barCls: bar ? 'open' : '', barOpen: bar, toggleBar: () => this.setState({ bar: !bar, pop: null }), arrowCls: lockdown ? 'is-locked' : '',
       arrowLabel: (bar ? 'Hide' : 'Show') + ' Pi-hole, Lockdown and Settings' + (lockdown ? '. Lockdown is on' : ''),
@@ -1438,10 +1480,9 @@ class Component extends DCLogic {
       hasOthers: others.length > 0, endOthers: g(() => this.endSessions(others.map((x) => x.id))),
       sessFoot: lockdown ? 'Turn off lockdown to sign devices out.' : 'Sample devices until the back end is connected.',
       holeHeadline: hole ? 'Pi-hole is blocking ads.' : 'Pi-hole is paused.',
-      holeCls: hole ? 'on' : 'off', holeSwitch: hole ? 'On' : 'Off',
-      nodes, totalW: lockdown ? 'Locked' : '6.8 W',
-      selPc: sel === 'pc', selMcp: sel === 'mcp', selHole: sel === 'hole', selSd: sel === 'sd', selOther: sel === 'nas' || sel === 'net',
-      otherName: other ? other.label : '',
+            nodes, totalW: lockdown ? 'Locked' : '6.8 W',
+      selPc: sel === 'pc', selMcp: sel === 'mcp', selHole: sel === 'hole', selSd: sel === 'sd',
+      ...this.traffic(hole),
       pcHeadline: pc === 'on' ? 'Your PC is awake.' : pc === 'waking' ? 'Waking it up…' : 'Your PC is asleep.',
       pcWaking: pc === 'waking', pcW,
       wake: g(() => { if (pc !== 'off') return; this.setState({ pc: 'waking' }); setTimeout(() => this.setState({ pc: 'on' }), 2600); }),
@@ -1455,8 +1496,7 @@ class Component extends DCLogic {
       bars: [
         { name: 'Desktop PC', w: H(pcW + ' W'), grow: lockdown ? 10 : pcW, bg: 'var(--acc)' },
         { name: 'Raspberry Pi', w: H('6.8 W'), grow: lockdown ? 10 : 6.8, bg: 'var(--lilac)' },
-        { name: 'NAS', w: H('[—]'), grow: lockdown ? 10 : 20, bg: 'var(--mid)' },
-        { name: 'Network', w: H('[—]'), grow: lockdown ? 10 : 12, bg: 'var(--deep)' }
+        { name: 'Network', w: H('[—]'), grow: lockdown ? 10 : 12, bg: 'var(--mid)' }
       ],
       themeVars, themes, siteName: name, setName: g((e) => this.setState({ name: e.target.value })),
       showSettings: view === 'settings', showDash: view === 'dash',
@@ -1469,8 +1509,8 @@ class Component extends DCLogic {
       sdHeadline: lockdown ? 'SD card health is hidden.' : sdWear < 50 ? 'The SD card looks healthy.' : sdWear < 80 ? 'The SD card is wearing in.' : 'Time to replace the SD card.',
       setRated: g((e) => { const v = parseFloat(e.target.value); if (v > 0) this.setState({ sdRated: v }); }),
       sdUnits: ['GB', 'TB'].map((u) => ({ name: u, on: u === sdUnit, cls: u === sdUnit ? 'on' : '', pick: g(() => this.setState({ sdUnit: u, sdRated: u === sdUnit ? sdRated : (u === 'GB' ? sdRated * 1000 : sdRated / 1000) })) })),
-      cpuTemp: H('48 °C'), pcIp: lockdown ? '•••' : '192.168.1.50', pcWText: H(pcW + ' W'), holeBlocked: H('[—]'), holePct: H('[—]%'),
-      otherW: H('[—] W'), todayKwh: H('[—] kWh'), unlocked: !lockdown,
+      cpuTemp: H('48 °C'), pcIp: lockdown ? '•••' : '192.168.1.50', pcWText: H(pcW + ' W'),
+      todayKwh: H('[—] kWh'), unlocked: !lockdown,
       sdIdle: !sdConfirm && !undoActive, sdConfirm, sdUndo: undoActive && !sdConfirm,
       askReset: g(() => this.setState({ sdConfirm: true })), cancelReset: () => this.setState({ sdConfirm: false }),
       doReset: g(() => this.setState({ sdConfirm: false, sdSaved: sdBase, sdBase: sdWritten, undoUntil: Date.now() + 300000, now: Date.now() })),
