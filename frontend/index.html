@@ -108,24 +108,25 @@ a{color:var(--hi)}a:hover{color:#fff}
 
 /* ---------- Header ---------- */
 .shell{position:relative;max-width:1600px;min-height:100vh;min-height:100dvh;margin:0 auto;padding:clamp(16px,3vh,28px) clamp(16px,3vw,40px) clamp(16px,3vh,32px);display:flex;flex-direction:column;gap:clamp(14px,2.6vh,28px)}
-.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 10px;animation:fadein .4s ease-out .2s backwards}
-.brand{display:flex;align-items:center;gap:14px;min-width:0;margin-right:auto}
+.top{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:12px 10px;animation:fadein .4s ease-out .2s backwards}
+.brand{display:flex;align-items:center;gap:14px;min-width:0}
 .brand-name{font-weight:600;font-size:24px;line-height:1;letter-spacing:-.03em;overflow-wrap:anywhere}
 .brand .eyebrow{margin-top:5px;font-size:10px}
-.hdr-toggles,.hdr-icons{display:flex;gap:10px}
+.hdr-icons{display:flex;gap:10px}
 .hdr-icons .label{display:inline}
 
 /* ---------- Watchdog and sessions ----------
-   Watchdog is one spoken line in the header, watched over by a small owl eye (green, amber or red). It opens into a list,
-   and opens by itself when you come back and something is critical. Sessions live on the Sign out button. */
-.wd-wrap{position:relative;flex:1 1 250px;min-width:0;display:flex;margin-left:clamp(4px,2vw,28px)}
-.btn.wd{justify-content:flex-start;gap:10px;max-width:100%;min-width:0;padding:0 14px 0 12px;font-size:14px}
-.wd-name{font-weight:600}
-.wd-text{min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:400;color:var(--mute);line-height:1.4}
-.wd-more{flex:none;padding:3px 7px;border-radius:7px;background:rgba(var(--lrgb),.12);font-size:12px;font-variant-numeric:tabular-nums}
+   Watchdog is a small bubble with an owl eye (green, amber or red) that grows into a list when clicked. When you come
+   back to something critical it says so in a second tiny bubble. Sessions live on the Sign out button. */
+.wd-wrap{position:relative;flex:none;margin-left:6px}
+.btn.wd{width:40px;height:40px;padding:0;border-radius:50%}
+.wd-count{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;display:grid;place-items:center;font-size:11px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;background:var(--bad);color:#2a0710;box-shadow:0 0 0 2px var(--bg)}
+.lv-warn .wd-count{background:var(--warn);color:#2b1503}
+.wd-tip{position:absolute;left:calc(100% + 13px);top:50%;translate:0 -50%;height:32px;padding:0 13px;border-radius:16px;border:1px solid rgba(255,122,154,.5);background:rgba(var(--bgrgb),.95);font-size:13px;font-weight:500;white-space:nowrap;box-shadow:0 10px 24px -10px rgba(0,0,0,.85);transform-origin:left center;animation:tipin .4s var(--spring) backwards}
+.wd-tip::before{content:"";position:absolute;left:-5px;top:50%;width:8px;height:8px;margin-top:-4px;rotate:45deg;background:inherit;border:inherit;border-top:0;border-right:0}
+@keyframes tipin{from{opacity:0;transform:scale(.4)}}
 .wd.lv-crit{border-color:rgba(255,122,154,.45);background:rgba(255,122,154,.09)}
 .wd.lv-warn{border-color:rgba(var(--warnrgb),.45);background:rgba(var(--warnrgb),.08)}
-.wd.lv-crit .wd-text,.wd.lv-warn .wd-text{color:var(--text)}
 .eye-i{position:relative;flex:none;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;color:var(--ok);border:1.5px solid rgba(var(--lrgb),.25)}
 .eye-i i{width:10px;height:10px;border-radius:50%;background:radial-gradient(circle,#140904 0 30%,currentColor 38%);box-shadow:0 0 8px currentColor;animation:lidblink 7s 3s infinite}
 .lv-crit .eye-i{color:var(--bad);border-color:rgba(255,122,154,.5)}
@@ -135,9 +136,10 @@ a{color:var(--hi)}a:hover{color:#fff}
 @keyframes ping{from{transform:scale(.9);opacity:.9}70%,to{transform:scale(1.9);opacity:0}}
 .dot.alarm::after{content:"";position:absolute;inset:-2px;border-radius:50%;border:1.5px solid currentColor;animation:ping 2.2s ease-out infinite}
 
-.top.open{position:relative;z-index:7}
+.top.open{z-index:7}
 .pop{position:absolute;top:calc(100% + 10px);z-index:7;width:min(420px,calc(100vw - 32px));max-height:min(72vh,600px);overflow:auto;overscroll-behavior:contain;padding:14px;border-radius:20px;background:linear-gradient(180deg,rgba(var(--lrgb),.075),rgba(var(--bgrgb),.95) 30%),rgba(var(--bgrgb),.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 30px 60px -20px rgba(0,0,0,.85);animation:popin .2s var(--ease)}
-.pop-watch{left:0;transform-origin:20px 0}
+.pop-watch{left:0;transform-origin:20px -30px;animation-name:grow}
+@keyframes grow{from{opacity:0;transform:scale(.12)}}
 .pop-sess{right:0;transform-origin:calc(100% - 60px) 0}
 @keyframes popin{from{opacity:0;transform:translateY(-8px) scale(.97)}}
 .pop-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;padding-left:4px}
@@ -174,12 +176,16 @@ a{color:var(--hi)}a:hover{color:#fff}
 .sess i{position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--bad);box-shadow:0 0 8px var(--bad)}
 .note{padding:12px 14px;border-radius:14px;background:rgba(255,122,154,.1);box-shadow:inset 0 0 0 1px rgba(255,122,154,.35)}
 .note strong{font-size:14px}
-@media (max-width:1040px){
-  .brand{flex:1 1 auto}
-  .wd-wrap{order:4;flex:1 1 100%;margin-left:0}
-  .btn.wd{width:100%}
-  .wd-more{margin-left:auto}
-}
+/* the arrow beside the devices button: Pi-hole, Lockdown and Settings slide out to its left */
+.drawer{position:relative;flex:none;margin-left:auto}
+.drawer-bar{position:absolute;right:calc(100% + 8px);top:50%;translate:0 -50%;display:flex;align-items:center;gap:8px;padding:5px;border-radius:17px;border:1px solid var(--line);background:rgba(var(--bgrgb),.92);box-shadow:0 14px 34px -18px rgba(0,0,0,.85);white-space:nowrap;visibility:hidden;clip-path:inset(-40px -40px -40px 100%);transform:translateX(14px);transition:clip-path .28s var(--ease),transform .28s var(--ease),visibility 0s .28s}
+.drawer.open .drawer-bar{visibility:visible;clip-path:inset(-40px);transform:none;transition:clip-path .28s var(--ease),transform .28s var(--ease)}
+.drawer-bar .btn{height:40px}
+.btn.arrow{position:relative}
+.btn.arrow>svg{transition:transform .28s var(--ease)}
+.drawer.open .arrow>svg{transform:rotate(180deg)}
+.btn.arrow.is-locked{border-color:rgba(var(--warnrgb),.6);background:rgba(var(--warnrgb),.1);color:var(--warn)}
+.arrow-lock{position:absolute;top:-5px;right:-5px;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;background:var(--warn);color:#2b1503;box-shadow:0 0 0 2px var(--bg)}
 
 /* ---------- Dashboard ---------- */
 .dash{flex:1 1 auto;display:flex;flex-direction:column;gap:clamp(14px,2.6vh,28px)}
@@ -446,11 +452,11 @@ a{color:var(--hi)}a:hover{color:#fff}
 /* ---------- Small windows ---------- */
 @media (max-width:720px){.solar{display:none!important}.tiles{display:flex!important}.brand-name{font-size:22px}}
 @media (max-width:640px){
-  .brand{flex:1 1 auto}
-  .hdr-icons{order:2}
-  .hdr-toggles{order:5;flex:1 1 100%;display:grid;grid-template-columns:1fr 1fr}
-  .pop{position:fixed;left:10px;right:10px;top:auto;bottom:10px;width:auto;max-height:76vh}
-  .hdr-toggles .chip{justify-content:space-between;padding:0 8px 0 12px}
+  .drawer{position:static}
+  .drawer-bar{right:0;top:calc(100% + 8px);translate:none}
+  .wd-wrap{margin-left:0}
+  .wd-tip{left:-8px;top:calc(100% + 11px);translate:none;transform-origin:28px top}
+  .wd-tip::before{left:24px;top:-5px;margin:0;border:inherit;border-right:0;border-bottom:0}
   .hdr-icons .label{display:none}
   .hdr-icons .btn{width:40px;padding:0}
   .hdr-icons .btn.sess{width:auto;padding:0 10px}
@@ -466,9 +472,11 @@ a{color:var(--hi)}a:hover{color:#fff}
   .tg{height:30px;padding:0 10px 0 9px;gap:6px;font-size:12.5px;border-radius:9px}
   .nm{display:none}.nm-s{display:inline}
 }
+@media (max-width:420px){
+  .top{gap:10px 6px}.drawer-bar{gap:6px;padding:4px}.drawer-bar .chip{gap:8px;padding:0 6px 0 10px;font-size:13px}.brand{gap:10px}.brand .mark{width:44px}.brand .eyebrow{display:none}.brand-name{font-size:20px}
+}
 @media (max-width:400px){
   .bigsw{width:100%;max-width:176px}
-  .hdr-toggles .chip{font-size:13px;gap:8px}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -536,8 +544,9 @@ a{color:var(--hi)}a:hover{color:#fff}
 <div style="min-width: 0"><h1 class="brand-name">{{ siteName }}</h1><div class="eyebrow">Raspberry Pi 5</div></div>
 </div>
 <div class="wd-wrap">
-<button class="btn wd {{ wdCls }}" type="button" onClick="{{ toggleWatch }}" aria-expanded="{{ watchOpen }}" aria-label="{{ wdLabel }}">
-<span class="eye-i" aria-hidden="true"><i></i></span><span class="wd-name">Watchdog</span><span class="wd-text">{{ wdText }}</span><sc-if value="{{ wdMore }}" hint-placeholder-val="{{ false }}"><span class="wd-more">{{ wdMore }}</span></sc-if></button>
+<button class="btn wd {{ wdCls }}" type="button" onClick="{{ toggleWatch }}" aria-expanded="{{ watchOpen }}" aria-label="{{ wdLabel }}" title="{{ wdLabel }}">
+<span class="eye-i" aria-hidden="true"><i></i></span><sc-if value="{{ wdCount }}" hint-placeholder-val="{{ true }}"><span class="wd-count" aria-hidden="true">{{ wdCount }}</span></sc-if></button>
+<sc-if value="{{ tipOpen }}" hint-placeholder-val="{{ false }}"><button class="wd-tip" type="button" onClick="{{ toggleWatch }}">{{ tipText }}</button></sc-if>
 <sc-if value="{{ watchOpen }}" hint-placeholder-val="{{ false }}">
 <section class="card pop pop-watch" role="dialog" aria-label="Watchdog">
 <div class="pop-head"><h2>{{ watchTitle }}</h2><button class="btn icon sm" type="button" onClick="{{ closePop }}" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
@@ -555,13 +564,16 @@ a{color:var(--hi)}a:hover{color:#fff}
 </section>
 </sc-if>
 </div>
-<div class="hdr-toggles">
+<div class="drawer {{ barCls }}">
+<div class="drawer-bar" id="hdr-bar">
 <button class="btn act chip" type="button" onClick="{{ toggleHole }}" aria-disabled="{{ lockdown }}" aria-pressed="{{ hole }}">Pi-hole<span class="sw"><i></i></span></button>
 <button class="btn chip lock" type="button" onClick="{{ toggleLock }}" aria-pressed="{{ lockdown }}">Lockdown<span class="sw"><i><svg viewBox="0 0 24 24" fill="none" stroke="#1b0e3a" stroke-width="3" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0"></path></svg></i></span></button>
-</div>
-<div class="hdr-icons">
 <button class="btn icon" type="button" onClick="{{ toggleSettings }}" aria-pressed="{{ showSettings }}" aria-label="Settings">
 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: rotate({{ gearRot }}); transition: transform .45s var(--ease)"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg></button>
+</div>
+<button class="btn icon arrow {{ arrowCls }}" type="button" onClick="{{ toggleBar }}" aria-expanded="{{ barOpen }}" aria-controls="hdr-bar" aria-label="{{ arrowLabel }}" title="{{ arrowLabel }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg><sc-if value="{{ lockdown }}" hint-placeholder-val="{{ false }}"><span class="arrow-lock"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg></span></sc-if></button>
+</div>
+<div class="hdr-icons">
 <div class="split">
 <button class="btn sess" type="button" onClick="{{ toggleSessions }}" aria-expanded="{{ sessOpen }}" aria-label="{{ sessLabel }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h13v10H3zM1 19h13M17 9h5v11h-5z"></path></svg>{{ sessCount }}<sc-if value="{{ sessFlag }}" hint-placeholder-val="{{ false }}"><i></i></sc-if></button>
 <button class="btn" type="button" onClick="{{ logout }}" aria-label="Sign out"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><path d="m16 17 5-5-5-5M21 12H9"></path></svg><span class="label">Sign out</span></button>
@@ -992,7 +1004,7 @@ function sampleSessions() {
 }
 
 class Component extends DCLogic {
-  constructor(p) { super(p); this.state = { pop: null, away: false, dismissed: {}, sessions: sampleSessions(), ending: [], stage: 'login', fx: 'idle', pc: 'off', mcp: 'on', hole: true, lockdown: true, sel: 'pc', view: 'dash', name: 'Athena', theme: 'amethyst', sdWritten: 2.7, sdBase: 0, sdRated: 15, sdUnit: 'TB', sdSaved: null, sdConfirm: false, undoUntil: 0, now: Date.now(), range: 'week', leaving: false, nudge: false, unlockAsk: false, series: loadSeries(), hover: null, drawN: 0 }; }
+  constructor(p) { super(p); this.state = { pop: null, away: false, bar: false, note: false, dismissed: {}, sessions: sampleSessions(), ending: [], stage: 'login', fx: 'idle', pc: 'off', mcp: 'on', hole: true, lockdown: true, sel: 'pc', view: 'dash', name: 'Athena', theme: 'amethyst', sdWritten: 2.7, sdBase: 0, sdRated: 15, sdUnit: 'TB', sdSaved: null, sdConfirm: false, undoUntil: 0, now: Date.now(), range: 'week', leaving: false, nudge: false, unlockAsk: false, series: loadSeries(), hover: null, drawN: 0 }; }
   goView(v) { this.setState({ leaving: true }); setTimeout(() => this.setState({ view: v, leaving: false }), 200); }
   poke() { this.setState({ nudge: true }); setTimeout(() => this.setState({ nudge: false }), 450); }
   // Signing in: the owl wakes (eyes flare, wings rise, it crouches) while the form fades, then the app is rendered
@@ -1105,10 +1117,10 @@ class Component extends DCLogic {
     }, T - 60);
   }
   land() { if (this.dead || this.state.fx !== 'fly') return; this.setState({ fx: 'done' }); this.startModel(); this.greetSoon(); }
-  // Watchdog speaks up by itself only when you come back (sign-in, or a tab left alone for 2 minutes) to something critical.
+  // Watchdog speaks up by itself (a tiny bubble) only when you come back to something critical: sign-in, or a tab left for 2 minutes.
   greetSoon() { clearTimeout(this.greetT); this.greetT = setTimeout(() => this.greet(), 450); }
-  greet() { if (!this.dead && this.state.stage === 'app' && !this.state.unlockAsk && this.hasCrit) this.setState({ pop: 'watch', away: true }); }
-  togglePop(name) { this.setState({ pop: this.state.pop === name ? null : name, away: false }); }
+  greet() { if (!this.dead && this.state.stage === 'app' && !this.state.unlockAsk && this.hasCrit && this.state.pop !== 'watch') this.setState({ note: true }); }
+  togglePop(name) { const open = this.state.pop !== name, next = { pop: open ? name : null, away: false }; if (name === 'watch' && open) { next.away = this.state.note; next.note = false; } this.setState(next); }
   endSessions(ids) { this.setState({ ending: ids }); setTimeout(() => this.setState((s) => ({ sessions: s.sessions.filter((x) => ids.indexOf(x.id) < 0), ending: [] })), 240); }
   // The owl watches the pointer, looks at a field when it is focused, and looks away from a password field.
   watch(x, y, away) {
@@ -1129,8 +1141,12 @@ class Component extends DCLogic {
     this.onFocus = (e) => { const t = e.target; if (!t || !t.classList || !t.classList.contains('gate-in')) { this.focusLook = false; return; } const r = t.getBoundingClientRect(); this.focusLook = true; this.watch(r.left + 40, r.top + r.height / 2, t.type === 'password'); };
     this.onBlur = () => { this.focusLook = false; };
     this.onVis = () => { if (document.hidden) { this.hiddenAt = Date.now(); return; } if (this.hiddenAt && Date.now() - this.hiddenAt >= 120000) this.greet(); this.hiddenAt = 0; };
-    this.onOutside = (e) => { if (this.state.pop && e.target.closest && !e.target.closest('.pop,.wd,.sess')) this.setState({ pop: null }); };
-    this.onKey = (e) => { if (e.key !== 'Escape' || !this.state.pop) return; const b = document.querySelector(this.state.pop === 'watch' ? '.wd' : '.sess'); this.setState({ pop: null }); if (b) b.focus(); };
+    this.onOutside = (e) => { const t = e.target; if (!t.closest) return; if (this.state.pop && !t.closest('.pop,.wd,.wd-tip,.sess')) this.setState({ pop: null }); if (this.state.bar && !t.closest('.drawer')) this.setState({ bar: false }); };
+    this.onKey = (e) => {
+      if (e.key !== 'Escape') return;
+      const { pop, bar, note } = this.state, focus = (q) => { const b = document.querySelector(q); if (b) b.focus(); };
+      if (pop) { this.setState({ pop: null }); focus(pop === 'watch' ? '.wd' : '.sess'); } else if (bar) { this.setState({ bar: false }); focus('.arrow'); } else if (note) this.setState({ note: false });
+    };
     document.addEventListener('visibilitychange', this.onVis); document.addEventListener('pointerdown', this.onOutside); document.addEventListener('keydown', this.onKey);
     window.addEventListener('pointermove', this.onPointer, { passive: true }); document.addEventListener('focusin', this.onFocus); document.addEventListener('focusout', this.onBlur); }
   componentDidUpdate() { this.syncTheme(); this.syncTitle(); }
@@ -1367,7 +1383,7 @@ class Component extends DCLogic {
       { id: 'nas', short: 'NAS', label: 'NAS', dot: live },
       { id: 'net', short: 'Network', label: 'Network rack', dot: live }
     ];
-    const { pop, away, dismissed, sessions, ending } = this.state;
+    const { pop, away, bar, note, dismissed, sessions, ending } = this.state;
     const toggleMcpNow = g(() => { if (busy) return; const next = mcpOn ? 'off' : 'on'; this.setState({ mcp: 'busy' }); setTimeout(() => this.setState({ mcp: next }), 1200); });
     const toggleHole = g(() => this.setState({ hole: !hole }));
     const show = (id) => () => { this.setState({ sel: id, pop: null }); if (view !== 'dash') this.goView('dash'); };
@@ -1379,6 +1395,7 @@ class Component extends DCLogic {
       mcp === 'off' && { id: 'mcp', level: 'warn', node: 'mcp', ago: 'now', live: true, title: 'Mail MCP is stopped', detail: 'Your mail can’t be reached until it runs again.', goLabel: 'Start', goCls: 'act', goOff: lockdown, go: toggleMcpNow }
     ].filter((a) => a && !dismissed[a.id]).map((a) => ({ goCls: '', goOff: false, ...a, canDismiss: !a.live, dismiss: g(() => this.setState((s) => ({ dismissed: { ...s.dismissed, [a.id]: true } }))) }));
     this.hasCrit = alerts.some((a) => a.level === 'crit');
+    const crits = alerts.filter((a) => a.level === 'crit'), tipOpen = note && !bar && pop !== 'watch' && crits.length > 0;
     const alertOf = (id) => alerts.find((a) => a.node === id);
     const others = sessions.filter((x) => !x.current);
     defs.forEach((d) => { const a = alertOf(d.id); d.dcls = ''; if (a && a.level === 'crit') { d.dot = bad; d.dcls = 'alarm'; } d.say = a ? d.label + ': ' + a.title : d.label; });
@@ -1397,17 +1414,19 @@ class Component extends DCLogic {
       shellFx: fx === 'fly' ? 'arriving' : '', showApp: stage === 'app', lockdown, hole,
       login: (e) => { e.preventDefault(); if (lockdown) this.setState({ stage: 'master' }); else this.go(); },
       unlock: (e) => { e.preventDefault(); this.setState({ lockdown: false }); this.go(); },
-      logout: () => this.setState({ pop: null, away: false, stage: 'login', fx: 'idle', flyFrom: null, pc: 'off', view: 'dash', unlockAsk: false }),
+      logout: () => this.setState({ pop: null, away: false, bar: false, note: false, stage: 'login', fx: 'idle', flyFrom: null, pc: 'off', view: 'dash', unlockAsk: false }),
       toggleLock: () => this.setState(lockdown ? { unlockAsk: true } : { lockdown: true }), unlockAsk, cvRef: this.cvRef || (this.cvRef = (el) => { this.cv = el; }),
       confirmUnlock: (e) => { e.preventDefault(); this.setState({ lockdown: false, unlockAsk: false }); }, cancelUnlock: () => this.setState({ unlockAsk: false }),
       lockClass: lockdown ? 'lk' : '', pillClass: stage === 'app' && lockdown ? (nudge ? 'pill on nudge' : 'pill on') : 'pill',
       toggleHole,
       alerts, allClear: !alerts.length, otherAlert: alertOf(sel) || null,
-      wdCls: alerts.length ? 'lv-' + alerts[0].level : 'lv-ok', wdText: alerts.length ? alerts[0].title : 'All clear', wdMore: alerts.length > 1 ? '+' + (alerts.length - 1) : '',
+      wdCls: alerts.length ? 'lv-' + alerts[0].level : 'lv-ok', wdCount: alerts.length || '', tipOpen, tipText: crits.length === 1 ? '1 thing needs a look' : crits.length + ' things need a look',
+      barCls: bar ? 'open' : '', barOpen: bar, toggleBar: () => this.setState({ bar: !bar, pop: null }), arrowCls: lockdown ? 'is-locked' : '',
+      arrowLabel: (bar ? 'Hide' : 'Show') + ' Pi-hole, Lockdown and Settings' + (lockdown ? '. Lockdown is on' : ''),
       wdLabel: 'Watchdog: ' + (alerts.length ? alerts.length + (alerts.length === 1 ? ' thing needs a look' : ' things need a look') : 'all clear'),
       watchOpen: pop === 'watch', watchTitle: away ? 'While you were away' : 'Watchdog', toggleWatch: () => this.togglePop('watch'),
-      wdAnnounce: away && pop === 'watch' ? 'While you were away: ' + alerts.map((a) => a.title).join('. ') : '',
-      sessOpen: pop === 'sessions', toggleSessions: () => this.togglePop('sessions'), closePop: () => this.setState({ pop: null }), topCls: pop ? 'open' : '',
+      wdAnnounce: tipOpen ? 'While you were away: ' + crits.map((a) => a.title).join('. ') : '',
+      sessOpen: pop === 'sessions', toggleSessions: () => this.togglePop('sessions'), closePop: () => this.setState({ pop: null }), topCls: pop || bar || tipOpen ? 'open' : '',
       sessCount: sessions.length, sessFlag: sessions.some((x) => x.flag), sessLabel: 'Signed-in devices: ' + sessions.length,
       sessTitle: others.length ? 'Signed in on ' + sessions.length + ' devices' : 'Only this device is signed in',
       sessions: sessions.map((x) => ({ ...x, other: !x.current, cls: (x.flag ? 'flag' : '') + (ending.indexOf(x.id) >= 0 ? ' ending' : ''), where: lockdown ? x.place : x.place + ', ' + x.ip, endLabel: 'Sign out ' + x.name, end: g(() => this.endSessions([x.id])) })),
