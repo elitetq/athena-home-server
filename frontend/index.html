@@ -53,14 +53,8 @@ a{color:var(--hi)}a:hover{color:#fff}
 
 /* ---------- Surfaces ---------- */
 .card{background:linear-gradient(180deg,rgba(var(--lrgb),.065),rgba(var(--lrgb),.025));border:1px solid var(--line);border-radius:24px;-webkit-backdrop-filter:blur(18px) saturate(1.2);backdrop-filter:blur(18px) saturate(1.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 30px 60px -34px rgba(0,0,0,.8)}
-.stage{position:relative;min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px}
-.gate{width:100%;max-width:400px;padding:clamp(26px,6vw,40px) clamp(22px,6vw,36px);display:flex;flex-direction:column;gap:18px;background:linear-gradient(180deg,rgba(var(--lrgb),.07),rgba(var(--bgrgb),.72) 60%)}
-.gate.warn{border-color:rgba(var(--warnrgb),.38);background:linear-gradient(180deg,rgba(var(--warnrgb),.09),rgba(var(--bgrgb),.78) 60%)}
-.gate .lede{margin-top:-6px}
 /* the Athena logo: a white mark on transparent, cut in several sizes (assets/logo) so each slot loads a small one */
 .mark{display:block;width:54px;height:auto;aspect-ratio:1834/1032;flex:none;user-select:none;-webkit-user-drag:none}
-.mark.lg{width:84px}
-.gate-mark{display:flex;align-items:center;gap:12px;color:var(--text)}
 
 /* ---------- Controls ---------- */
 .btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:10px;height:42px;padding:0 18px;border-radius:12px;border:1px solid var(--line2);background:rgba(var(--lrgb),.04);color:var(--text);font-family:inherit;font-weight:500;font-size:14px;line-height:1;white-space:nowrap;transition:transform .16s var(--ease),background-color .18s,border-color .18s,box-shadow .22s,color .18s,opacity .2s}
@@ -80,9 +74,8 @@ a{color:var(--hi)}a:hover{color:#fff}
 .field{display:flex;flex-direction:column;gap:8px;font-size:13px;color:var(--mute)}
 .field input,.inp{height:48px;width:100%;border-radius:12px;border:1px solid var(--line2);background:rgba(var(--bgrgb),.55);color:var(--text);padding:0 14px;font-size:15px;transition:border-color .15s,box-shadow .15s}
 .field input:focus,.inp:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px rgba(var(--accrgb),.25)}
-.gate.warn .field input{border-color:rgba(var(--warnrgb),.3)}
-.gate.warn .field input:focus,.modal .field input:focus{border-color:var(--warn);box-shadow:0 0 0 3px rgba(var(--warnrgb),.22)}
-.gate.warn .field,.gate.warn .lede,.modal .field,.modal .lede{color:rgba(255,224,196,.75)}
+.modal .field input:focus{border-color:var(--warn);box-shadow:0 0 0 3px rgba(var(--warnrgb),.22)}
+.modal .field,.modal .lede{color:rgba(255,224,196,.75)}
 
 /* toggles read their state from aria-pressed, so the markup carries no inline colours */
 .sw{position:relative;flex:none;width:40px;height:24px;border-radius:999px;background:rgba(var(--lrgb),.22);box-shadow:inset 0 0 0 1px rgba(var(--lrgb),.08);transition:background-color .2s}
@@ -293,10 +286,57 @@ a{color:var(--hi)}a:hover{color:#fff}
 .modal .display{font-size:clamp(30px,8vw,38px)}
 .modal .btns .btn{flex:1 1 120px}
 
-/* curtain: a colonnade drops over the login, the app swaps in behind it, then it drops away */
-.curtain{position:fixed;inset:0;z-index:5;overflow:hidden;pointer-events:none}
-.col{position:absolute;top:0;height:100%;transform:translateY(-101%);animation:curtain 1s both;background:linear-gradient(180deg,var(--deep) 0%,var(--mid) 70%,var(--acc) 96%,var(--hi) 100%);box-shadow:inset 1px 0 0 rgba(255,255,255,.1),inset -1px 0 0 rgba(0,0,0,.3)}
-@keyframes curtain{0%{transform:translateY(-101%);animation-timing-function:cubic-bezier(.25,.7,.25,1)}36%{transform:translateY(0);animation-timing-function:linear}64%{transform:translateY(0);animation-timing-function:cubic-bezier(.6,0,.9,.35)}100%{transform:translateY(101%)}}
+/* ---------- Sign-in: night ----------
+   A dark, foggy screen with no greeting: the owl is the only thing lit, by its own eyes. Its pupils follow the
+   pointer and look away while a password is typed; on the master step they turn amber. Signing in, the owl flaps,
+   takes off and flies into the header, where it becomes the logo, while the night fades off the dashboard.
+   The overlay is 100vw wide so a scrollbar appearing under it can't shift the owl mid-flight. */
+.night{--night:color-mix(in srgb,var(--bg) 58%,#000);position:fixed;top:0;left:0;z-index:5;width:100vw;height:100vh;height:100dvh;overflow-y:auto;color:var(--lilac)}
+.night.lift,.night.fly{pointer-events:none;overflow:hidden}
+.night-sky{position:fixed;top:0;left:0;width:100vw;height:100vh;height:100dvh;overflow:hidden;background:radial-gradient(ellipse 75% 65% at 50% 42%,transparent 35%,rgba(0,0,0,.6) 100%),var(--night)}
+/* fog: two low banks drifting very slowly, and the page's film grain */
+.night-sky::before{content:"";position:absolute;inset:0 -30%;background:radial-gradient(ellipse 34% 16% at 30% 80%,rgba(var(--lrgb),.055),transparent 70%),radial-gradient(ellipse 40% 20% at 70% 92%,rgba(var(--lrgb),.05),transparent 70%),radial-gradient(ellipse 30% 12% at 56% 70%,rgba(var(--lrgb),.03),transparent 70%);animation:fog 46s ease-in-out infinite alternate}
+.night-sky::after{content:"";position:absolute;inset:0;opacity:.09;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+@keyframes fog{to{transform:translateX(16%)}}
+.night-col{position:relative;min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(26px,6vh,52px);padding:32px 20px 7vh}
+.owl-stage{position:relative;flex:none;width:clamp(200px,min(560px,84vw,(100dvh - 340px) * 1.78),560px);aspect-ratio:1834/1032}
+/* the haze the owl is silhouetted against */
+.owl-halo{position:absolute;left:50%;top:44%;width:175%;aspect-ratio:1;transform:translate(-50%,-50%);pointer-events:none;background:radial-gradient(closest-side,rgba(var(--deeprgb),.42),rgba(var(--deeprgb),.16) 42%,rgba(var(--deeprgb),.05) 62%,transparent)}
+.owl{position:absolute;inset:0;width:100%;height:100%;overflow:visible;animation:fadein 1.4s ease-out both}
+.owl .s1{stop-color:color-mix(in srgb,rgb(var(--lrgb)) 9%,var(--night))}
+.owl .s2{stop-color:var(--night)}
+.owl-rim{fill:none;stroke:rgba(var(--lrgb),.2);stroke-width:2.2;vector-effect:non-scaling-stroke;stroke-linejoin:round;transition:opacity .2s}
+.owl-piece{visibility:hidden}
+.night.lift .owl-piece,.night.fly .owl-piece{visibility:visible}
+.night.lift .owl-whole,.night.fly .owl-whole{visibility:hidden}
+.night.lift .owl-rim,.night.fly .owl-rim{opacity:0}
+.owl-feather{transform-box:view-box}
+.owl .ring{fill:none;stroke:rgba(var(--lrgb),.16);stroke-width:31}
+.owl .pupil{fill:var(--hi)}
+.owl .glow{fill:var(--hi);opacity:.5}
+.night.warn .owl .pupil,.night.warn .owl .glow{fill:var(--warn)}
+.owl .look{transition:transform .45s var(--ease)}
+.owl .eye{transform-box:fill-box;transform-origin:center;animation:eyeopen .8s var(--ease) .45s both,blink 9s 5s infinite}
+.owl .pupil{transform-box:fill-box;transform-origin:center}
+.night.lift .owl .eye,.night.fly .owl .eye{animation:none}
+@keyframes eyeopen{from{transform:scaleY(.06)}}
+@keyframes blink{0%,95%,100%{transform:none}97%{transform:scaleY(.08)}}
+/* the form: no card, no heading, quiet fields under the owl */
+.gate-form{display:grid;gap:10px;width:min(300px,100%);animation:rise .6s var(--ease) .7s backwards}
+.gate-form.warn{animation-delay:.05s}
+.gate-in{height:46px;width:100%;border-radius:12px;border:1px solid rgba(var(--lrgb),.1);background:rgba(var(--lrgb),.035);color:var(--lilac);padding:0 14px;font-size:15px;transition:border-color .2s,box-shadow .2s,background-color .2s}
+.gate-in::placeholder{color:rgba(var(--lrgb),.34)}
+.gate-in:focus{outline:none;border-color:rgba(var(--hirgb),.5);background:rgba(var(--lrgb),.05);box-shadow:0 0 0 3px rgba(var(--hirgb),.1)}
+.gate-go{height:46px;margin-top:4px;border-radius:12px;border:1px solid rgba(var(--accrgb),.38);background:rgba(var(--accrgb),.16);color:var(--lilac);font-weight:500;font-size:15px;transition:background-color .2s,border-color .2s,transform .16s var(--ease)}
+.gate-go:hover{background:rgba(var(--accrgb),.28);border-color:rgba(var(--accrgb),.6)}
+.gate-go:active{transform:scale(.98)}
+.warn .gate-in:focus{border-color:rgba(var(--warnrgb),.55);box-shadow:0 0 0 3px rgba(var(--warnrgb),.12)}
+.warn .gate-go{border-color:rgba(var(--warnrgb),.42);background:rgba(var(--warnrgb),.13);color:var(--warn)}
+.warn .gate-go:hover{background:rgba(var(--warnrgb),.22);border-color:rgba(var(--warnrgb),.65)}
+.gate-note{margin-top:6px;text-align:center;font-size:12.5px;line-height:1.45;color:rgba(var(--warnrgb),.62)}
+.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+/* the header logo stays hidden until the owl lands on it */
+.shell.arriving .brand .mark{visibility:hidden}
 
 /* ---------- Motion ----------
    Glass (.card, .node) blurs whatever is painted behind it. If an ancestor has opacity below 1 (or a filter or mask) it
@@ -352,7 +392,6 @@ a{color:var(--hi)}a:hover{color:#fff}
   .bigsw{width:100%;max-width:176px}
   .hdr-toggles .chip{font-size:13px;gap:8px}
 }
-@media (max-height:620px){.gate{gap:14px;padding-block:22px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -368,45 +407,50 @@ a{color:var(--hi)}a:hover{color:#fff}
 </div>
 <div class="bg-grain" aria-hidden="true"></div>
 
-<sc-if value="{{ showLogin }}" hint-placeholder-val="{{ true }}">
-<div class="stage">
-<form class="enter card gate stag" onSubmit="{{ login }}">
-<div class="gate-mark"><img class="mark lg" src="assets/logo/athena-mark-128.png" srcset="assets/logo/athena-mark-128.png 1x, assets/logo/athena-mark-256.png 2x, assets/logo/athena-mark-256.png 3x" width="84" height="47" alt="" decoding="async"></div>
-<h1 class="display">Welcome <em>back.</em></h1>
-<p class="lede">Sign in to continue.</p>
-<label class="field">Username
-<input type="text" value="admin"></label>
-<label class="field">Password
-<input type="password" value="password"></label>
-<button class="btn primary lg" type="submit">Sign in</button>
-</form>
+<sc-if value="{{ showNight }}" hint-placeholder-val="{{ true }}">
+<div class="night {{ nightCls }}">
+<div class="night-sky" aria-hidden="true"></div>
+<main class="night-col">
+<h1 class="sr">Sign in</h1>
+<div class="owl-stage">
+<div class="owl-halo" aria-hidden="true"></div>
+<svg class="owl" ref="{{ owlRef }}" viewBox="83 134 1834 1032" aria-hidden="true" focusable="false">
+<defs><linearGradient id="owl-shade" gradientUnits="userSpaceOnUse" x1="0" y1="138" x2="0" y2="1161"><stop class="s1" offset="0"></stop><stop class="s2" offset="1"></stop></linearGradient>
+<filter id="owl-blur" x="-150%" y="-150%" width="400%" height="400%"><feGaussianBlur stdDeviation="34"></feGaussianBlur></filter></defs>
+<g class="owl-all" fill="url(#owl-shade)">
+<path class="owl-whole" d="M629 292L615 324L599 380L591 434L590 483L597 539L611 588L630 630L651 664L676 696L708 729L740 756L783 786L821 808L877 835L981 873L983 871L918 682L1081 682L1016 871L1018 873L1122 835L1178 808L1216 786L1259 756L1291 729L1323 696L1348 664L1369 630L1388 588L1402 539L1409 483L1408 434L1400 380L1384 324L1370 292L1912 138L1832 330L1420 458L1823 462L1692 639L1352 684L1343 687L1616 727L1618 728L1616 730L1477 838L1182 811L1183 814L1341 912L1199 1006L1014 888L1010 888L1011 893L1019 903L1163 1079L999.5 1161L836 1079L980 903L988 893L989 888L985 888L800 1006L658 912L816 814L817 811L522 838L383 730L381 728L383 727L656 687L647 684L307 639L176 462L579 458L167 330L87 138Z"></path>
+<path class="owl-piece owl-feather" data-f="f1l" style="transform-origin: 609.7px 375px" d="M629 292L87 138L167 330L579 458L590.5 458L591 434L599 380L615 324Z"></path>
+<path class="owl-piece owl-feather" data-f="f1r" style="transform-origin: 1389.3px 375px" d="M1370 292L1912 138L1832 330L1420 458L1408.5 458L1408 434L1400 380L1384 324Z"></path>
+<path class="owl-piece owl-feather" data-f="f2l" style="transform-origin: 628.7px 571.5px" d="M590.5 458L579 458L176 462L307 639L647 684L651.5 685.5L667 685L651 664L630 630L611 588L597 539L590 483Z"></path>
+<path class="owl-piece owl-feather" data-f="f2r" style="transform-origin: 1370.3px 571.5px" d="M1408.5 458L1420 458L1823 462L1692 639L1352 684L1347.5 685.5L1332 685L1348 664L1369 630L1388 588L1402 539L1409 483Z"></path>
+<path class="owl-piece owl-feather" data-f="f3l" style="transform-origin: 744px 746.5px" d="M667 685L651.5 685.5L656 687L383 727L381 728L383 730L522 838L817 811L821 808L783 786L740 756L708 729L676 696Z"></path>
+<path class="owl-piece owl-feather" data-f="f3r" style="transform-origin: 1255px 746.5px" d="M1332 685L1347.5 685.5L1343 687L1616 727L1618 728L1616 730L1477 838L1182 811L1178 808L1216 786L1259 756L1291 729L1323 696Z"></path>
+<path class="owl-piece" d="M1081 682L1016 871L1018 873L1122 835L1178 808L1182 811L1183 814L1341 912L1199 1006L1014 888L1010 888L1011 893L1019 903L1163 1079L999.5 1161L836 1079L980 903L988 893L989 888L985 888L800 1006L658 912L816 814L817 811L821 808L877 835L981 873L983 871L918 682Z"></path>
+<path class="owl-rim" d="M629 292L615 324L599 380L591 434L590 483L597 539L611 588L630 630L651 664L676 696L708 729L740 756L783 786L821 808L877 835L981 873L983 871L918 682L1081 682L1016 871L1018 873L1122 835L1178 808L1216 786L1259 756L1291 729L1323 696L1348 664L1369 630L1388 588L1402 539L1409 483L1408 434L1400 380L1384 324L1370 292L1912 138L1832 330L1420 458L1823 462L1692 639L1352 684L1343 687L1616 727L1618 728L1616 730L1477 838L1182 811L1183 814L1341 912L1199 1006L1014 888L1010 888L1011 893L1019 903L1163 1079L999.5 1161L836 1079L980 903L988 893L989 888L985 888L800 1006L658 912L816 814L817 811L522 838L383 730L381 728L383 727L656 687L647 684L307 639L176 462L579 458L167 330L87 138Z"></path>
+<g class="eye"><circle class="ring" cx="808.5" cy="496.5" r="137.5"></circle><g class="look"><circle class="glow" cx="808.5" cy="496.5" r="64" filter="url(#owl-blur)"></circle><circle class="pupil" cx="808.5" cy="496.5" r="64"></circle></g></g>
+<g class="eye"><circle class="ring" cx="1190.5" cy="496.5" r="137.5"></circle><g class="look"><circle class="glow" cx="1190.5" cy="496.5" r="64" filter="url(#owl-blur)"></circle><circle class="pupil" cx="1190.5" cy="496.5" r="64"></circle></g></g>
+</g></svg>
 </div>
-</sc-if>
-
-<sc-if value="{{ showMaster }}" hint-placeholder-val="{{ false }}">
-<div class="stage">
-<form class="enter card gate warn stag" onSubmit="{{ unlock }}">
-<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--warn)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="3"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path><circle cx="12" cy="16" r="1.4"></circle></svg>
-<h1 class="display">One more <em style="color: var(--warn)">step.</em></h1>
-<p class="lede">Enter your master password to continue.</p>
-<label class="field">Master password
-<input type="password"></label>
-<button class="btn warn lg" type="submit">Continue</button>
-<p class="lede" style="font-size: 13px">After 5 wrong tries, sign-ins are blocked for an hour.</p>
+<sc-if value="{{ gateLogin }}" hint-placeholder-val="{{ true }}">
+<form class="gate-form" onSubmit="{{ login }}">
+<input class="gate-in" type="text" value="admin" placeholder="Username" aria-label="Username" autocomplete="username" spellcheck="false">
+<input class="gate-in" type="password" value="password" placeholder="Password" aria-label="Password" autocomplete="current-password">
+<button class="gate-go" type="submit">Sign in</button>
 </form>
-</div>
 </sc-if>
-
-<sc-if value="{{ showCurtain }}" hint-placeholder-val="{{ false }}">
-<div class="curtain" aria-hidden="true">
-<sc-for list="{{ cols }}" as="d" hint-placeholder-count="18">
-<div class="col" style="left: {{ d.l }}; width: {{ d.w }}; animation-delay: {{ d.d }}"></div>
-</sc-for>
+<sc-if value="{{ gateMaster }}" hint-placeholder-val="{{ false }}">
+<form class="gate-form warn" onSubmit="{{ unlock }}">
+<input class="gate-in" type="password" placeholder="Master password" aria-label="Master password" autocomplete="off">
+<button class="gate-go" type="submit">Continue</button>
+<p class="gate-note">After 5 wrong tries, sign-ins are blocked for an hour.</p>
+</form>
+</sc-if>
+</main>
 </div>
 </sc-if>
 
 <sc-if value="{{ showApp }}" hint-placeholder-val="{{ false }}">
-<div class="shell {{ lockClass }}">
+<div class="shell {{ lockClass }} {{ shellFx }}">
 
 <header class="top">
 <div class="brand">
@@ -817,19 +861,102 @@ class Component extends DCLogic {
   constructor(p) { super(p); this.state = { stage: 'login', fx: 'idle', pc: 'off', mcp: 'on', hole: true, lockdown: true, sel: 'pc', view: 'dash', name: 'Athena', theme: 'amethyst', sdWritten: 2.7, sdBase: 0, sdRated: 15, sdUnit: 'TB', sdSaved: null, sdConfirm: false, undoUntil: 0, now: Date.now(), range: 'week', leaving: false, nudge: false, unlockAsk: false, series: loadSeries(), hover: null, drawN: 0 }; }
   goView(v) { this.setState({ leaving: true }); setTimeout(() => this.setState({ view: v, leaving: false }), 200); }
   poke() { this.setState({ nudge: true }); setTimeout(() => this.setState({ nudge: false }), 450); }
-  // The curtain covers the screen between ~0.5s and ~0.65s, so the swap to the app happens at 0.57s, out of sight.
-  go() { this.setState({ fx: 'curtain' }); this.startModel(); setTimeout(() => this.setState({ stage: 'app' }), 570); setTimeout(() => this.setState({ fx: 'done' }), 1200); }
-  componentDidMount() { this.tick = setInterval(() => { if (this.state.undoUntil > Date.now() || this.state.sdSaved !== null) { const now = Date.now(); this.setState(now >= this.state.undoUntil ? { now, sdSaved: null, undoUntil: 0 } : { now }); } }, 1000); this.syncTheme(); this.syncTitle(); this.startDots(); this.startViz(); }
+  // Signing in: the owl wakes (eyes flare, wings rise, it crouches) while the form fades, then the app is rendered
+  // under the night and the owl flaps, takes off and glides onto the header logo as the night fades away.
+  go() {
+    const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (still || !this.owl || !this.owl.animate) { this.setState({ stage: 'app', fx: 'done' }); this.startModel(); return; }
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    this.setState({ fx: 'lift', flyFrom: this.state.stage });
+    this.liftOwl();
+    setTimeout(() => { if (!this.dead) this.setState({ stage: 'app', fx: 'fly' }, () => this.flyOwl()); }, 260);
+  }
+  owlParts() {
+    const o = this.owl, q = (s) => [...o.querySelectorAll(s)];
+    return { all: o.querySelector('.owl-all'), feathers: q('.owl-feather'), looks: q('.look'), pupils: q('.pupil'), glows: q('.glow'), rings: q('.ring'), stops: q('stop') };
+  }
+  liftOwl() {
+    const P = this.owlParts(), opt = { duration: 260, easing: 'cubic-bezier(.3,.7,.4,1)', fill: 'forwards' };
+    P.looks.forEach((l) => { l.style.transform = ''; });
+    P.all.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(18px) scale(1,.97)' }], opt);
+    P.feathers.forEach((f) => f.animate([{ transform: this.wingT(f, 0, 1) }, { transform: this.wingT(f, -24, .95) }], opt));
+    P.glows.forEach((g) => g.animate([{ opacity: .5 }, { opacity: 1 }], opt));
+    P.pupils.forEach((g) => g.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.14)' }], opt));
+    const form = document.querySelector('.night .gate-form');
+    if (form) form.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(10px)' }], { duration: 200, easing: 'ease-in', fill: 'forwards' });
+  }
+  // One feather's flap: skew about its own root, in a frame turned so the root is upright, so the root stays put.
+  wingT(f, th, k) {
+    const id = f.getAttribute('data-f'), a = { f1: -13.06, f2: 18.62, f3: 51.39 }[id.slice(0, 2)], left = id[2] === 'l';
+    const amp = { f1: 1, f2: .86, f3: .66 }[id.slice(0, 2)], A = left ? -a : a, T = (left ? -th : th) * amp, K = 1 - (1 - k) * amp;
+    return 'rotate(' + A + 'deg) skewY(' + T.toFixed(2) + 'deg) scaleX(' + K.toFixed(3) + ') rotate(' + (-A) + 'deg)';
+  }
+  flyOwl() {
+    const svg = this.owl, mark = document.querySelector('.brand .mark');
+    if (!svg || !mark) { this.land(); return; }
+    const a = svg.getBoundingClientRect(), b = mark.getBoundingClientRect();
+    const Dx = b.left + b.width / 2 - (a.left + a.width / 2), Dy = b.top + b.height / 2 - (a.top + a.height / 2), S = b.width / a.width;
+    const T = 1100, P = this.owlParts();
+    // the path: rise almost straight up, swing over, and swoop up onto the header logo from just below it
+    const cb = (x1, y1, x2, y2) => (x) => { let t = x; for (let i = 0; i < 8; i++) { const v = 1 - t, X = 3 * v * v * t * x1 + 3 * v * t * t * x2 + t * t * t - x, d = 3 * v * v * x1 + 6 * v * t * (x2 - x1) + 3 * t * t * (1 - x2); if (Math.abs(d) < 1e-6) break; t = Math.min(1, Math.max(0, t - X / d)); } const v = 1 - t; return 3 * v * v * t * y1 + 3 * v * t * t * y2 + t * t * t; };
+    const go = cb(.45, 0, .2, 1), zoom = cb(.3, 0, .25, 1);
+    const rise = Math.min(200, Math.max(90, Math.abs(Dy) * .6));
+    const c1 = [Dx * .04, -rise], c2 = [Dx + Math.abs(Dx) * .12, Dy + Math.min(70, rise * .45)];
+    const bz = (p1, p2, p3, u) => { const v = 1 - u; return 3 * v * v * u * p1 + 3 * v * u * u * p2 + u * u * u * p3; };
+    const frames = [];
+    for (let i = 0; i <= 40; i++) {
+      const t = i / 40, u = go(t), x = bz(c1[0], c2[0], Dx, u), y = bz(c1[1], c2[1], Dy, u);
+      const s = Math.pow(S, zoom(t)), r = Math.sign(Dx || -1) * 9 * Math.sin(Math.PI * u);
+      frames.push({ transform: 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) rotate(' + r.toFixed(2) + 'deg) scale(' + s.toFixed(4) + ')' });
+    }
+    const path = svg.animate(frames, { duration: T, fill: 'forwards' });
+    // wing beats: three strong ones to climb, a glide, and one braking beat to land
+    const beats = [[0, -24, .95], [.1, 28, .84], [.23, -30, .94], [.34, 24, .86], [.46, -20, .96], [.56, 12, .95], [.66, 0, 1], [.84, 0, 1], [.91, -14, .97], [1, 0, 1]];
+    P.feathers.forEach((f, i) => f.animate(beats.map(([o, th, k]) => ({ offset: o, transform: this.wingT(f, th, k), easing: 'ease-in-out' })), { duration: T, delay: (i >> 1) * 24, fill: 'forwards' }));
+    P.all.animate([{ transform: 'translateY(18px) scale(1,.97)' }, { offset: .1, transform: 'translateY(-12px)' }, { transform: 'translateY(0)' }], { duration: T * .35, easing: 'ease-out', fill: 'forwards' });
+    // it turns into the logo on the way: white body, white eyes, no glow
+    const toWhite = { delay: 220, duration: 620, easing: 'ease-in-out', fill: 'forwards' };
+    P.stops.forEach((st) => st.animate([{ stopColor: getComputedStyle(st).stopColor }, { stopColor: '#fff' }], toWhite));
+    P.rings.forEach((r) => r.animate([{ stroke: getComputedStyle(r).stroke }, { stroke: '#fff' }], toWhite));
+    P.pupils.forEach((r) => r.animate([{ fill: getComputedStyle(r).fill, transform: 'scale(1.14)' }, { fill: '#fff', transform: 'scale(1)' }], toWhite));
+    P.glows.forEach((g) => g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 380, fill: 'forwards' }));
+    const sky = document.querySelector('.night-sky'), halo = document.querySelector('.owl-halo');
+    if (sky) sky.animate([{ opacity: 1 }, { opacity: 0 }], { delay: 170, duration: 760, easing: 'ease-in-out', fill: 'forwards' });
+    if (halo) halo.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, easing: 'ease-out', fill: 'forwards' });
+    path.finished.then(() => this.land(), () => this.land());
+  }
+  land() { if (this.dead || this.state.fx !== 'fly') return; this.setState({ fx: 'done' }); this.startModel(); }
+  // The owl watches the pointer, looks at a field when it is focused, and looks away from a password field.
+  watch(x, y, away) {
+    const o = this.owl; if (!o || this.state.fx === 'lift' || this.state.fx === 'fly') return;
+    const r = o.getBoundingClientRect(); if (!r.width) return;
+    const k = r.width / 1834;
+    o.querySelectorAll('.look').forEach((l, i) => {
+      const ex = r.left + ((i ? 1190.5 : 808.5) - 83) * k, ey = r.top + (496.5 - 134) * k;
+      let dx = x - ex, dy = y - ey; const d = Math.hypot(dx, dy) || 1;
+      const m = away ? 36 : Math.min(1, d / (900 * k)) * 36;
+      if (away) { dx = 0.45; dy = -1; } else { dx /= d; dy /= d; }
+      const n = Math.hypot(dx, dy);
+      l.style.transform = 'translate(' + (dx / n * m).toFixed(1) + 'px,' + (dy / n * m).toFixed(1) + 'px)';
+    });
+  }
+  componentDidMount() { this.tick = setInterval(() => { if (this.state.undoUntil > Date.now() || this.state.sdSaved !== null) { const now = Date.now(); this.setState(now >= this.state.undoUntil ? { now, sdSaved: null, undoUntil: 0 } : { now }); } }, 1000); this.syncTheme(); this.syncTitle(); this.startDots(); this.startViz();
+    this.onPointer = (e) => { if (!this.focusLook) this.watch(e.clientX, e.clientY, false); };
+    this.onFocus = (e) => { const t = e.target; if (!t || !t.classList || !t.classList.contains('gate-in')) { this.focusLook = false; return; } const r = t.getBoundingClientRect(); this.focusLook = true; this.watch(r.left + 40, r.top + r.height / 2, t.type === 'password'); };
+    this.onBlur = () => { this.focusLook = false; };
+    window.addEventListener('pointermove', this.onPointer, { passive: true }); document.addEventListener('focusin', this.onFocus); document.addEventListener('focusout', this.onBlur); }
   componentDidUpdate() { this.syncTheme(); this.syncTitle(); }
   // Until someone is signed in the page says nothing about what it is: a generic tab title.
   syncTitle() { const t = this.state.stage === 'app' ? (this.state.name || 'Athena') : 'Sign in'; if (document.title !== t) document.title = t; }
   // Keep the page behind the app (overscroll, the address bar on phones) in the same colour as the scheme.
   syncTheme() {
-    const th = this.th; if (!th || this.syncedBg === th.bg) return;
-    this.syncedBg = th.bg; document.body.style.setProperty('--page', th.bg);
-    const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', th.bg);
+    const th = this.th; if (!th) return;
+    const night = '#' + th.bgrgb.split(',').map((v) => Math.round(v * 0.58).toString(16).padStart(2, '0')).join('');
+    const bg = this.state.stage === 'app' ? th.bg : night; if (this.syncedBg === bg) return;
+    this.syncedBg = bg; document.body.style.setProperty('--page', bg);
+    const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', bg);
   }
-  componentWillUnmount() { clearInterval(this.tick); cancelAnimationFrame(this.raf); cancelAnimationFrame(this.dotRaf); cancelAnimationFrame(this.vizRaf); this.dead = true; }
+  componentWillUnmount() { window.removeEventListener('pointermove', this.onPointer); document.removeEventListener('focusin', this.onFocus); document.removeEventListener('focusout', this.onBlur); clearInterval(this.tick); cancelAnimationFrame(this.raf); cancelAnimationFrame(this.dotRaf); cancelAnimationFrame(this.vizRaf); this.dead = true; }
   startViz() {
     const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const TAU = Math.PI * 2, M = 240;
@@ -882,7 +1009,7 @@ class Component extends DCLogic {
     const draw = (ts) => {
       if (this.dead) return;
       this.dotRaf = requestAnimationFrame(draw);
-      const cv = this.dot; if (!cv) return;
+      const cv = this.dot; if (!cv || this.state.stage !== 'app') return;
       const tint = (this.th && this.th.lrgb) || '227,214,255'; if (tint !== dotTint) paintDot(tint);
       const dpr = Math.min(1.5, window.devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight;
       if (!w || !h) return;
@@ -1062,11 +1189,13 @@ class Component extends DCLogic {
     const tint = ['var(--acc)', 'var(--hi)', 'var(--mid)', 'var(--deep)'];
     const toggleHole = g(() => this.setState({ hole: !hole }));
     return {
-      skyAlpha: stage === 'app' ? 0.6 : 1, modelAlpha: stage === 'app' ? 0.5 : 0, vizRef: this.vizRef || (this.vizRef = (el) => { this.viz = el; }), dotRef: this.dotRef || (this.dotRef = (el) => { this.dot = el; }), showCurtain: fx === 'curtain', cols: [12, 3, 19, 8, 24, 0, 15, 6, 21, 10, 2, 17, 7, 23, 11, 4, 20, 9].map((d, i) => ({ l: 'calc(' + (i * 100 / 18) + '% - 1px)', w: 'calc(' + (100 / 18) + '% + 2px)', d: (d / 100 * 0.5).toFixed(3) + 's' })),
-      showLogin: stage === 'login', showMaster: stage === 'master', showApp: stage === 'app', lockdown, hole,
+      skyAlpha: stage === 'app' ? 0.6 : 1, modelAlpha: stage === 'app' ? 0.5 : 0, vizRef: this.vizRef || (this.vizRef = (el) => { this.viz = el; }), dotRef: this.dotRef || (this.dotRef = (el) => { this.dot = el; }), owlRef: this.owlRef || (this.owlRef = (el) => { this.owl = el; }),
+      showNight: stage !== 'app' || fx === 'lift' || fx === 'fly', nightCls: (stage === 'master' || (fx === 'fly' && this.state.flyFrom === 'master') ? 'warn ' : '') + (fx === 'lift' || fx === 'fly' ? fx : ''),
+      gateLogin: stage === 'login' || (fx === 'fly' && this.state.flyFrom === 'login'), gateMaster: stage === 'master' || (fx === 'fly' && this.state.flyFrom === 'master'),
+      shellFx: fx === 'fly' ? 'arriving' : '', showApp: stage === 'app', lockdown, hole,
       login: (e) => { e.preventDefault(); if (lockdown) this.setState({ stage: 'master' }); else this.go(); },
       unlock: (e) => { e.preventDefault(); this.setState({ lockdown: false }); this.go(); },
-      logout: () => this.setState({ stage: 'login', fx: 'idle', pc: 'off', view: 'dash', unlockAsk: false }),
+      logout: () => this.setState({ stage: 'login', fx: 'idle', flyFrom: null, pc: 'off', view: 'dash', unlockAsk: false }),
       toggleLock: () => this.setState(lockdown ? { unlockAsk: true } : { lockdown: true }), unlockAsk, cvRef: this.cvRef || (this.cvRef = (el) => { this.cv = el; }),
       confirmUnlock: (e) => { e.preventDefault(); this.setState({ lockdown: false, unlockAsk: false }); }, cancelUnlock: () => this.setState({ unlockAsk: false }),
       lockClass: lockdown ? 'lk' : '', pillClass: stage === 'app' && lockdown ? (nudge ? 'pill on nudge' : 'pill on') : 'pill',
