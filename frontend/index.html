@@ -258,6 +258,13 @@ a{color:var(--hi)}a:hover{color:#fff}
 .row{display:flex;align-items:center;gap:clamp(18px,3vw,32px);flex-wrap:wrap}
 .cols{display:flex;gap:clamp(24px,4vw,44px);flex-wrap:wrap}
 .cap{margin-top:6px}
+/* words on the left, the main control on the right, so a card has no hollow side; they stack when narrow */
+.duo{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:22px 28px}
+.says{display:flex;flex-direction:column;gap:18px;flex:1 1 250px;min-width:0}
+.says .display{text-wrap:balance}
+.does{display:flex;flex-direction:column;gap:12px;flex:none;margin:0 auto}
+.panel .does>.btn:not(.bigsw){align-self:stretch;justify-content:center}
+.does>.bigsw{width:176px}
 
 @keyframes ring{from{transform:scale(.9);opacity:.8}to{transform:scale(1.55);opacity:0}}
 .wakebox{position:relative;width:clamp(132px,38vw,168px);aspect-ratio:1/1;flex:none}
@@ -270,7 +277,9 @@ a{color:var(--hi)}a:hover{color:#fff}
 .wake:not([aria-disabled=true]):hover{transform:scale(1.03);box-shadow:0 0 0 12px rgba(var(--accrgb),.14),0 20px 60px -12px rgba(var(--accrgb),.95)}
 .wake.on:not([aria-disabled=true]):hover{box-shadow:0 0 0 12px rgba(110,231,168,.16),0 20px 60px -12px rgba(110,231,168,.7)}
 
-.accts{display:flex;flex-wrap:wrap;gap:10px}
+.acctwrap{container-type:inline-size}
+.accts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@container (min-width:540px){.accts{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .acct{display:flex;align-items:center;gap:10px;padding:7px 14px 7px 7px;border-radius:12px;border:1px solid var(--line);background:var(--fill);font-size:14px;font-weight:500}
 .acct b{display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;transition:background-color .3s}
 .acct svg{width:15px;height:15px}
@@ -278,8 +287,12 @@ a{color:var(--hi)}a:hover{color:#fff}
 .ringchart{width:clamp(132px,38vw,168px);height:auto;flex:none}
 .ringchart .t1{font-weight:600;font-size:22px;letter-spacing:-.03em}
 .ringchart .t2{font-weight:500;font-size:8px;letter-spacing:.12em;text-transform:uppercase}
-.facts{display:flex;flex-direction:column;gap:10px;font-size:14px;color:var(--mute)}
-.facts b{font-weight:600;font-size:15px;color:var(--text);font-variant-numeric:tabular-nums}
+.facts{flex:1 1 230px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 18px;font-size:13px;line-height:1.4;color:var(--mute)}
+.facts b{display:block;margin-bottom:2px;font-weight:600;font-size:22px;letter-spacing:-.02em;color:var(--text);font-variant-numeric:tabular-nums}
+.sdfoot{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px}
+.panel .sdfoot>.btn{height:48px;align-self:flex-end}
+.sdfoot .rated .inp{max-width:120px}
+.sdfoot .seg{height:48px}
 .rated{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}
 .rated .field{flex:0 1 auto}
 .rated .inp{max-width:180px}
@@ -687,17 +700,18 @@ a{color:var(--hi)}a:hover{color:#fff}
 
 <sc-if value="{{ selPc }}" hint-placeholder-val="{{ true }}">
 <section class="enter card panel stag">
+<div class="duo">
+<div class="says">
 <div class="eyebrow">Desktop PC · {{ pcIp }}</div>
 <h2 class="display">{{ pcHeadline }}</h2>
-<div class="row">
+<div><div class="stat">{{ pcWText }}</div><div class="eyebrow cap" style="display: block">drawn from the wall right now</div></div>
+</div>
+<div class="does">
 <div class="wakebox">
 <sc-if value="{{ pcWaking }}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" class="pulse"></span></sc-if>
 <button class="btn act wake {{ pcCls }}" type="button" onClick="{{ wake }}" aria-disabled="{{ lockdown }}">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 2v10"></path><path d="M6.3 6.3a8 8 0 1 0 11.4 0"></path></svg>{{ wakeLabel }}</button>
 </div>
-<div>
-<div class="stat">{{ pcWText }}</div>
-<div class="eyebrow cap" style="display: block">drawn from the wall right now</div>
 </div>
 </div>
 </section>
@@ -705,17 +719,25 @@ a{color:var(--hi)}a:hover{color:#fff}
 
 <sc-if value="{{ selMcp }}" hint-placeholder-val="{{ false }}">
 <section class="enter card panel stag">
+<div class="duo">
+<div class="says">
 <div class="eyebrow">Mail MCP</div>
 <h2 class="display">{{ mcpHeadline }}</h2>
+</div>
+<div class="does">
 <button class="btn act bigsw {{ mcpCls }}" type="button" onClick="{{ toggleMcp }}" aria-disabled="{{ lockdown }}" aria-pressed="{{ mcpOn }}">
 <span class="lbl">{{ mcpSwitch }}</span>
 <span class="knob"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 2v10"></path><path d="M6.3 6.3a8 8 0 1 0 11.4 0"></path></svg></span></button>
+<button class="btn act" type="button" onClick="{{ restartMcp }}" aria-disabled="{{ lockdown }}">Restart service</button>
+</div>
+</div>
+<div class="acctwrap">
 <div class="accts">
 <sc-for list="{{ accounts }}" as="a" hint-placeholder-count="4">
 <div class="acct"><b style="background-color: {{ a.bg }}"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="m3 7 9 6 9-6"></path></svg></b>{{ a.label }}</div>
 </sc-for>
 </div>
-<button class="btn act" type="button" onClick="{{ restartMcp }}" aria-disabled="{{ lockdown }}">Restart service</button>
+</div>
 </section>
 </sc-if>
 
@@ -757,9 +779,10 @@ a{color:var(--hi)}a:hover{color:#fff}
 <div><b>{{ sdUsedText }}</b> written since tracking started</div>
 <div><b>{{ sdLeftText }}</b> left before it wears out</div>
 <div><b>{{ sdErrors }}</b> card errors this week</div>
-<div><b>Writable</b>, not stuck read-only</div>
+<div><b>Writable</b> not stuck read-only</div>
 </div>
 </div>
+<div class="sdfoot">
 <div class="rated">
 <label class="field">Rated endurance
 <input class="inp act" type="number" min="1" step="1" value="{{ sdRated }}" onChange="{{ setRated }}" readonly="{{ lockdown }}"></label>
@@ -772,6 +795,7 @@ a{color:var(--hi)}a:hover{color:#fff}
 <sc-if value="{{ sdIdle }}" hint-placeholder-val="{{ true }}">
 <button class="btn act" type="button" onClick="{{ askReset }}" aria-disabled="{{ lockdown }}">Reset wear tracking</button>
 </sc-if>
+</div>
 <sc-if value="{{ sdConfirm }}" hint-placeholder-val="{{ false }}">
 <div class="enter notice">
 <p>Reset wear tracking to 0%? Do this only after swapping in a new card. You'll have 5 minutes to undo it.</p>
