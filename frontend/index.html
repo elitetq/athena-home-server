@@ -351,8 +351,8 @@ a{color:var(--hi)}a:hover{color:#fff}
 .hx-stat .k,.hx-stat .s{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hx-stat .v{font-size:24px;font-weight:600;letter-spacing:-.03em;line-height:1.3;white-space:nowrap}
 .hx-stat .v small{margin-left:4px;font-size:13px;font-weight:500;letter-spacing:0;color:var(--mute)}
-.hx-stat .s.up{color:var(--warn)}
-.hx-stat .s.down{color:#6ee7a8}
+.hx-stat .s.hx-rose{color:var(--warn)}
+.hx-stat .s.hx-fell{color:#6ee7a8}
 .hx-card{padding:10px 14px 8px;border-radius:18px}
 .hx-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 20px;margin-bottom:6px}
 .hx-group{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
@@ -1194,7 +1194,9 @@ class HistoryView {
       return hxShort(from) + ' ' + hxTime(from) + ' – ' + hxShort(to) + ' ' + hxTime(to);
     }
     const last = to - 1;
-    return (new Date(from).getFullYear() === new Date(last).getFullYear() ? hxDate(from, { month: 'short', day: 'numeric' }) : hxShort(from)) + ' – ' + hxShort(last);
+    if (new Date(from).getFullYear() === new Date(last).getFullYear()) return hxDate(from, { month: 'short', day: 'numeric' }) + ' – ' + hxShort(last);
+    const full = { month: 'short', day: 'numeric', year: 'numeric' }; // across New Year, say both
+    return hxDate(from, full) + ' – ' + hxDate(last, full);
   }
   barName(b) {
     const now = Date.now(), tail = b.a >= now ? ' (not yet)' : b.b > now ? ' (so far)' : '';
@@ -1221,11 +1223,11 @@ class HistoryView {
     let hot = null; temps.forEach((x) => { const t = all.temps[x.id]; if (t.n && (!hot || t.max > hot.max)) hot = { max: t.max, at: t.at, name: x.name }; });
     const when = (t) => hxShort(t) + ', ' + hxTime(t);
     const stat = (k, v, u, sub, cls) => '<div class="hx-stat"><div class="k">' + k + '</div><div class="v">' + v + (u ? '<small>' + u + '</small>' : '') + '</div><div class="s ' + (cls || '') + '">' + sub + '</div></div>';
-    el.stats.innerHTML = stat('Energy used', hxK(kwh), 'kWh', change === null ? 'no earlier data' : Math.abs(change) + '% ' + (change > 0 ? 'more' : 'less') + ' than ' + this.spanName(), change === null || change === 0 ? '' : change > 0 ? 'up' : 'down')
+    el.stats.innerHTML = stat('Energy used', hxK(kwh), 'kWh', change === null ? 'no earlier data' : Math.abs(change) + '% ' + (change > 0 ? 'more' : 'less') + ' than ' + this.spanName(), change === null || change === 0 ? '' : change > 0 ? 'hx-rose' : 'hx-fell')
       + stat('Cost', '$' + (kwh * p.price).toFixed(2), '', 'at $' + p.price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 }) + ' per kWh')
       + stat('Average draw', hours ? hxW(kwh * 1000 / hours) : '–', 'W', power.length ? power.map((x) => (x.id === 'pc' ? 'PC ' : 'Pi ') + hxW(all.w[x.id]) + ' W').join(', ') : 'no devices on')
       + stat('Peak draw', all.peak ? hxW(all.peak) : '–', 'W', all.peak ? when(all.peakAt) : '')
-      + stat('Hottest', hot ? Math.round(hot.max) : '–', '°C', hot ? hot.name + ', ' + when(hot.at) : 'no temperatures on', hot && hot.name === 'Pi CPU' && hot.max >= HX_PI_LIMIT ? 'up' : '')
+      + stat('Hottest', hot ? Math.round(hot.max) : '–', '°C', hot ? hot.name + ', ' + when(hot.at) : 'no temperatures on', hot && hot.name === 'Pi CPU' && hot.max >= HX_PI_LIMIT ? 'hx-rose' : '')
       + stat('PC awake', Math.round(all.awake / 4).toLocaleString('en-US'), 'h', hours ? Math.round(all.awake / all.n * 100) + '% of the time' : '');
 
     // --- legend, which doubles as the on/off switches ---
