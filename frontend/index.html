@@ -315,6 +315,18 @@ a{color:var(--hi)}a:hover{color:#fff}
 .owl .pupil{fill:var(--hi)}
 .owl .glow{fill:var(--hi);opacity:.5}
 .night.warn .owl .pupil,.night.warn .owl .glow{fill:var(--warn)}
+/* glare: a glint on each pupil, and on the amber master step a stronger glow, a horizontal lens flare and a slow pulse */
+.owl .glint{fill:#fff;opacity:.55}.owl .glint.sm{opacity:.35}
+.owl .flare{fill:var(--warn);opacity:0;transform-box:fill-box;transform-origin:center}
+.night.warn .owl .glow{opacity:.95;animation:glare 3.2s ease-in-out infinite}
+.night.warn .owl .glint{opacity:.95}.night.warn .owl .glint.sm{opacity:.6}
+.night.warn .owl .flare{opacity:.55;animation:flare 3.2s ease-in-out infinite}
+.night.warn .owl .ring{stroke:rgba(var(--warnrgb),.3)}
+.night.warn .owl-halo{background:radial-gradient(closest-side,rgba(var(--warnrgb),.13),rgba(var(--deeprgb),.2) 40%,rgba(var(--deeprgb),.05) 62%,transparent)}
+@keyframes glare{50%{opacity:.6}}
+@keyframes flare{50%{opacity:.25;transform:scaleX(.7)}}
+/* flight effects are made on the fly in the script and removed when they finish */
+.owl-fx{position:fixed;left:0;top:0;z-index:6;pointer-events:none;will-change:transform,opacity}
 .owl .look{transition:transform .45s var(--ease)}
 .owl .eye{transform-box:fill-box;transform-origin:center;animation:eyeopen .8s var(--ease) .45s both,blink 9s 5s infinite}
 .owl .pupil{transform-box:fill-box;transform-origin:center}
@@ -416,7 +428,7 @@ a{color:var(--hi)}a:hover{color:#fff}
 <div class="owl-halo" aria-hidden="true"></div>
 <svg class="owl" ref="{{ owlRef }}" viewBox="83 134 1834 1032" aria-hidden="true" focusable="false">
 <defs><linearGradient id="owl-shade" gradientUnits="userSpaceOnUse" x1="0" y1="138" x2="0" y2="1161"><stop class="s1" offset="0"></stop><stop class="s2" offset="1"></stop></linearGradient>
-<filter id="owl-blur" x="-150%" y="-150%" width="400%" height="400%"><feGaussianBlur stdDeviation="34"></feGaussianBlur></filter></defs>
+<filter id="owl-blur" x="-150%" y="-150%" width="400%" height="400%"><feGaussianBlur stdDeviation="34"></feGaussianBlur></filter><filter id="owl-soft" x="-20%" y="-400%" width="140%" height="900%"><feGaussianBlur stdDeviation="5"></feGaussianBlur></filter></defs>
 <g class="owl-all" fill="url(#owl-shade)">
 <path class="owl-whole" d="M629 292L615 324L599 380L591 434L590 483L597 539L611 588L630 630L651 664L676 696L708 729L740 756L783 786L821 808L877 835L981 873L983 871L918 682L1081 682L1016 871L1018 873L1122 835L1178 808L1216 786L1259 756L1291 729L1323 696L1348 664L1369 630L1388 588L1402 539L1409 483L1408 434L1400 380L1384 324L1370 292L1912 138L1832 330L1420 458L1823 462L1692 639L1352 684L1343 687L1616 727L1618 728L1616 730L1477 838L1182 811L1183 814L1341 912L1199 1006L1014 888L1010 888L1011 893L1019 903L1163 1079L999.5 1161L836 1079L980 903L988 893L989 888L985 888L800 1006L658 912L816 814L817 811L522 838L383 730L381 728L383 727L656 687L647 684L307 639L176 462L579 458L167 330L87 138Z"></path>
 <path class="owl-piece owl-feather" data-f="f1l" style="transform-origin: 609.7px 375px" d="M629 292L87 138L167 330L579 458L590.5 458L591 434L599 380L615 324Z"></path>
@@ -427,8 +439,8 @@ a{color:var(--hi)}a:hover{color:#fff}
 <path class="owl-piece owl-feather" data-f="f3r" style="transform-origin: 1255px 746.5px" d="M1332 685L1347.5 685.5L1343 687L1616 727L1618 728L1616 730L1477 838L1182 811L1178 808L1216 786L1259 756L1291 729L1323 696Z"></path>
 <path class="owl-piece" d="M1081 682L1016 871L1018 873L1122 835L1178 808L1182 811L1183 814L1341 912L1199 1006L1014 888L1010 888L1011 893L1019 903L1163 1079L999.5 1161L836 1079L980 903L988 893L989 888L985 888L800 1006L658 912L816 814L817 811L821 808L877 835L981 873L983 871L918 682Z"></path>
 <path class="owl-rim" d="M629 292L615 324L599 380L591 434L590 483L597 539L611 588L630 630L651 664L676 696L708 729L740 756L783 786L821 808L877 835L981 873L983 871L918 682L1081 682L1016 871L1018 873L1122 835L1178 808L1216 786L1259 756L1291 729L1323 696L1348 664L1369 630L1388 588L1402 539L1409 483L1408 434L1400 380L1384 324L1370 292L1912 138L1832 330L1420 458L1823 462L1692 639L1352 684L1343 687L1616 727L1618 728L1616 730L1477 838L1182 811L1183 814L1341 912L1199 1006L1014 888L1010 888L1011 893L1019 903L1163 1079L999.5 1161L836 1079L980 903L988 893L989 888L985 888L800 1006L658 912L816 814L817 811L522 838L383 730L381 728L383 727L656 687L647 684L307 639L176 462L579 458L167 330L87 138Z"></path>
-<g class="eye"><circle class="ring" cx="808.5" cy="496.5" r="137.5"></circle><g class="look"><circle class="glow" cx="808.5" cy="496.5" r="64" filter="url(#owl-blur)"></circle><circle class="pupil" cx="808.5" cy="496.5" r="64"></circle></g></g>
-<g class="eye"><circle class="ring" cx="1190.5" cy="496.5" r="137.5"></circle><g class="look"><circle class="glow" cx="1190.5" cy="496.5" r="64" filter="url(#owl-blur)"></circle><circle class="pupil" cx="1190.5" cy="496.5" r="64"></circle></g></g>
+<g class="eye"><ellipse class="flare" cx="808.5" cy="496.5" rx="330" ry="9" filter="url(#owl-soft)"></ellipse><circle class="ring" cx="808.5" cy="496.5" r="137.5"></circle><g class="look"><circle class="glow" cx="808.5" cy="496.5" r="64" filter="url(#owl-blur)"></circle><circle class="pupil" cx="808.5" cy="496.5" r="64"></circle><circle class="glint" cx="788.5" cy="474" r="15"></circle><circle class="glint sm" cx="830.5" cy="518" r="7"></circle></g></g>
+<g class="eye"><ellipse class="flare" cx="1190.5" cy="496.5" rx="330" ry="9" filter="url(#owl-soft)"></ellipse><circle class="ring" cx="1190.5" cy="496.5" r="137.5"></circle><g class="look"><circle class="glow" cx="1190.5" cy="496.5" r="64" filter="url(#owl-blur)"></circle><circle class="pupil" cx="1190.5" cy="496.5" r="64"></circle><circle class="glint" cx="1170.5" cy="474" r="15"></circle><circle class="glint sm" cx="1212.5" cy="518" r="7"></circle></g></g>
 </g></svg>
 </div>
 <sc-if value="{{ gateLogin }}" hint-placeholder-val="{{ true }}">
@@ -920,10 +932,55 @@ class Component extends DCLogic {
     P.rings.forEach((r) => r.animate([{ stroke: getComputedStyle(r).stroke }, { stroke: '#fff' }], toWhite));
     P.pupils.forEach((r) => r.animate([{ fill: getComputedStyle(r).fill, transform: 'scale(1.14)' }, { fill: '#fff', transform: 'scale(1)' }], toWhite));
     P.glows.forEach((g) => g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 380, fill: 'forwards' }));
+    this.owl.querySelectorAll('.glint,.flare').forEach((g) => g.animate([{ opacity: getComputedStyle(g).opacity }, { opacity: 0 }], { duration: 300, fill: 'forwards' }));
+    this.flightFx(a, b, T);
     const sky = document.querySelector('.night-sky'), halo = document.querySelector('.owl-halo');
     if (sky) sky.animate([{ opacity: 1 }, { opacity: 0 }], { delay: 170, duration: 760, easing: 'ease-in-out', fill: 'forwards' });
     if (halo) halo.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, easing: 'ease-out', fill: 'forwards' });
     path.finished.then(() => this.land(), () => this.land());
+  }
+  // The oomph: a wind ring and a burst of shed feathers on take-off, more feathers on each downstroke, light trails
+  // behind the eyes, and a flash where the owl lands. All are short-lived elements added to the page.
+  flightFx(a, b, T) {
+    const svg = this.owl, eyeCol = getComputedStyle(svg.querySelector('.pupil')).fill, lil = getComputedStyle(svg).color;
+    const fx = (css, frames, opt) => { const d = document.createElement('div'); d.className = 'owl-fx'; Object.assign(d.style, css); document.body.appendChild(d); const an = d.animate(frames, opt); const rm = () => d.remove(); an.finished.then(rm, rm); };
+    const at = (ux, uy) => { const r = svg.getBoundingClientRect(); return [r.left + (ux - 83) / 1834 * r.width, r.top + (uy - 134) / 1032 * r.height, r.width]; };
+    const cx = a.left + a.width / 2, cy = a.top + a.height / 2;
+    // wind ring and a low dust swirl at take-off
+    fx({ left: cx - a.width * .55 + 'px', top: cy - a.width * .55 + 'px', width: a.width * 1.1 + 'px', height: a.width * 1.1 + 'px', borderRadius: '50%', background: 'radial-gradient(closest-side,transparent 62%,color-mix(in srgb,' + lil + ' 30%,transparent) 84%,color-mix(in srgb,' + eyeCol + ' 18%,transparent) 92%,transparent)', filter: 'blur(3px)' },
+      [{ transform: 'scale(.35)', opacity: 1 }, { transform: 'scale(1.5)', opacity: 0 }], { duration: 750, easing: 'cubic-bezier(.1,.7,.3,1)' });
+    fx({ left: cx - a.width * .6 + 'px', top: cy + a.height * .25 + 'px', width: a.width * 1.2 + 'px', height: a.height * .5 + 'px', borderRadius: '50%', background: 'radial-gradient(closest-side,' + lil + ',transparent)', filter: 'blur(14px)' },
+      [{ transform: 'scale(.4,.2)', opacity: .35 }, { transform: 'scale(1.3,.6)', opacity: 0 }], { duration: 900, easing: 'ease-out' });
+    // shed feathers: little shards that tumble and fall from the wings
+    const shed = (n, spread) => {
+      for (let i = 0; i < n; i++) {
+        const side = i % 2 ? 1 : -1, ux = 999.5 + side * (420 + Math.random() * 480), uy = 200 + Math.random() * 520;
+        const [x, y, w] = at(ux, uy), sz = Math.max(5, w * (.012 + Math.random() * .014));
+        fx({ left: x + 'px', top: y + 'px', width: sz + 'px', height: sz * 3 + 'px', background: lil, clipPath: 'polygon(50% 0,100% 40%,50% 100%,0 40%)', opacity: 0 },
+          [{ transform: 'translate(0,0) rotate(' + (Math.random() * 180) + 'deg)', opacity: .9 },
+           { transform: 'translate(' + side * (40 + Math.random() * spread) + 'px,' + (140 + Math.random() * 220) + 'px) rotate(' + (side * (300 + Math.random() * 400)) + 'deg)', opacity: 0 }],
+          { duration: 1000 + Math.random() * 700, easing: 'cubic-bezier(.15,.6,.35,1)' });
+      }
+    };
+    shed(14, 160);
+    [.23, .46].forEach((o) => setTimeout(() => shed(6, 90), T * o));
+    // light trails behind the eyes for the climb and the swoop
+    const trail = () => {
+      [808.5, 1190.5].forEach((ux) => {
+        const [x, y, w] = at(ux, 496.5), r = Math.max(4, w * .045);
+        fx({ left: x - r + 'px', top: y - r + 'px', width: 2 * r + 'px', height: 2 * r + 'px', borderRadius: '50%', background: 'radial-gradient(closest-side,' + eyeCol + ',transparent)', mixBlendMode: 'screen' },
+          [{ opacity: .8, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.4)' }], { duration: 420, easing: 'ease-out' });
+      });
+    };
+    for (let t = 40; t < T * .8; t += 32) setTimeout(trail, t);
+    // landing flash on the header logo
+    setTimeout(() => {
+      const lx = b.left + b.width / 2, ly = b.top + b.height / 2, R = b.width * 1.6;
+      fx({ left: lx - R + 'px', top: ly - R + 'px', width: 2 * R + 'px', height: 2 * R + 'px', borderRadius: '50%', background: 'radial-gradient(closest-side,rgba(255,255,255,.85),' + eyeCol + ' 35%,transparent)', mixBlendMode: 'screen' },
+        [{ transform: 'scale(.2)', opacity: 0 }, { transform: 'scale(.8)', opacity: .9, offset: .25 }, { transform: 'scale(1.2)', opacity: 0 }], { duration: 650, easing: 'ease-out' });
+      fx({ left: lx - R + 'px', top: ly - R + 'px', width: 2 * R + 'px', height: 2 * R + 'px', borderRadius: '50%', border: '1.5px solid #fff' },
+        [{ transform: 'scale(.3)', opacity: .8 }, { transform: 'scale(1.4)', opacity: 0 }], { duration: 600, easing: 'cubic-bezier(.1,.7,.3,1)' });
+    }, T - 60);
   }
   land() { if (this.dead || this.state.fx !== 'fly') return; this.setState({ fx: 'done' }); this.startModel(); }
   // The owl watches the pointer, looks at a field when it is focused, and looks away from a password field.
