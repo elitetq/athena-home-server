@@ -102,9 +102,6 @@ a{color:var(--hi)}a:hover{color:#fff}
 .seg button{position:relative;flex:1;height:36px;padding:0 16px;border:0;border-radius:9px;background:transparent;color:var(--mute);font-weight:500;font-size:14px;transition:color .18s,background-color .18s}
 .seg button:hover{color:var(--text)}
 .seg button.on{background:var(--acc);color:var(--onacc)}
-.seg .ind{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px) / 4);border-radius:9px;background:var(--acc);box-shadow:0 6px 20px -8px rgba(var(--accrgb),.9);transform:translateX(var(--i));transition:transform .3s var(--ease)}
-.seg.ranges button.on{background:transparent}
-.seg.ranges button.on{color:var(--onacc)}
 
 /* ---------- Header ---------- */
 .shell{position:relative;max-width:1600px;min-height:100vh;min-height:100dvh;margin:0 auto;padding:clamp(16px,3vh,28px) clamp(16px,3vw,40px) clamp(16px,3vh,32px);display:flex;flex-direction:column;gap:clamp(14px,2.6vh,28px)}
@@ -329,61 +326,109 @@ a{color:var(--hi)}a:hover{color:#fff}
 /* ---------- History ---------- */
 .hist{display:flex;flex-direction:column;gap:20px;padding:0 0 40px;transform-origin:50% 100%}
 .hist-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px}
-.hist-head .seg{width:360px;max-width:100%}
 .locked{min-height:300px;border-radius:24px;border:1px dashed rgba(var(--warnrgb),.45);background:rgba(var(--warnrgb),.05);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:32px;color:var(--warn)}
 .locked .t{font-size:24px;font-weight:600;letter-spacing:-.03em;line-height:1.1;color:var(--text)}
 .locked p{color:rgba(255,224,196,.72);font-size:15px;max-width:40ch}
 
-/* graph: every series is its own svg, so toggling fades a line instead of rebuilding it */
-.chartcard{padding:clamp(16px,2.4vw,26px);overflow-x:clip}
-.toggles{display:flex;flex-wrap:wrap;gap:12px 28px}
-.grp{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
-.grp .eyebrow{margin-right:4px}
-.tg{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 13px 0 11px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--mute);font-size:13px;font-weight:500;line-height:1;white-space:nowrap;transition:transform .14s var(--ease),background-color .16s,border-color .16s,color .16s}
-.nm-s{display:none}
-.tg i{width:9px;height:9px;border-radius:50%;border:1.5px solid var(--c);transition:background-color .16s,box-shadow .2s}
-.tg:hover{color:var(--text);border-color:rgba(var(--cr),.5)}
-.tg:active{transform:scale(.96);transition-duration:.05s}
-.tg[aria-pressed=true]{color:var(--text);background:rgba(var(--cr),.13);border-color:rgba(var(--cr),.55)}
-.tg[aria-pressed=true] i{background:var(--c);box-shadow:0 0 10px var(--c)}
-.chartbox{position:relative;padding:34px 12px 0 46px;transition:padding .2s var(--ease)}
-.chartbox.dual{padding-right:46px}
-.unit{position:absolute;top:12px;font-size:10px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
-.unit.l{left:0}.unit.r{right:0}
-.plot{position:relative;height:clamp(240px,42vh,400px);cursor:crosshair;touch-action:pan-y;border-radius:6px}
-.plot:focus-visible{outline-offset:10px}
-.gline{position:absolute;left:0;right:0;height:1px;background:rgba(var(--lrgb),.08)}
-.gline.base{background:rgba(var(--lrgb),.22)}
-.yt{position:absolute;transform:translateY(-50%);font-size:11px;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums;transition:opacity .2s}
-.yt.l{right:calc(100% + 10px)}.yt.r{left:calc(100% + 10px)}.yt.off{opacity:0}
-.lines{position:absolute;inset:0}
-.ln{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;opacity:0;color:var(--c);transition:opacity .2s}
-.ln.on{opacity:1}
-.ln path{transition:d .4s var(--ease),opacity .25s}
-.ln .line{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
-.ln .area{opacity:0}
-.ln.solo .area{opacity:1}
-@keyframes wipe0{from{clip-path:inset(-6px 100% -6px 0)}to{clip-path:inset(-6px 0 -6px 0)}}
-@keyframes wipe1{from{clip-path:inset(-6px 100% -6px 0)}to{clip-path:inset(-6px 0 -6px 0)}}
-.lines.wipe0{animation:wipe0 .55s var(--ease) backwards}
-.lines.wipe1{animation:wipe1 .55s var(--ease) backwards}
-.xhair{position:absolute;top:0;bottom:0;width:1px;margin-left:-.5px;background:rgba(var(--lrgb),.32);pointer-events:none;opacity:0;transition:opacity .12s,left .07s linear}
-.hdot{position:absolute;width:11px;height:11px;margin:-5.5px 0 0 -5.5px;border-radius:50%;background:var(--bg);border:2px solid var(--c);box-shadow:0 0 12px rgba(var(--cr),.7);pointer-events:none;opacity:0;transition:opacity .12s,left .07s linear,top .25s var(--ease)}
-.plot.hov .xhair,.plot.hov .hdot.on{opacity:1}
-.tip{position:absolute;top:8px;z-index:3;min-width:148px;padding:10px 12px;border-radius:12px;background:rgba(var(--bgrgb),.92);border:1px solid var(--line2);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 14px 40px -12px rgba(0,0,0,.7);font-size:13px;pointer-events:none;opacity:0;transition:opacity .12s}
-.plot.hov .tip{opacity:1}
-.tip .tt{font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);margin-bottom:6px}
-.tip .tr{display:flex;align-items:center;gap:8px;padding:2px 0;white-space:nowrap}
-.tip .tr i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--c)}
-.tip .tr b{margin-left:auto;padding-left:16px;font-weight:600;font-variant-numeric:tabular-nums}
-.none{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 16px;color:var(--mute);font-size:14px;pointer-events:none;opacity:0;transition:opacity .2s}
-.none.on{opacity:1}
-.xlabels{position:relative;height:22px;margin-top:12px}
-.xlabels span{position:absolute;top:0;transform:translateX(-50%);font-size:11px;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
-.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px 32px;padding:clamp(18px,2.4vw,26px);border-color:rgba(var(--accrgb),.28);background:linear-gradient(180deg,rgba(var(--accrgb),.14),rgba(var(--accrgb),.04))}
-.summary .t{grid-column:1/-1;font-size:24px;font-weight:600;letter-spacing:-.03em;line-height:1.15}
-.summary p{font-size:14px;line-height:1.5}
-.summary p.mute{color:var(--mute)}
+/* History: a toolbar, six figures, two panels on one time axis, the whole history to scrub, then the numbers. */
+.hx{display:flex;flex-direction:column;gap:12px}
+.hx [hidden]{display:none!important}
+.hx-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px}
+.hx-bar h2{font-size:28px;margin-right:6px}
+.hx-bar .seg button{height:34px;padding:0 14px;font-size:13px}
+.hx-bar .btn{height:40px;font-size:13px}
+.hx-step{display:flex;align-items:center;gap:4px}
+.hx-step .btn{width:36px;padding:0}
+.hx-step .btn:disabled{opacity:.35;pointer-events:none}
+.hx-period{min-width:150px;text-align:center;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.hx-grow{margin-left:auto}
+.hx-price{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--mute);white-space:nowrap}
+.hx-price .inp{width:72px;height:40px;padding:0 8px 0 10px;font-size:14px}
+.hx-bar .histbtn{margin-top:0;align-self:center}
+.hx-stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.hx-stat,.hx-card,.hx-box{border:1px solid var(--line);background:var(--panel)}
+.hx-stat{min-width:0;padding:9px 14px;border-radius:14px}
+.hx-stat .k,.hx-stat .s{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hx-stat .v{font-size:24px;font-weight:600;letter-spacing:-.03em;line-height:1.3;white-space:nowrap}
+.hx-stat .v small{margin-left:4px;font-size:13px;font-weight:500;letter-spacing:0;color:var(--mute)}
+.hx-stat .s.up{color:var(--warn)}
+.hx-stat .s.down{color:#6ee7a8}
+.hx-card{padding:10px 14px 8px;border-radius:18px}
+.hx-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 20px;margin-bottom:6px}
+.hx-group{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.hx-lbl{margin-right:2px;font-size:12px;color:var(--mute)}
+.hx-key{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 10px;border-radius:9px;border:1px solid var(--line);background:rgba(var(--lrgb),.06);color:var(--text);font-size:13px;white-space:nowrap}
+.hx-key:hover{border-color:var(--c)}
+.hx-key i{width:10px;height:10px;border-radius:3px;background:var(--c)}
+.hx-key.line i{width:14px;height:3px;border-radius:2px}
+.hx-key b{font-weight:600;font-variant-numeric:tabular-nums}
+.hx-key[aria-pressed=false]{background:transparent;color:var(--mute)}
+.hx-key[aria-pressed=false] i{background:transparent;box-shadow:inset 0 0 0 1.5px var(--c)}
+.hx-key[aria-pressed=false] b{display:none}
+.hx-was{display:inline-flex;align-items:center;gap:7px;margin-left:6px;font-size:12px;color:var(--mute)}
+.hx-was i,.hx-tip .tr.was i{width:14px;height:0;border-top:2px dashed var(--text);background:none;opacity:.7}
+.hx .seg button{transition:none}
+.hx .hx-mini button{height:26px;padding:0 10px;font-size:12px}
+.hx-charts{position:relative;border-radius:8px}
+.hx-charts svg{display:block;width:100%;overflow:visible;cursor:crosshair;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.hx-tx{fill:var(--mute);font-size:11px;font-variant-numeric:tabular-nums}
+.hx-title{fill:var(--mute);font-size:12px;font-weight:500}
+.hx-grid{stroke:rgba(var(--lrgb),.08)}
+.hx-base{stroke:rgba(var(--lrgb),.3)}
+.hx-we{fill:rgba(var(--lrgb),.035)}
+.hx-line{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.hx-ref{stroke:var(--warn);stroke-width:1.5;stroke-dasharray:6 4;opacity:.7}
+.hx-ghost{fill:none;stroke:var(--text);stroke-width:1.5;stroke-dasharray:4 3;opacity:.6}
+.hx-band{fill:rgba(var(--lrgb),.14)}
+.hx-x{stroke:rgba(var(--lrgb),.5)}
+.hx-dot{stroke:var(--panel);stroke-width:2}
+.hx-sel{fill:rgba(var(--accrgb),.2);stroke:var(--acc)}
+.hx-cur{visibility:hidden;pointer-events:none}
+.hx-charts.on .hx-cur{visibility:visible}
+.hx-tip{position:absolute;left:0;top:0;z-index:3;min-width:172px;padding:9px 12px;border-radius:12px;border:1px solid var(--line2);background:var(--bg);box-shadow:0 14px 36px -12px rgba(0,0,0,.75);font-size:13px;pointer-events:none;visibility:hidden;white-space:nowrap}
+.hx-charts.on .hx-tip{visibility:visible}
+.hx-tip .tt{margin-bottom:5px;font-size:12px;color:var(--mute)}
+.hx-tip .tr{display:flex;align-items:center;gap:8px;line-height:1.7}
+.hx-tip .tr i{flex:none;width:14px;height:10px;border-radius:3px;background:var(--c)}
+.hx-tip .tr.line i{height:3px;border-radius:2px}
+.hx-tip .tr.was i{height:0}
+.hx-tip b{min-width:58px;font-weight:600;font-variant-numeric:tabular-nums}
+.hx-tip span{color:var(--mute)}
+.hx-tip .rule{height:1px;margin:5px 0;background:var(--line)}
+.hx .hx-nav{display:block;width:100%;height:40px;margin-top:6px;border-radius:6px;background:rgba(var(--lrgb),.04);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.hx-nav:active{cursor:grabbing}
+.hx-mini-area{fill:rgba(var(--lrgb),.2)}
+.hx-win{fill:rgba(var(--accrgb),.22);stroke:var(--acc)}
+.hx-grip{fill:var(--hi)}
+.hx-foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 16px;margin-top:6px;font-size:12px;color:var(--mute)}
+.hx-more{display:grid;grid-template-columns:minmax(0,2.3fr) minmax(0,1fr);gap:12px;align-items:stretch}
+.hx-box{min-width:0;padding:8px 14px;border-radius:18px;overflow-x:auto}
+.hx-box table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hx-box th,.hx-box td{padding:8px 6px;text-align:right}
+.hx-box thead th{font-size:12px;font-weight:500;color:var(--mute)}
+.hx-box tbody th,.hx-box tbody td{border-top:1px solid var(--line)}
+.hx-box th:first-child{text-align:left}
+.hx-box tbody th{font-weight:500}
+.hx-box tbody th i{display:inline-block;width:10px;height:10px;margin-right:8px;border-radius:3px}
+.hx-box tr.off{opacity:.5}
+.hx-notes{margin:0;display:flex;flex-direction:column;justify-content:center;gap:10px;padding-top:12px;padding-bottom:12px;list-style:none;font-size:14px;line-height:1.5;color:var(--mute)}
+.hx-notes b{font-weight:600;color:var(--text)}
+@media (max-width:1180px){.hx-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:980px){.hx-more{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:640px){
+  .hx-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hx-stat .s{white-space:normal}
+  .hx-key{padding:0 8px;font-size:12px;gap:6px}
+  .hx-bar{gap:8px;margin-top:20px}
+  .hx-bar h2{flex:1 1 auto}
+  .hx-bar .histbtn{order:-1;margin-left:auto}
+  .hx-bar h2{order:-2}
+  .hx-bar .seg{width:100%}
+  .hx-bar .seg button{flex:1}
+  .hx-step{width:100%;justify-content:space-between}
+  .hx-grow{display:none}
+  .hx-card{padding:10px 10px 8px}
+}
 
 /* ---------- Overlays ---------- */
 .pill{position:fixed;left:50%;bottom:24px;z-index:6;display:flex;align-items:center;justify-content:center;gap:10px;width:max-content;max-width:calc(100vw - 32px);padding:11px 18px;border-radius:12px;background:rgba(var(--bgrgb),.9);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid rgba(var(--warnrgb),.5);color:var(--warn);font-size:14px;text-align:center;transform:translate(-50%,14px);opacity:0;pointer-events:none;transition:opacity .22s,transform .3s var(--ease)}
@@ -484,8 +529,8 @@ a{color:var(--hi)}a:hover{color:#fff}
 .gin{animation:gin .3s var(--ease) backwards}.gout{animation:gout .2s cubic-bezier(.6,0,.8,.4) both}
 .hin{animation:hin .38s var(--ease) backwards}.hout{animation:hout .2s cubic-bezier(.6,0,.8,.4) both}
 /* what fades inside the two views that hold glass */
-.gin>.power,.gin>.histbtn,.gin .core,.gin .viz,.hin>.hist-head,.hin>.histbtn,.hin .card>*{animation:fadein .34s ease-out backwards}
-.gout>.power,.gout>.histbtn,.gout .core,.gout .viz,.gout .card>*,.hout>.hist-head,.hout>.histbtn,.hout>.locked,.hout .card>*{animation:fadeout .2s cubic-bezier(.6,0,.8,.4) both}
+.gin>.power,.gin>.histbtn,.gin .core,.gin .viz,.hin>.hist-head,.hin>.hx,.hin>.histbtn,.hin .card>*{animation:fadein .34s ease-out backwards}
+.gout>.power,.gout>.histbtn,.gout .core,.gout .viz,.gout .card>*,.hout>.hist-head,.hout>.hx,.hout>.histbtn,.hout>.locked,.hout .card>*{animation:fadeout .2s cubic-bezier(.6,0,.8,.4) both}
 
 /* ---------- Small windows ---------- */
 @media (max-width:720px){.solar{display:none!important}.tiles{display:flex!important}.brand-name{font-size:22px}}
@@ -502,13 +547,6 @@ a{color:var(--hi)}a:hover{color:#fff}
 @media (max-width:560px){
   .pbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px}
   .seg-b{min-width:0}
-  .chartbox{padding-left:38px}.chartbox.dual{padding-right:38px}
-  .yt{font-size:10px}
-  .xlabels.yr .alt{display:none}
-  .tip{min-width:132px}
-  .toggles{gap:10px 16px}.grp{gap:6px}.grp .eyebrow{margin-right:2px;font-size:10px}
-  .tg{height:30px;padding:0 10px 0 9px;gap:6px;font-size:12.5px;border-radius:9px}
-  .nm{display:none}.nm-s{display:inline}
 }
 @media (max-width:420px){
   .top{gap:10px 6px}.drawer-bar{gap:6px;padding:4px}.drawer-bar .chip{gap:8px;padding:0 6px 0 10px;font-size:13px}.brand{gap:10px}.brand .mark{width:44px}.brand .eyebrow{display:none}.brand-name{font-size:20px}
@@ -840,83 +878,17 @@ a{color:var(--hi)}a:hover{color:#fff}
 
 <sc-if value="{{ showHist }}" hint-placeholder-val="{{ false }}">
 <section class="{{ histFx }} hist">
+<sc-if value="{{ lockdown }}" hint-placeholder-val="{{ false }}">
 <button class="btn histbtn back" type="button" onClick="{{ closeHist }}" aria-label="Back to dashboard">
 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21V4M7 9l5-5 5 5"></path></svg>Dashboard</button>
-<div class="hist-head">
-<h2 class="display">History</h2>
-<div class="seg ranges" style="--i: {{ pillX }}">
-<span class="ind" aria-hidden="true"></span>
-<sc-for list="{{ ranges }}" as="r" hint-placeholder-count="4">
-<button class="{{ r.cls }}" type="button" onClick="{{ r.pick }}" aria-pressed="{{ r.on }}">{{ r.name }}</button>
-</sc-for>
-</div>
-</div>
-<sc-if value="{{ lockdown }}" hint-placeholder-val="{{ false }}">
+<div class="hist-head"><h2 class="display">History</h2></div>
 <div class="vin locked">
 <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="3"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
 <div class="t">History is locked</div>
 <p>Turn off lockdown with the master password to see your charts.</p>
 </div>
 </sc-if>
-<sc-if value="{{ unlocked }}" hint-placeholder-val="{{ true }}">
-<div class="card chartcard">
-<div class="toggles">
-<div class="grp"><span class="eyebrow">Power</span>
-<sc-for list="{{ powerTgs }}" as="s" hint-placeholder-count="3">
-<button class="tg" type="button" onClick="{{ s.pick }}" aria-pressed="{{ s.on }}" style="--c: {{ s.color }}; --cr: {{ s.rgb }}"><i></i><span class="nm">{{ s.name }}</span><span class="nm-s">{{ s.short }}</span></button>
-</sc-for>
-</div>
-<div class="grp"><span class="eyebrow">Thermals</span>
-<sc-for list="{{ thermTgs }}" as="s" hint-placeholder-count="3">
-<button class="tg" type="button" onClick="{{ s.pick }}" aria-pressed="{{ s.on }}" style="--c: {{ s.color }}; --cr: {{ s.rgb }}"><i></i><span class="nm">{{ s.name }}</span><span class="nm-s">{{ s.short }}</span></button>
-</sc-for>
-</div>
-</div>
-<div class="chartbox {{ boxCls }}">
-<span class="unit l">{{ unitL }}</span><span class="unit r">{{ unitR }}</span>
-<div class="plot {{ plotCls }}" tabindex="0" role="img" aria-label="{{ chartLabel }}" onPointerMove="{{ plotMove }}" onPointerDown="{{ plotMove }}" onPointerLeave="{{ plotLeave }}" onKeyDown="{{ plotKey }}" onBlur="{{ plotLeave }}">
-<sc-for list="{{ ticksL }}" as="g" hint-placeholder-count="5">
-<div class="gline {{ g.cls }}" style="top: {{ g.top }}%"></div>
-<span class="yt l" style="top: {{ g.top }}%">{{ g.label }}</span>
-</sc-for>
-<sc-for list="{{ ticksR }}" as="g" hint-placeholder-count="5">
-<span class="yt r {{ g.cls }}" style="top: {{ g.top }}%">{{ g.label }}</span>
-</sc-for>
-<div class="lines {{ wipeCls }}">
-<sc-for list="{{ lines }}" as="s" hint-placeholder-count="6">
-<svg class="ln {{ s.cls }}" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true" style="--c: {{ s.color }}">
-<defs><linearGradient id="ga-{{ s.id }}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".3"></stop><stop offset="1" stop-color="currentColor" stop-opacity="0"></stop></linearGradient></defs>
-<path class="area" fill="url(#ga-{{ s.id }})" d="{{ s.area }}" style="d: path('{{ s.area }}')"></path>
-<path class="line" d="{{ s.d }}" style="d: path('{{ s.d }}')"></path>
-</svg>
-</sc-for>
-</div>
-<div class="xhair" style="left: {{ hoverX }}%"></div>
-<sc-for list="{{ dots }}" as="s" hint-placeholder-count="6">
-<span class="hdot {{ s.cls }}" style="left: {{ hoverX }}%; top: {{ s.top }}%; --c: {{ s.color }}; --cr: {{ s.rgb }}"></span>
-</sc-for>
-<div class="tip" style="{{ tipStyle }}">
-<div class="tt">{{ tipTitle }}</div>
-<sc-for list="{{ tipRows }}" as="r" hint-placeholder-count="2">
-<div class="tr" style="--c: {{ r.color }}"><i></i>{{ r.name }}<b>{{ r.value }}</b></div>
-</sc-for>
-</div>
-<div class="none {{ noneCls }}">Turn on a series above to plot it.</div>
-</div>
-<div class="xlabels {{ xCls }}">
-<sc-for list="{{ xlabels }}" as="x" hint-placeholder-count="7">
-<span class="{{ x.cls }}" style="left: {{ x.left }}%">{{ x.label }}</span>
-</sc-for>
-</div>
-</div>
-</div>
-<div class="card summary">
-<div class="t">{{ verdict }}</div>
-<sc-for list="{{ insights }}" as="n" hint-placeholder-count="3">
-<p class="{{ n.cls }}">{{ n.text }}</p>
-</sc-for>
-</div>
-</sc-if>
+<sc-if value="{{ unlocked }}" hint-placeholder-val="{{ true }}"><div class="hx" ref="{{ histRef }}"></div></sc-if>
 </section>
 </sc-if>
 
@@ -1002,30 +974,13 @@ a{color:var(--hi)}a:hover{color:#fff}
 const TRAFFIC_IN = [9, 6, 4, 3, 3, 4, 8, 18, 26, 22, 19, 21, 30, 27, 23, 25, 34, 46, 63, 72, 68, 55, 34, 18]; // Mb/s
 const TRAFFIC_BLOCKED = [21, 14, 9, 7, 6, 8, 17, 44, 71, 62, 55, 58, 83, 74, 61, 66, 78, 92, 110, 118, 104, 86, 57, 33]; // lookups
 const TRAFFIC_PCT = 18; // share of all lookups that were blocked
-// The graph's series. Power is plotted as average watts; thermals as degrees C. Each can be toggled on or off.
-const SERIES = [
-  { id: 'total', name: 'Total', short: 'Total', grp: 'power', unit: 'W', color: 'var(--acc)', rgb: 'var(--accrgb)' },
-  { id: 'pc', name: 'Desktop PC', short: 'PC', grp: 'power', unit: 'W', color: '#5ec8ff', rgb: '94,200,255' },
-  { id: 'pi', name: 'Raspberry Pi', short: 'Pi', grp: 'power', unit: 'W', color: '#6ee7a8', rgb: '110,231,168' },
-  { id: 'tpi', name: 'Pi CPU', short: 'Pi CPU', grp: 'therm', unit: '°C', color: '#ffbd72', rgb: '255,189,114' },
-  { id: 'tpc', name: 'PC CPU', short: 'PC CPU', grp: 'therm', unit: '°C', color: '#ff7a9a', rgb: '255,122,154' },
-  { id: 'tgpu', name: 'PC GPU', short: 'PC GPU', grp: 'therm', unit: '°C', color: '#e879f9', rgb: '232,121,249' }
-];
-const SERIES_KEY = 'athena.series';
-function loadSeries() {
-  try {
-    const v = JSON.parse(localStorage.getItem(SERIES_KEY));
-    if (Array.isArray(v)) return SERIES.map((s) => s.id).filter((id) => v.indexOf(id) >= 0);
-  } catch (e) {}
-  return ['total', 'tpi'];
-}
-// Four even steps on a round number, so the left and right gridlines line up.
-function scaleFor(mn, mx, n, zero) {
-  for (let e = -1; e < 6; e++) for (const m of [1, 2, 2.5, 5]) {
-    const st = m * Math.pow(10, e), lo = zero ? 0 : Math.floor(mn / st) * st;
-    if (lo + st * n >= mx) return { lo, hi: lo + st * n, st };
+// Round steps from zero, at most seven of them, ending on the first one that clears the tallest bar.
+function scaleFor(mx) {
+  for (let e = -2; e < 6; e++) for (const m of [1, 2, 2.5, 5]) {
+    const st = m * Math.pow(10, e), k = Math.ceil(mx / st);
+    if (k <= 7) return { hi: st * Math.max(1, k), st };
   }
-  return { lo: 0, hi: mx || 1, st: (mx || 1) / n };
+  return { hi: mx, st: mx / 4 };
 }
 // Smooth line through the points that never overshoots them (monotone cubic).
 function curve(P) {
@@ -1044,6 +999,464 @@ function curve(P) {
   for (let i = 0; i < n - 1; i++) { const h = dx[i] / 3; d += 'C' + f(P[i][0] + h) + ' ' + f(P[i][1] + t[i] * h) + ' ' + f(P[i + 1][0] - h) + ' ' + f(P[i + 1][1] - t[i + 1] * h) + ' ' + f(P[i + 1][0]) + ' ' + f(P[i + 1][1]); }
   return d;
 }
+// ---------- History ----------
+// A self-contained chart: it builds its own DOM and handles its own pointer and keys, so moving over it never
+// re-renders the dashboard. Nothing moves slowly on hover, and its panels are solid (no blur over the live 3D board).
+const HX_Q = 900000, HX_H = 3600000, HX_D = 86400000, HX_KEY = 'athena.history';
+const HX_SPAN = { day: HX_D, week: 7 * HX_D, month: 30 * HX_D, year: 364 * HX_D };
+const HX_STEPS = [HX_Q, HX_H, 3 * HX_H, 6 * HX_H, HX_D, 7 * HX_D];
+const HX_PER = ['15 minutes', 'hour', '3 hours', '6 hours', 'day', 'week'];
+// A colour follows the thing it measures: the PC is blue and the Pi is green in both panels.
+const HX_POWER = [{ id: 'pc', name: 'Desktop PC', color: '#338ced' }, { id: 'pi', name: 'Raspberry Pi', color: '#00a888' }];
+const HX_TEMPS = [{ id: 'tpc', name: 'PC CPU', color: '#338ced' }, { id: 'tgpu', name: 'PC GPU', color: '#d28e05' }, { id: 'tpi', name: 'Pi CPU', color: '#00a888' }];
+const HX_PI_LIMIT = 80; // °C, where a Pi 5 starts slowing itself down
+const hxDay = (t, add) => { const d = new Date(t); d.setHours(0, 0, 0, 0); if (add) d.setDate(d.getDate() + add); return d.getTime(); };
+const hxDate = (t, o) => new Date(t).toLocaleDateString('en-US', o);
+const hxTime = (t) => { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+// Dates from an earlier year say which one.
+const hxYear = (t, o) => hxDate(t, new Date(t).getFullYear() === new Date().getFullYear() ? o : Object.assign({ year: 'numeric' }, o));
+const hxShort = (t) => hxYear(t, { month: 'short', day: 'numeric' });
+const hxLong = (t) => hxYear(t, { weekday: 'short', month: 'short', day: 'numeric' });
+const hxW = (v) => (v < 10 ? v.toFixed(1) : Math.round(v).toLocaleString('en-US'));
+const hxK = (v) => (v < 10 ? v.toFixed(2) : v < 100 ? v.toFixed(1) : Math.round(v).toLocaleString('en-US'));
+
+// Made-up readings, one per quarter hour for two years back from today, until the back end logs real ones. A given
+// moment always gets the same numbers, so panning and zooming stay consistent.
+let hxCache = null;
+function hxReadings() {
+  const today = hxDay(Date.now());
+  if (hxCache && hxCache.today === today) return hxCache;
+  const start = hxDay(today, -729), n = Math.round((hxDay(today, 1) - start) / HX_Q);
+  const rnd = (x) => { const s = Math.sin(x * 12.9898 + 4.1414) * 43758.5453; return s - Math.floor(s); };
+  const noise = (x) => { const i = Math.floor(x); return rnd(i) + (rnd(i + 1) - rnd(i)) * (x - i); };
+  const d = { today, start, n };
+  ['pc', 'pi', 'tpc', 'tgpu', 'tpi'].forEach((k) => { d[k] = new Float32Array(n); });
+  const plans = new Map();
+  const plan = (day) => {
+    let p = plans.get(day); if (p) return p;
+    const k = Math.round(day / HX_D), dow = new Date(day).getDay(), free = dow === 0 || dow === 6, late = dow === 5 || dow === 6;
+    p = { from: free ? 10 + rnd(k) * 3 : 15.5 + rnd(k) * 2.5, to: (late ? 24.4 : 22.4) + rnd(k + 0.3) * 1.8, early: !free && rnd(k + 0.6) < 0.35, game: rnd(k + 0.9) < (free ? 0.8 : 0.45), gameFrom: 19.5 + rnd(k + 0.2) * 1.5, gameLen: 1.2 + rnd(k + 0.4) * 2.2 };
+    plans.set(day, p); return p;
+  };
+  let day = 0, before = 0;
+  for (let i = 0; i < n; i++) {
+    const at = new Date(start + i * HX_Q), h = at.getHours() + at.getMinutes() / 60;
+    if (h === 0 || !day) { day = hxDay(at.getTime()); before = hxDay(day, -1); }
+    const p = plan(day), q = plan(before);
+    const awake = h + 24 < q.to || (h >= p.from && h < p.to) || (p.early && h >= 7.25 && h < 8.5);
+    const game = awake && ((p.game && h >= p.gameFrom && h < p.gameFrom + p.gameLen) || (q.game && h + 24 >= q.gameFrom && h + 24 < q.gameFrom + q.gameLen));
+    const a = noise(i / 4), b = noise(i / 7 + 311), room = 21 + 2.5 * Math.sin((day / HX_D - 110) / 365 * Math.PI * 2);
+    const load = !awake ? 0 : game ? 0.7 + 0.3 * a : 0.07 + 0.25 * b;
+    d.pc[i] = awake ? 56 + load * 270 + 10 * (a - 0.5) : 4;
+    d.pi[i] = 5.5 + 1.4 * b + (h >= 3 && h < 3.75 ? 2.6 : 0);
+    d.tpi[i] = room + 21 + 3 * (d.pi[i] - 5.5) + 4 * (a - 0.5);
+    d.tpc[i] = awake ? room + 17 + load * 40 + 6 * (b - 0.5) : NaN; // no PC temperatures while it sleeps
+    d.tgpu[i] = awake ? room + 12 + load * 42 + 6 * (a - 0.5) : NaN;
+  }
+  return (hxCache = d);
+}
+// Totals over [a, b), up to the quarter hour that is running now. `use` says which devices are switched on.
+function hxSum(d, a, b, use) {
+  const i0 = Math.max(0, Math.round((a - d.start) / HX_Q)), i1 = Math.min(d.n, Math.ceil((Date.now() - d.start) / HX_Q), Math.round((b - d.start) / HX_Q));
+  const r = { n: Math.max(0, i1 - i0), pc: 0, pi: 0, peak: 0, peakAt: a, pcPeak: 0, piPeak: 0, awake: 0, temps: {} };
+  HX_TEMPS.forEach((x) => { r.temps[x.id] = { sum: 0, n: 0, max: -Infinity, at: a }; });
+  for (let i = i0; i < i1; i++) {
+    const pc = d.pc[i], pi = d.pi[i], tot = (use.pc ? pc : 0) + (use.pi ? pi : 0);
+    r.pc += pc; r.pi += pi; if (pc > 20) r.awake++;
+    if (pc > r.pcPeak) r.pcPeak = pc;
+    if (pi > r.piPeak) r.piPeak = pi;
+    if (tot > r.peak) { r.peak = tot; r.peakAt = d.start + i * HX_Q; }
+    for (const x of HX_TEMPS) { const v = d[x.id][i]; if (v === v) { const s = r.temps[x.id]; s.sum += v; s.n++; if (v > s.max) { s.max = v; s.at = d.start + i * HX_Q; } } }
+  }
+  r.kwh = { pc: r.pc / 4000, pi: r.pi / 4000 };
+  r.w = { pc: r.n ? r.pc / r.n : 0, pi: r.n ? r.pi / r.n : 0 };
+  return r;
+}
+// Bar edges covering [from, to): quarter hours and hours count from local midnight; days and weeks follow the
+// calendar, with weeks ending where the window ends.
+function hxEdges(from, to, step) {
+  const out = [];
+  if (step < HX_D) { const m = hxDay(from); for (let a = m + Math.floor((from - m) / step) * step; a < to; a += step) out.push([a, a + step]); return out; }
+  const days = Math.round(step / HX_D);
+  for (let b = hxDay(to - 1, 1); b > from;) { const a = hxDay(b, -days); out.unshift([a, b]); b = a; }
+  return out;
+}
+// The finest bar that suits the window and still has room to be seen.
+function hxStep(span, width) {
+  let i = span <= 2 * HX_D ? 0 : span <= 10 * HX_D ? 1 : span <= 200 * HX_D ? 4 : 5;
+  while (i < HX_STEPS.length - 1 && width / (span / HX_STEPS[i]) < 4) i++;
+  return i;
+}
+// Time labels at least 62px apart: hours, then days, then months.
+function hxTicks(from, to, width) {
+  const per = width / (to - from), gap = 62, out = [];
+  for (const h of [1, 2, 3, 6, 12]) if (h * HX_H * per >= gap) {
+    for (let t = hxDay(from); t < to; t += h * HX_H) if (t >= from) out.push({ t, label: new Date(t).getHours() === 0 ? hxDate(t, { weekday: 'short', day: 'numeric' }) : hxTime(t) });
+    return out;
+  }
+  for (const n of [1, 2, 3, 7, 14]) if (n * HX_D * per >= gap) {
+    for (let t = hxDay(from); t < to; t = hxDay(t, n)) if (t >= from) out.push({ t, label: to - from <= 10 * HX_D ? hxDate(t, { weekday: 'short', day: 'numeric' }) : hxDate(t, { month: 'short', day: 'numeric' }) });
+    return out;
+  }
+  const every = [1, 2, 3, 6].find((m) => m * 30 * HX_D * per >= gap) || 12, c = new Date(hxDay(from));
+  for (c.setDate(1); c.getTime() < to; c.setMonth(c.getMonth() + every)) if (c.getTime() >= from) out.push({ t: c.getTime(), label: c.getMonth() === 0 ? String(c.getFullYear()) : hxDate(c.getTime(), { month: 'short' }) });
+  return out;
+}
+function hxPrefs() {
+  const p = { range: 'week', off: [], compare: false, price: 0.15, temp: 'avg' };
+  try { Object.assign(p, JSON.parse(localStorage.getItem(HX_KEY))); } catch (e) {}
+  if (!HX_SPAN[p.range]) p.range = 'week';
+  if (!Array.isArray(p.off)) p.off = [];
+  if (!(p.price >= 0)) p.price = 0.15;
+  return p;
+}
+const HX_SHELL = '<div class="hx-bar">'
+  + '<h2 class="display">History</h2>'
+  + '<div class="seg" role="group" aria-label="Range">' + [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year']].map((r) => '<button type="button" data-range="' + r[0] + '">' + r[1] + '</button>').join('') + '</div>'
+  + '<div class="hx-step"><button type="button" class="btn" data-act="prev" aria-label="Earlier"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button><span class="hx-period" data-el="period"></span><button type="button" class="btn" data-act="next" aria-label="Later"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></button></div>'
+  + '<button type="button" class="btn" data-act="back" hidden>Zoom out</button>'
+  + '<button type="button" class="btn" data-act="latest" hidden>Back to now</button>'
+  + '<span class="hx-grow"></span>'
+  + '<button type="button" class="btn chip" data-act="compare">Compare<span class="sw"><i></i></span></button>'
+  + '<label class="hx-price">$<input class="inp" type="number" min="0" step="0.01" data-el="price" aria-label="Price per kilowatt hour">per kWh</label>'
+  + '<button type="button" class="btn histbtn back" data-act="close" aria-label="Back to dashboard"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21V4M7 9l5-5 5 5"></path></svg>Dashboard</button>'
+  + '</div>'
+  + '<div class="hx-stats" data-el="stats"></div>'
+  + '<div class="hx-card"><div class="hx-head" data-el="head"></div>'
+  + '<div class="hx-charts" data-el="charts" tabindex="0" role="group"><svg data-el="svg" aria-hidden="true"></svg><div class="hx-tip" data-el="tip"></div></div>'
+  + '<svg class="hx-nav" data-el="nav" aria-hidden="true"></svg>'
+  + '<div class="hx-foot"><span data-el="hint"></span><span>Sample data until the back end is connected.</span></div></div>'
+  + '<div class="hx-more"><div class="hx-box" data-el="table"></div><ul class="hx-box hx-notes" data-el="notes"></ul></div>'
+  + '<div class="sr" role="status" data-el="say"></div>';
+
+class HistoryView {
+  constructor(root, onClose) {
+    this.root = root; this.onClose = onClose; this.p = hxPrefs(); this.d = hxReadings(); this.backs = []; this.cur = null; this.pinned = false;
+    root.innerHTML = HX_SHELL;
+    this.el = {}; root.querySelectorAll('[data-el]').forEach((e) => { this.el[e.dataset.el] = e; });
+    this.el.price.value = this.p.price;
+    [this.from, this.to] = this.windowFor(this.p.range, this.latest(this.p.range));
+    root.addEventListener('click', (e) => this.click(e));
+    this.el.price.addEventListener('input', () => { const v = parseFloat(this.el.price.value); if (v >= 0) { this.p.price = v; this.save(); this.draw(); } });
+    this.bindChart(); this.bindNav();
+    this.draw();
+    this.seen = this.el.charts.clientWidth;
+    this.ro = new ResizeObserver(() => { const w = this.el.charts.clientWidth; if (w !== this.seen) { this.seen = w; this.later(); } });
+    this.ro.observe(this.el.charts);
+  }
+  destroy() { if (this.ro) this.ro.disconnect(); cancelAnimationFrame(this.raf); }
+  save() { try { localStorage.setItem(HX_KEY, JSON.stringify(this.p)); } catch (e) {} }
+  later() { cancelAnimationFrame(this.raf); this.raf = requestAnimationFrame(() => this.draw()); }
+  // Day and week run up to the current hour; month and year up to tonight.
+  latest(range) { return range === 'day' || range === 'week' ? Math.ceil(Date.now() / HX_H) * HX_H : hxDay(Date.now(), 1); }
+  end() { return hxDay(Date.now(), 1); }
+  windowFor(range, to) { return [to - HX_SPAN[range], to]; }
+  // Move the window, keeping it inside the recorded history and at least three hours wide.
+  set(from, to, keep) {
+    const min = this.d.start, max = this.end();
+    let span = Math.min(max - min, Math.max(3 * HX_H, to - from));
+    from = (from + to) / 2 - span / 2;
+    from = Math.min(max - span, Math.max(min, from));
+    if (keep) { const last = this.backs[this.backs.length - 1]; if (!last || last[0] !== this.from || last[1] !== this.to) this.backs.push([this.from, this.to]); }
+    this.from = Math.round(from / HX_Q) * HX_Q; this.to = this.from + Math.round(span / HX_Q) * HX_Q; this.pinned = false; this.cur = null;
+  }
+  zoomOut() { const last = this.backs.pop(); if (!last) return false; [this.from, this.to] = last; this.cur = null; this.pinned = false; this.draw(); return true; }
+  step(dir) { const span = this.to - this.from, to = Math.min(this.latest(this.p.range), this.to + dir * span); this.set(to - span, to); this.draw(); }
+  zoom(factor, at, keep) { const span = this.to - this.from, k = (at - this.from) / span; this.set(at - span * factor * k, at + span * factor * (1 - k), keep); }
+  preset(range) {
+    const latest = this.latest(range), to = this.to < latest - HX_D ? this.to : latest; // stay where you paged to
+    this.p.range = range; this.save(); this.backs = []; [this.from, this.to] = [to - HX_SPAN[range], to]; this.cur = null; this.pinned = false; this.draw();
+  }
+  click(e) {
+    const b = e.target.closest('button'); if (!b) return;
+    const d = b.dataset;
+    if (d.range) this.preset(d.range);
+    else if (d.act === 'prev') this.step(-1);
+    else if (d.act === 'next') this.step(1);
+    else if (d.act === 'back') this.zoomOut();
+    else if (d.act === 'latest') { const span = this.to - this.from, to = this.latest(this.p.range); this.set(to - span, to); this.draw(); }
+    else if (d.act === 'compare') { this.p.compare = !this.p.compare; this.save(); this.draw(); }
+    else if (d.act === 'close') this.onClose();
+    else if (d.series) { const i = this.p.off.indexOf(d.series); if (i < 0) this.p.off.push(d.series); else this.p.off.splice(i, 1); this.save(); this.draw(); }
+    else if (d.temp) { this.p.temp = d.temp; this.save(); this.draw(); }
+  }
+  on(id) { return this.p.off.indexOf(id) < 0; }
+  spanName() {
+    const span = this.to - this.from;
+    for (const [k, name] of [['day', 'day before'], ['week', 'week before'], ['month', '30 days before'], ['year', 'year before']]) if (Math.abs(span - HX_SPAN[k]) <= HX_H) return name;
+    return 'period before';
+  }
+  periodName() {
+    const { from, to } = this, span = to - from, now = Date.now(), live = to >= now;
+    if (span <= 2 * HX_D) {
+      if (live && Math.abs(span - HX_D) < HX_H) return 'Last 24 hours';
+      if (from === hxDay(from) && to === hxDay(from, 1)) return hxLong(from);
+      return hxShort(from) + ' ' + hxTime(from) + ' – ' + hxShort(to) + ' ' + hxTime(to);
+    }
+    const last = to - 1;
+    return (new Date(from).getFullYear() === new Date(last).getFullYear() ? hxDate(from, { month: 'short', day: 'numeric' }) : hxShort(from)) + ' – ' + hxShort(last);
+  }
+  barName(b) {
+    const now = Date.now(), tail = b.a >= now ? ' (not yet)' : b.b > now ? ' (so far)' : '';
+    if (HX_STEPS[this.si] < HX_D) return hxLong(b.a) + ', ' + hxTime(b.a) + ' – ' + hxTime(b.b) + tail;
+    return (HX_STEPS[this.si] === HX_D ? hxLong(b.a) : hxShort(b.a) + ' – ' + hxShort(b.b - 1)) + tail;
+  }
+  draw() {
+    const W = this.el.charts.clientWidth; if (!W) return;
+    const { from, to, d, el, p } = this, span = to - from, now = Date.now();
+    const use = { pc: this.on('pc'), pi: this.on('pi') }, power = HX_POWER.filter((x) => use[x.id]), temps = HX_TEMPS.filter((x) => this.on(x.id));
+    const L = 40, R = 8, pw = W - L - R, X = (t) => L + (t - from) / span * pw;
+    const si = this.si = hxStep(span, pw), step = HX_STEPS[si], byDay = step >= HX_D;
+    const val = (s, id) => (byDay ? s.kwh[id] : s.w[id]), unit = byDay ? 'kWh' : 'W', fmt = byDay ? hxK : hxW;
+    const bars = hxEdges(from, to, step).map(([a, b]) => ({ a, b, s: hxSum(d, a, b, use), prev: p.compare && a - span >= d.start ? hxSum(d, a - span, b - span, use) : null }));
+    this.bars = bars; this.L = L; this.pw = pw;
+    const stack = (s) => power.reduce((t, x) => t + val(s, x.id), 0);
+    const temp = (s, id) => { const t = s.temps[id]; return t.n ? (p.temp === 'max' ? t.max : t.sum / t.n) : null; };
+
+    // --- totals for the window ---
+    const stop = Math.min(to, Math.ceil(now / HX_Q) * HX_Q), all = hxSum(d, from, stop, use);
+    const before = from - span >= d.start ? hxSum(d, from - span, stop - span, use) : null;
+    const kwh = power.reduce((t, x) => t + all.kwh[x.id], 0), was = before ? power.reduce((t, x) => t + before.kwh[x.id], 0) : 0;
+    const change = was ? Math.round((kwh - was) / was * 100) : null, hours = all.n / 4;
+    let hot = null; temps.forEach((x) => { const t = all.temps[x.id]; if (t.n && (!hot || t.max > hot.max)) hot = { max: t.max, at: t.at, name: x.name }; });
+    const when = (t) => hxShort(t) + ', ' + hxTime(t);
+    const stat = (k, v, u, sub, cls) => '<div class="hx-stat"><div class="k">' + k + '</div><div class="v">' + v + (u ? '<small>' + u + '</small>' : '') + '</div><div class="s ' + (cls || '') + '">' + sub + '</div></div>';
+    el.stats.innerHTML = stat('Energy used', hxK(kwh), 'kWh', change === null ? 'no earlier data' : Math.abs(change) + '% ' + (change > 0 ? 'more' : 'less') + ' than ' + this.spanName(), change === null || change === 0 ? '' : change > 0 ? 'up' : 'down')
+      + stat('Cost', '$' + (kwh * p.price).toFixed(2), '', 'at $' + p.price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 }) + ' per kWh')
+      + stat('Average draw', hours ? hxW(kwh * 1000 / hours) : '–', 'W', power.length ? power.map((x) => (x.id === 'pc' ? 'PC ' : 'Pi ') + hxW(all.w[x.id]) + ' W').join(', ') : 'no devices on')
+      + stat('Peak draw', all.peak ? hxW(all.peak) : '–', 'W', all.peak ? when(all.peakAt) : '')
+      + stat('Hottest', hot ? Math.round(hot.max) : '–', '°C', hot ? hot.name + ', ' + when(hot.at) : 'no temperatures on', hot && hot.name === 'Pi CPU' && hot.max >= HX_PI_LIMIT ? 'up' : '')
+      + stat('PC awake', Math.round(all.awake / 4).toLocaleString('en-US'), 'h', hours ? Math.round(all.awake / all.n * 100) + '% of the time' : '');
+
+    // --- legend, which doubles as the on/off switches ---
+    const focus = el.head.contains(document.activeElement) ? document.activeElement.dataset : null, refocus = focus && (focus.series ? '[data-series="' + focus.series + '"]' : '[data-temp="' + focus.temp + '"]');
+    const key = (x, value, line) => '<button type="button" class="hx-key' + (line ? ' line' : '') + '" data-series="' + x.id + '" aria-pressed="' + this.on(x.id) + '" style="--c:' + x.color + '"><i></i>' + x.name + '<b>' + value + '</b></button>';
+    el.head.innerHTML = '<div class="hx-group"><span class="hx-lbl">Power</span>' + HX_POWER.map((x) => key(x, hxK(all.kwh[x.id]) + ' kWh')).join('')
+      + (p.compare ? '<span class="hx-was"><i></i>' + this.spanName() + '</span>' : '') + '</div>'
+      + '<div class="hx-group"><span class="hx-lbl">Temperature</span>' + HX_TEMPS.map((x) => { const t = all.temps[x.id]; return key(x, t.n ? Math.round(p.temp === 'max' ? t.max : t.sum / t.n) + '°' : '–', true); }).join('')
+      + '<div class="seg hx-mini" role="group" aria-label="Temperature shown as">' + [['avg', 'Average'], ['max', 'Peak']].map((m) => '<button type="button" data-temp="' + m[0] + '" class="' + (p.temp === m[0] ? 'on' : '') + '" aria-pressed="' + (p.temp === m[0]) + '">' + m[1] + '</button>').join('') + '</div></div>';
+    if (refocus) { const f = el.head.querySelector(refocus); if (f) f.focus(); }
+
+    // --- the two panels, on one time axis ---
+    const ph = Math.round(Math.min(300, Math.max(150, innerHeight * 0.25))), th = Math.round(Math.min(170, Math.max(92, innerHeight * 0.14)));
+    const pt = 20, pb = pt + ph, tt = pb + 30, tb = tt + th, H = tb + 22;
+    const top = scaleFor(Math.max(byDay ? 0.1 : 10, ...bars.map((b) => Math.max(stack(b.s), b.prev ? stack(b.prev) : 0))) * 1.04);
+    const yP = (v) => pb - v / top.hi * ph;
+    let mn = 40, mx = 70; temps.forEach((x) => bars.forEach((b) => { const v = temp(b.s, x.id); if (v !== null) { if (v < mn) mn = v; if (v > mx) mx = v; } }));
+    const lo = Math.max(0, Math.floor((mn - 6) / 20) * 20), hi = Math.max(90, Math.ceil((mx + 4) / 10) * 10), yT = (v) => tb - (v - lo) / (hi - lo) * th;
+    const f = (v) => +v.toFixed(1), text = (x, y, s, anchor, cls) => '<text class="' + (cls || 'hx-tx') + '" x="' + f(x) + '" y="' + f(y) + '"' + (anchor ? ' text-anchor="' + anchor + '"' : '') + '>' + s + '</text>';
+    const hline = (y, cls) => '<line class="' + cls + '" x1="' + L + '" x2="' + (W - R) + '" y1="' + f(y) + '" y2="' + f(y) + '"/>';
+    let bg = '', fg = '';
+    if (span <= 45 * HX_D) for (let t = hxDay(from); t < to; t = hxDay(t, 1)) {
+      const dow = new Date(t).getDay(), x0 = X(Math.max(t, from)), x1 = X(Math.min(hxDay(t, 1), to));
+      if (dow === 0 || dow === 6) bg += '<rect class="hx-we" x="' + f(x0) + '" y="' + pt + '" width="' + f(x1 - x0) + '" height="' + (tb - pt) + '"/>';
+      if (span <= 10 * HX_D && t > from) bg += '<line class="hx-grid" x1="' + f(X(t)) + '" x2="' + f(X(t)) + '" y1="' + pt + '" y2="' + tb + '"/>';
+    }
+    for (let v = 0; v <= top.hi + 1e-9; v += top.st) bg += hline(yP(v), v === 0 ? 'hx-grid hx-base' : 'hx-grid') + text(L - 7, yP(v) + 4, +v.toFixed(2), 'end');
+    for (let v = lo; v <= hi; v += 20) bg += hline(yT(v), v === lo ? 'hx-grid hx-base' : 'hx-grid') + text(L - 7, yT(v) + 4, v, 'end');
+    bg += text(L, 12, (byDay ? 'Energy, kWh per ' : 'Power, average W per ') + HX_PER[si], '', 'hx-title') + text(L, tt - 9, 'Temperature, °C (' + (p.temp === 'max' ? 'peak' : 'average') + ')', '', 'hx-title');
+
+    const paths = { pc: '', pi: '' };
+    let ghost = '', pen = false;
+    const stacked = power.slice().reverse();
+    bars.forEach((b) => {
+      const x0 = X(Math.max(b.a, from)), x1 = X(Math.min(b.b, to)), room = x1 - x0;
+      b.x0 = x0; b.x1 = x1; b.cx = (x0 + x1) / 2;
+      const w = Math.max(0.6, Math.min(24, room - (room >= 8 ? 2 : room >= 5 ? 1 : 0.4))), x = b.cx - w / 2;
+      let base = pb;
+      stacked.forEach((dev, k) => {
+        const v = val(b.s, dev.id); if (!(v > 0)) return;
+        const h = Math.max(1.5, v / top.hi * ph), y = base - h - (k ? 1.5 : 0), r = k === power.length - 1 ? Math.min(4, w / 2, h) : 0;
+        paths[dev.id] += r ? 'M' + f(x) + ' ' + f(y + h) + 'V' + f(y + r) + 'Q' + f(x) + ' ' + f(y) + ' ' + f(x + r) + ' ' + f(y) + 'H' + f(x + w - r) + 'Q' + f(x + w) + ' ' + f(y) + ' ' + f(x + w) + ' ' + f(y + r) + 'V' + f(y + h) + 'Z' : 'M' + f(x) + ' ' + f(y) + 'h' + f(w) + 'v' + f(h) + 'h' + f(-w) + 'Z';
+        base = y;
+      });
+      if (b.prev) { const y = f(yP(stack(b.prev))); ghost += (pen ? 'L' : 'M') + f(x0) + ' ' + y + 'H' + f(x1); pen = true; } else pen = false;
+    });
+    fg += power.map((x) => '<path fill="' + x.color + '" d="' + paths[x.id] + '"/>').join('');
+    if (ghost) fg += '<path class="hx-ghost" d="' + ghost + '"/>';
+    temps.forEach((x) => {
+      let line = '', down = false;
+      bars.forEach((b) => { const v = temp(b.s, x.id); if (v === null) { down = false; return; } line += (down ? 'L' : 'M') + f(b.cx) + ' ' + f(yT(v)) + (down ? '' : 'h.01'); down = true; });
+      fg += '<path class="hx-line" stroke="' + x.color + '" d="' + line + '"/>';
+    });
+    if (this.on('tpi')) fg += hline(yT(HX_PI_LIMIT), 'hx-ref') + text(W - R, yT(HX_PI_LIMIT) - 5, 'Pi slows down at ' + HX_PI_LIMIT + ' °C', 'end');
+    hxTicks(from, to, pw).forEach((t) => { const x = X(t.t); fg += text(x, tb + 16, t.label, x < L + 24 ? 'start' : x > W - 30 ? 'end' : 'middle'); });
+    if (!power.length) fg += text(L + pw / 2, pt + ph / 2, 'Turn on a device above to see its power.', 'middle');
+    const cursor = '<g class="hx-cur"><rect class="hx-band" y="' + pt + '" height="' + (tb - pt) + '"/><line class="hx-x" y1="' + pt + '" y2="' + tb + '"/>'
+      + temps.map((x) => '<circle class="hx-dot" r="4" data-dot="' + x.id + '" fill="' + x.color + '"/>').join('') + '</g>';
+    el.svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); el.svg.setAttribute('height', H);
+    el.svg.innerHTML = bg + '<rect class="hx-band hx-under" y="' + pt + '" height="' + (tb - pt) + '" width="0"/>' + fg + cursor + '<rect class="hx-sel" y="' + pt + '" height="' + (tb - pt) + '" width="0"/>';
+    this.yT = yT; this.temp = temp; this.val = val; this.unit = unit; this.fmt = fmt; this.power = power; this.temps = temps; this.W = W;
+
+    // --- table and notes ---
+    const cost = (k) => '$' + (k * p.price).toFixed(2), share = (k) => (kwh ? Math.round(k / kwh * 100) + '%' : '–');
+    const temps2 = (id) => { const t = all.temps[id]; return t.n ? '<td>' + Math.round(t.sum / t.n) + ' °C</td><td>' + Math.round(t.max) + ' °C</td>' : '<td>–</td><td>–</td>'; };
+    const row = (name, color, id, peak, tid) => '<tr class="' + (id && !use[id] ? 'off' : '') + '"><th scope="row"><i style="background:' + color + '"></i>' + name + '</th>'
+      + (id ? '<td>' + hxK(all.kwh[id]) + ' kWh</td><td>' + (use[id] ? share(all.kwh[id]) : 'hidden') + '</td><td>' + cost(all.kwh[id]) + '</td><td>' + hxW(all.w[id]) + ' W</td><td>' + hxW(peak) + ' W</td>' : '<td></td><td></td><td></td><td></td><td></td>') + temps2(tid) + '</tr>';
+    el.table.innerHTML = '<table><thead><tr><th scope="col">By part</th><th scope="col">Energy</th><th scope="col">Share</th><th scope="col">Cost</th><th scope="col">Average</th><th scope="col">Peak</th><th scope="col">Temp. average</th><th scope="col">Temp. peak</th></tr></thead><tbody>'
+      + row('Desktop PC', HX_POWER[0].color, 'pc', all.pcPeak, 'tpc') + row('PC graphics card', HX_TEMPS[1].color, null, 0, 'tgpu') + row('Raspberry Pi', HX_POWER[1].color, 'pi', all.piPeak, 'tpi') + '</tbody></table>';
+    const busiest = bars.reduce((a, b) => (stack(b.s) > stack(a.s) ? b : a), bars[0]), piT = all.temps.tpi;
+    el.notes.innerHTML = (stack(busiest.s) ? '<li>The busiest ' + (step === HX_Q ? 'quarter hour' : HX_PER[si]) + ' was <b>' + this.barName(busiest) + '</b>, at ' + fmt(stack(busiest.s)) + ' ' + unit + '.</li>' : '')
+      + '<li>The PC was awake for <b>' + Math.round(all.awake / 4) + ' of ' + Math.round(hours) + ' hours</b>. Asleep, it draws about 4 W.</li>'
+      + (piT.n ? '<li>The Pi peaked at <b>' + Math.round(piT.max) + ' °C</b>, ' + (piT.max < HX_PI_LIMIT ? Math.round(HX_PI_LIMIT - piT.max) + ' below where it slows down.' : 'hot enough to slow itself down.') + '</li>' : '');
+
+    // --- controls ---
+    el.period.textContent = this.periodName();
+    this.root.querySelectorAll('[data-range]').forEach((b) => { const on = b.dataset.range === p.range && Math.abs(span - HX_SPAN[p.range]) <= HX_H; b.className = on ? 'on' : ''; b.setAttribute('aria-pressed', on); });
+    const q = (a) => this.root.querySelector('[data-act="' + a + '"]');
+    q('back').hidden = !this.backs.length; q('latest').hidden = to >= this.latest(p.range) - HX_H;
+    q('next').disabled = to >= this.latest(p.range); q('prev').disabled = from <= d.start;
+    q('compare').setAttribute('aria-pressed', p.compare);
+    el.hint.textContent = matchMedia('(pointer: coarse)').matches
+      ? 'Slide across the chart to read it.' + (step === HX_Q ? '' : ' Tap a bar twice to open it.')
+      : 'Drag across the chart to zoom. ' + (step === HX_Q ? 'Click to hold a reading.' : 'Click a bar to open it.');
+    el.charts.setAttribute('aria-label', 'Power and temperature, ' + this.periodName() + '. Arrow keys read the values, plus and minus zoom, Enter opens a bar.');
+    this.drawNav();
+    this.show(this.cur === null ? null : Math.min(this.cur, bars.length - 1));
+  }
+  // Point at bar i: move the crosshair and fill the readout. No re-render, so it keeps up with the pointer.
+  show(i) {
+    this.cur = i;
+    const svg = this.el.svg, tip = this.el.tip;
+    this.el.charts.classList.toggle('on', i !== null);
+    const under = svg.querySelector('.hx-under'); if (!under) return;
+    if (i === null) { under.setAttribute('width', 0); return; }
+    const b = this.bars[i], line = svg.querySelector('.hx-x');
+    under.setAttribute('x', b.x0); under.setAttribute('width', Math.max(1, b.x1 - b.x0));
+    svg.querySelector('.hx-cur .hx-band').setAttribute('width', 0);
+    line.setAttribute('x1', b.cx); line.setAttribute('x2', b.cx);
+    const future = b.a >= Date.now();
+    this.temps.forEach((x) => { const c = svg.querySelector('[data-dot="' + x.id + '"]'), v = this.temp(b.s, x.id); c.style.display = v === null ? 'none' : ''; if (v !== null) { c.setAttribute('cx', b.cx); c.setAttribute('cy', this.yT(v)); } });
+    const row = (cls, color, value, name) => '<div class="tr ' + cls + '" style="--c:' + color + '"><i></i><b>' + value + '</b><span>' + name + '</span></div>';
+    let html = '<div class="tt">' + this.barName(b) + '</div>';
+    if (!future) {
+      html += this.power.map((x) => row('', x.color, this.fmt(this.val(b.s, x.id)) + ' ' + this.unit, x.name)).join('');
+      if (this.power.length > 1) html += row('sum', 'transparent', this.fmt(this.power.reduce((t, x) => t + this.val(b.s, x.id), 0)) + ' ' + this.unit, 'total');
+    }
+    if (b.prev) html += row('was', 'var(--text)', this.fmt(this.power.reduce((t, x) => t + this.val(b.prev, x.id), 0)) + ' ' + this.unit, this.spanName());
+    if (!future && this.temps.length) html += '<div class="rule"></div>' + this.temps.map((x) => { const v = this.temp(b.s, x.id); return row('line', x.color, v === null ? 'asleep' : Math.round(v) + ' °C', x.name); }).join('');
+    tip.innerHTML = html;
+    const w = tip.offsetWidth, x = b.cx + 16 + w > this.W ? b.cx - 16 - w : b.cx + 16;
+    tip.style.transform = 'translate(' + Math.round(Math.max(0, x)) + 'px,26px)';
+  }
+  // The stretch under a drag: snapped like the zoom will be, with what it used.
+  span(x0, x1) { const s = Math.min(HX_STEPS[this.si], HX_H); return [Math.floor(this.timeAt(x0) / s) * s, Math.ceil(this.timeAt(x1) / s) * s]; }
+  picking(x0, x1) {
+    const [a, b] = this.span(x0, x1), sum = hxSum(this.d, a, b, { pc: true, pi: true }), kwh = this.power.reduce((t, x) => t + sum.kwh[x.id], 0), tip = this.el.tip;
+    this.show(null); this.el.charts.classList.add('on');
+    tip.innerHTML = '<div class="tt">' + hxShort(a) + ' ' + hxTime(a) + ' – ' + hxShort(b) + ' ' + hxTime(b) + '</div><div class="tr"><b>' + hxK(kwh) + ' kWh</b><span>$' + (kwh * this.p.price).toFixed(2) + '</span></div><div class="tt">Let go to zoom in</div>';
+    const w = tip.offsetWidth; tip.style.transform = 'translate(' + Math.round(x1 + 12 + w > this.W ? Math.max(0, x0 - 12 - w) : x1 + 12) + 'px,26px)';
+  }
+  indexAt(x) { const bars = this.bars; for (let i = 0; i < bars.length; i++) if (x < bars[i].x1) return i; return bars.length - 1; }
+  timeAt(x) { return this.from + Math.min(1, Math.max(0, (x - this.L) / this.pw)) * (this.to - this.from); }
+  // A click opens what was clicked: a week or a day bar becomes its own window; an hour opens its day.
+  open(i) {
+    const b = this.bars[i]; if (!b || b.a >= Date.now()) return;
+    const step = HX_STEPS[this.si];
+    if (step === HX_Q) { this.pinned = !this.pinned; this.show(i); return; }
+    if (step >= HX_D) this.set(b.a, b.b, true); else this.set(hxDay(b.a), hxDay(b.a, 1), true);
+    this.draw();
+  }
+  bindChart() {
+    const svg = this.el.svg, charts = this.el.charts;
+    const at = (e) => e.clientX - svg.getBoundingClientRect().left;
+    let drag = null;
+    svg.addEventListener('pointerdown', (e) => { if (e.button !== 0) return; drag = { x0: at(e), moved: false, touch: e.pointerType === 'touch', was: this.cur }; svg.setPointerCapture(e.pointerId); if (drag.touch) this.show(this.indexAt(drag.x0)); });
+    svg.addEventListener('pointermove', (e) => {
+      const x = at(e);
+      if (drag && drag.touch && Math.abs(x - drag.x0) > 6) drag.moved = true;
+      if (drag && !drag.touch) {
+        if (Math.abs(x - drag.x0) > 6) drag.moved = true;
+        if (drag.moved) {
+          const a = Math.max(this.L, Math.min(drag.x0, x)), b = Math.min(this.L + this.pw, Math.max(drag.x0, x)), sel = svg.querySelector('.hx-sel');
+          sel.setAttribute('x', a); sel.setAttribute('width', Math.max(0, b - a)); drag.x1 = x; this.picking(a, b); return;
+        }
+      }
+      if (!this.pinned || (drag && drag.touch)) this.show(this.indexAt(x));
+    });
+    svg.addEventListener('pointerup', (e) => {
+      const g = drag; drag = null; if (!g) return;
+      if (g.moved && !g.touch) {
+        const [a, b] = this.span(Math.max(this.L, Math.min(g.x0, g.x1)), Math.min(this.L + this.pw, Math.max(g.x0, g.x1)));
+        this.set(a, b, true); this.draw();
+      } else { const i = this.indexAt(at(e)); if (!g.touch || (!g.moved && i === g.was)) this.open(i); }
+    });
+    svg.addEventListener('pointercancel', () => { drag = null; });
+    svg.addEventListener('pointerleave', (e) => { if (!drag && !this.pinned && e.pointerType !== 'touch') this.show(null); });
+    // Ctrl+scroll (or a trackpad pinch) zooms; sideways or Shift+scroll pans. A plain scroll still scrolls the page.
+    let turned = 0;
+    svg.addEventListener('wheel', (e) => {
+      const zoom = e.ctrlKey || e.metaKey, pan = !zoom && (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY));
+      if (!zoom && !pan) return;
+      e.preventDefault();
+      const fresh = Date.now() - turned > 600; turned = Date.now();
+      if (zoom) this.zoom(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * 0.004), this.timeAt(at(e)), fresh);
+      else { const by = (e.deltaX || e.deltaY) / this.pw * (this.to - this.from); this.set(this.from + by, this.to + by, fresh); }
+      this.later();
+    }, { passive: false });
+    charts.addEventListener('keydown', (e) => {
+      const k = e.key, n = this.bars.length, cur = this.cur;
+      let used = true;
+      if (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'Home' || k === 'End') this.show(k === 'Home' ? 0 : k === 'End' ? n - 1 : cur === null ? (k === 'ArrowLeft' ? n - 1 : 0) : Math.max(0, Math.min(n - 1, cur + (k === 'ArrowLeft' ? -1 : 1))));
+      else if (k === 'PageUp' || k === 'PageDown') this.step(k === 'PageUp' ? -1 : 1);
+      else if (k === '+' || k === '=' || k === '-') { this.zoom(k === '-' ? 2 : 0.5, cur === null ? (this.from + this.to) / 2 : (this.bars[cur].a + this.bars[cur].b) / 2, true); this.draw(); }
+      else if (k === 'Enter' && cur !== null) this.open(cur);
+      else if (k === 'Escape' && (cur !== null || this.backs.length)) { this.pinned = false; if (cur !== null) this.show(null); else this.zoomOut(); }
+      else used = false;
+      if (used) { e.preventDefault(); e.stopPropagation(); this.el.say.textContent = this.cur === null ? this.periodName() : this.el.tip.innerText.replace(/\n+/g, ', '); }
+    });
+    charts.addEventListener('blur', () => { if (!this.pinned) this.show(null); });
+  }
+  // The strip under the chart is the whole history. Drag the window to move, drag an edge to widen or narrow it.
+  drawNav() {
+    const nav = this.el.nav, W = nav.clientWidth || this.el.charts.clientWidth, H = 40, d = this.d;
+    if (!this.days || this.days.today !== d.today) {
+      const v = []; for (let a = d.start; a <= d.today; a = hxDay(a, 1)) { const s = hxSum(d, a, hxDay(a, 1), { pc: true, pi: true }); v.push((s.pc + s.pi) / 4000); }
+      this.days = { today: d.today, v, max: Math.max(...v) };
+    }
+    const all = this.end() - d.start, X = (t) => (t - d.start) / all * W, { v, max } = this.days;
+    let area = 'M0 ' + H;
+    v.forEach((k, i) => { area += 'L' + ((i + 0.5) / v.length * W).toFixed(1) + ' ' + (H - 3 - k / max * (H - 8)).toFixed(1); });
+    area += 'L' + W + ' ' + H + 'Z';
+    let x0 = X(this.from), x1 = X(this.to);
+    if (x1 - x0 < 10) { const m = (x0 + x1) / 2; x0 = m - 5; x1 = m + 5; }
+    x0 = Math.max(0, x0); x1 = Math.min(W, x1);
+    this.win = { x0, x1, W, all };
+    let months = '';
+    const c = new Date(d.start); c.setDate(1); c.setMonth(c.getMonth() + 1);
+    for (; c.getTime() < this.end(); c.setMonth(c.getMonth() + (W < 600 ? 6 : 3))) months += '<text class="hx-tx" x="' + X(c.getTime()).toFixed(1) + '" y="11">' + (c.getMonth() === 0 ? c.getFullYear() : hxDate(c.getTime(), { month: 'short' })) + '</text>';
+    nav.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    nav.innerHTML = '<path class="hx-mini-area" d="' + area + '"/>' + months + '<rect class="hx-win" x="' + x0.toFixed(1) + '" y="0.5" width="' + (x1 - x0).toFixed(1) + '" height="' + (H - 1) + '" rx="4"/>'
+      + [x0, x1].map((x) => '<rect class="hx-grip" x="' + (Math.max(0, Math.min(W - 4, x - 2))).toFixed(1) + '" y="11" width="4" height="18" rx="2"/>').join('');
+  }
+  bindNav() {
+    const nav = this.el.nav;
+    let drag = null;
+    const at = (e) => e.clientX - nav.getBoundingClientRect().left;
+    const remember = () => { if (!drag.kept) { this.backs.push([drag.from, drag.to]); drag.kept = true; } };
+    const move = (e) => {
+      if (!drag || Math.abs(at(e) - drag.x) < 1) return;
+      remember();
+      const by = (at(e) - drag.x) / this.win.W * this.win.all;
+      if (drag.mode === 'l') this.set(Math.min(drag.from + by, drag.to - 3 * HX_H), drag.to);
+      else if (drag.mode === 'r') this.set(drag.from, Math.max(drag.to + by, drag.from + 3 * HX_H));
+      else this.set(drag.from + by, drag.to + by);
+      this.later();
+    };
+    nav.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      const x = at(e), { x0, x1, W, all } = this.win, grab = e.pointerType === 'touch' ? 16 : 6;
+      let mode = Math.abs(x - x0) <= grab && x <= (x0 + x1) / 2 ? 'l' : Math.abs(x - x1) <= grab ? 'r' : 'move';
+      const span = this.to - this.from;
+      drag = { mode, x, from: this.from, to: this.to };
+      if (mode === 'move' && (x < x0 || x > x1)) { remember(); const mid = this.d.start + x / W * all; this.set(mid - span / 2, mid + span / 2); this.later(); drag.from = this.from; drag.to = this.to; }
+      nav.setPointerCapture(e.pointerId);
+    });
+    nav.addEventListener('pointermove', move);
+    nav.addEventListener('pointerup', () => { drag = null; });
+    nav.addEventListener('pointercancel', () => { drag = null; });
+  }
+}
 // Who is signed in. Sample data until the back end keeps real sessions; only this browser's name is read for real.
 function sampleSessions() {
   const ua = navigator.userAgent;
@@ -1058,7 +1471,7 @@ function sampleSessions() {
 }
 
 class Component extends DCLogic {
-  constructor(p) { super(p); this.state = { pop: null, away: false, bar: false, note: false, dismissed: {}, sessions: sampleSessions(), ending: [], stage: 'login', fx: 'idle', pc: 'off', mcp: 'on', hole: true, lockdown: true, sel: 'pc', view: 'dash', name: 'Athena', theme: 'amethyst', sdWritten: 2.7, sdBase: 0, sdRated: 15, sdUnit: 'TB', sdSaved: null, sdConfirm: false, undoUntil: 0, now: Date.now(), range: 'week', leaving: false, nudge: false, unlockAsk: false, series: loadSeries(), hover: null, drawN: 0, scrub: null, scrubKeys: false }; }
+  constructor(p) { super(p); this.state = { pop: null, away: false, bar: false, note: false, dismissed: {}, sessions: sampleSessions(), ending: [], stage: 'login', fx: 'idle', pc: 'off', mcp: 'on', hole: true, lockdown: true, sel: 'pc', view: 'dash', name: 'Athena', theme: 'amethyst', sdWritten: 2.7, sdBase: 0, sdRated: 15, sdUnit: 'TB', sdSaved: null, sdConfirm: false, undoUntil: 0, now: Date.now(), leaving: false, nudge: false, unlockAsk: false, scrub: null, scrubKeys: false }; }
   goView(v) { this.setState({ leaving: true }); setTimeout(() => this.setState({ view: v, leaving: false }), 200); }
   poke() { this.setState({ nudge: true }); setTimeout(() => this.setState({ nudge: false }), 450); }
   // Signing in: the owl wakes (eyes flare, wings rise, it crouches) while the form fades, then the app is rendered
@@ -1367,39 +1780,8 @@ class Component extends DCLogic {
     };
     this.raf = requestAnimationFrame(draw);
   }
-  history(range) {
-    const wave = (i, a, b) => Math.max(0.05, a + b * Math.sin(i * 1.7) * Math.cos(i * 0.6));
-    if (range === 'day') return Array.from({ length: 24 }, (_, i) => ({ v: +(0.03 + (i >= 18 && i <= 23 ? 0.13 : i >= 9 && i <= 12 ? 0.05 : 0) + 0.01 * Math.sin(i)).toFixed(2), label: i % 6 === 0 ? ['12a', '6a', '12p', '6p'][i / 6] : '', name: i + ':00' }));
-    if (range === 'week') return ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d, i) => ({ v: +wave(i, 1.1, 0.35).toFixed(2) + (i >= 5 ? 0.7 : 0), label: d, name: d }));
-    if (range === 'month') return Array.from({ length: 30 }, (_, i) => ({ v: +(wave(i, 1.2, 0.4) + (i % 7 >= 5 ? 0.6 : 0)).toFixed(2), label: (i + 1) % 5 === 0 ? String(i + 1) : '', name: 'Day ' + (i + 1) }));
-    return ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].map((m, i) => ({ v: Math.round(32 + 10 * Math.cos((i - 0.5) * Math.PI / 6) + 3 * Math.sin(i * 2.3)), label: m, name: m }));
-  }
-  toggle(id) {
-    const cur = this.state.series, next = SERIES.map((x) => x.id).filter((k) => (k === id ? cur.indexOf(k) < 0 : cur.indexOf(k) >= 0));
-    try { localStorage.setItem(SERIES_KEY, JSON.stringify(next)); } catch (e) {}
-    this.setState({ series: next });
-  }
-  setRange(k) { if (this.state.range !== k) this.setState({ range: k, hover: null, drawN: this.state.drawN + 1 }); }
-  // Placeholder readings for every series, from the same kWh figures the old bars used.
-  seriesData(range) {
-    if (this.sdCache && this.sdCache.range === range) return this.sdCache;
-    const kwh = this.history(range), n = kwh.length, hrs = { day: 1, week: 24, month: 24, year: 730 }[range];
-    const full = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' };
-    const names = kwh.map((d, i) => (range === 'day' ? (i % 12 || 12) + (i < 12 ? ' AM' : ' PM') : full[d.name] || d.name));
-    const W = kwh.map((d) => d.v * 1000 / hrs), lo = Math.min(...W), span = Math.max(1, Math.max(...W) - lo);
-    const r1 = (v) => Math.round(v * 10) / 10, l = W.map((w) => (w - lo) / span);
-    const pi = W.map((_, i) => r1(6.8 + 0.5 * Math.sin(i * 1.9)));
-    const vals = {
-      total: W.map(r1), pi,
-      pc: W.map((w, i) => r1(Math.max(0, w * 0.9 - pi[i]))),
-      tpi: l.map((x, i) => r1(41 + 15 * x + 1.6 * Math.sin(2.1 * i))),
-      tpc: l.map((x, i) => r1(36 + 40 * x + 2.2 * Math.sin(1.3 * i + 1))),
-      tgpu: l.map((x, i) => r1(33 + 31 * x * (0.65 + 0.35 * Math.cos(0.9 * i)) + 1.4 * Math.sin(1.7 * i)))
-    };
-    return (this.sdCache = { range, n, names, vals, labels: kwh.map((d) => d.label) });
-  }
   renderVals() {
-    const { stage, fx, pc, mcp, hole, lockdown, sel, view, name, theme, sdWritten, sdBase, sdRated, sdUnit, sdSaved, sdConfirm, undoUntil, now, range, leaving, nudge, unlockAsk } = this.state;
+    const { stage, fx, pc, mcp, hole, lockdown, sel, view, name, theme, sdWritten, sdBase, sdRated, sdUnit, sdSaved, sdConfirm, undoUntil, now, leaving, nudge, unlockAsk } = this.state;
     const H = (v) => (lockdown ? '•••' : v);
     const ratedTB = sdUnit === 'TB' ? sdRated : sdRated / 1000, sdUsed = Math.max(0, sdWritten - sdBase);
     const sdWear = Math.min(100, Math.round(sdUsed / ratedTB * 100)), sdLeft = Math.max(0, ratedTB - sdUsed);
@@ -1415,33 +1797,6 @@ class Component extends DCLogic {
     const themes = Object.keys(T).map((k) => ({ ...T[k], on: k === theme, edge: k === theme ? T[k].acc : 'rgba(255,255,255,.14)', pick: g(() => this.setState({ theme: k })) }));
     const undoActive = sdSaved !== null && undoUntil > now;
     const secs = Math.max(0, Math.ceil((undoUntil - now) / 1000));
-    const data = this.history(range);
-    const total = data.reduce((s, d) => s + d.v, 0);
-    const prevF = { day: 1.09, week: 0.93, month: 1.14, year: 1.04 }[range];
-    const prev = total * prevF, change = Math.round((total - prev) / prev * 100);
-    const peak = data.reduce((a, d) => (d.v > a.v ? d : a), data[0]);
-    const unit = { day: 'day', week: 'week', month: 'month', year: 'year' }[range];
-    const peakWord = { day: 'hour', week: 'day', month: 'day', year: 'month' }[range];
-    const ranges = [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year']];
-    const sd = this.seriesData(range), N = sd.n, on = this.state.series, hov = this.state.hover;
-    const act = SERIES.filter((x) => on.indexOf(x.id) >= 0), pOn = act.filter((x) => x.grp === 'power'), tOn = act.filter((x) => x.grp === 'therm');
-    const dual = pOn.length > 0 && tOn.length > 0;
-    const scaleOf = (grp) => {
-      const src = (grp === 'power' ? pOn : tOn), use = src.length ? src : SERIES.filter((x) => x.grp === grp);
-      let mn = Infinity, mx = -Infinity; use.forEach((x) => sd.vals[x.id].forEach((v) => { if (v < mn) mn = v; if (v > mx) mx = v; }));
-      return grp === 'power' ? scaleFor(0, mx * 1.03, 4, true) : scaleFor(mn, mx + (mx - mn) * 0.05, 4, false);
-    };
-    const sc = { power: scaleOf('power'), therm: scaleOf('therm') };
-    const leftGrp = pOn.length || !tOn.length ? 'power' : 'therm';
-    const frac = (x, v) => (v - sc[x.grp].lo) / (sc[x.grp].hi - sc[x.grp].lo);
-    const num = (v) => String(+v.toFixed(2));
-    const tick = (k, cls, grp) => ({ top: k * 25, label: num(sc[grp].hi - sc[grp].st * k), cls });
-    const hi = hov != null ? Math.min(hov, N - 1) : Math.min(this.lastHover || 0, N - 1);
-    if (hov != null) this.lastHover = hov;
-    const hx = N > 1 ? hi / (N - 1) * 100 : 0;
-    const money = (x, v) => (x.unit === 'W' ? (v < 10 ? v.toFixed(1) : Math.round(v)) + ' W' : v.toFixed(1) + ' °C');
-    const tb = tOn[0] || SERIES[3], tv = sd.vals[tb.id];
-    const tpk = tv.reduce((a, v, i) => (v > tv[a] ? i : a), 0), tavg = tv.reduce((a, v) => a + v, 0) / tv.length;
     const mcpOn = mcp === 'on', busy = mcp === 'busy';
     const pcW = pc === 'on' ? 142 : pc === 'waking' ? 38 : 4;
     const icons = {
@@ -1540,48 +1895,7 @@ class Component extends DCLogic {
       doReset: g(() => this.setState({ sdConfirm: false, sdSaved: sdBase, sdBase: sdWritten, undoUntil: Date.now() + 300000, now: Date.now() })),
       undoReset: g(() => this.setState({ sdBase: sdSaved, sdSaved: null, undoUntil: 0 })),
       undoLeft: Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0'),
-      pillX: (ranges.findIndex((r) => r[0] === range) * 100) + '%',
-      ranges: ranges.map(([k, n]) => ({ name: n, on: k === range, cls: k === range ? 'on' : '', pick: () => this.setRange(k) })),
-      powerTgs: SERIES.filter((x) => x.grp === 'power').map((x) => ({ ...x, on: on.indexOf(x.id) >= 0, pick: () => this.toggle(x.id) })),
-      thermTgs: SERIES.filter((x) => x.grp === 'therm').map((x) => ({ ...x, on: on.indexOf(x.id) >= 0, pick: () => this.toggle(x.id) })),
-      boxCls: dual ? 'dual' : '', plotCls: hov != null && act.length ? 'hov' : '', wipeCls: 'wipe' + (this.state.drawN % 2),
-      unitL: act.length ? (leftGrp === 'power' ? 'W' : '°C') : '', unitR: dual ? '°C' : '',
-      chartLabel: act.length ? 'Line chart of ' + act.map((x) => x.name).join(', ') + ' over the ' + range : 'Chart with nothing selected',
-      ticksL: [0, 1, 2, 3, 4].map((k) => tick(k, k === 4 ? 'base' : '', leftGrp)),
-      ticksR: [0, 1, 2, 3, 4].map((k) => tick(k, dual ? '' : 'off', 'therm')),
-      lines: SERIES.map((x) => {
-        const d = curve(sd.vals[x.id].map((v, i) => [N > 1 ? i / (N - 1) * 1000 : 0, (1 - frac(x, v)) * 1000]));
-        const isOn = on.indexOf(x.id) >= 0;
-        return { id: x.id, color: x.color, d, area: d + 'L1000 1000L0 1000Z', cls: isOn ? (act.length === 1 ? 'on solo' : 'on') : '' };
-      }),
-      hoverX: hx.toFixed(2),
-      dots: SERIES.map((x) => ({ color: x.color, rgb: x.rgb, cls: on.indexOf(x.id) >= 0 ? 'on' : '', top: ((1 - frac(x, sd.vals[x.id][hi])) * 100).toFixed(2) })),
-      tipStyle: hx > 50 ? 'right: calc(' + (100 - hx).toFixed(2) + '% + 14px)' : 'left: calc(' + hx.toFixed(2) + '% + 14px)',
-      tipTitle: sd.names[hi],
-      tipRows: act.map((x) => ({ color: x.color, name: x.name, value: money(x, sd.vals[x.id][hi]) })),
-      noneCls: act.length ? '' : 'on',
-      xCls: range === 'year' ? 'yr' : '',
-      xlabels: sd.labels.map((t, i) => (t ? { label: t, left: (N > 1 ? i / (N - 1) * 100 : 0).toFixed(2), cls: i % 2 ? 'alt' : '' } : null)).filter(Boolean),
-      plotMove: (e) => {
-        const r = e.currentTarget.getBoundingClientRect(); if (!r.width) return;
-        const i = Math.max(0, Math.min(N - 1, Math.round((e.clientX - r.left) / r.width * (N - 1))));
-        if (this.state.hover !== i) this.setState({ hover: i });
-      },
-      plotLeave: (e) => { if (e && e.pointerType === 'touch') return; if (this.state.hover !== null) this.setState({ hover: null }); },
-      plotKey: (e) => {
-        const cur = this.state.hover, k = e.key;
-        if (k === 'Escape') { if (cur !== null) this.setState({ hover: null }); return; }
-        const to = k === 'ArrowLeft' ? (cur === null ? N - 1 : cur - 1) : k === 'ArrowRight' ? (cur === null ? 0 : cur + 1) : k === 'Home' ? 0 : k === 'End' ? N - 1 : null;
-        if (to === null) return;
-        e.preventDefault(); this.setState({ hover: Math.max(0, Math.min(N - 1, to)) });
-      },
-      verdict: change <= -5 ? 'Looks good.' : change < 5 ? 'Holding steady.' : 'Running a bit high.',
-      insights: [
-        { cls: '', text: 'You used ' + total.toFixed(1) + ' kWh this ' + unit + ', ' + Math.abs(change) + '% ' + (change <= 0 ? 'less' : 'more') + ' than the ' + unit + ' before.' },
-        { cls: 'mute', text: 'Your busiest ' + peakWord + ' was ' + peak.name + ' at ' + peak.v + ' kWh.' },
-        { cls: 'mute', text: change > 0 ? 'Your desktop PC is most of it. Putting it to sleep when you step away is the quickest saving.' : 'Your desktop PC is still most of it, but it slept more than usual.' },
-        { cls: 'mute', text: tb.name + ' peaked at ' + tv[tpk].toFixed(0) + ' °C (' + sd.names[tpk] + ') and averaged ' + tavg.toFixed(0) + ' °C.' }
-      ]
+      histRef: this.histRef || (this.histRef = (el) => { if (this.hist) this.hist.destroy(); this.hist = el ? new HistoryView(el, () => this.goView('dash')) : null; })
     };
   }
 }
