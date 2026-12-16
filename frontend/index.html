@@ -114,8 +114,8 @@ a{color:var(--hi)}a:hover{color:#fff}
 .seg.ranges button.on{color:var(--onacc)}
 
 /* ---------- Header ---------- */
-.shell{animation:fadein .4s ease-out .2s backwards;position:relative;max-width:1600px;min-height:100vh;min-height:100dvh;margin:0 auto;padding:clamp(16px,3vh,28px) clamp(16px,3vw,40px) clamp(16px,3vh,32px);display:flex;flex-direction:column;gap:clamp(14px,2.6vh,28px)}
-.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 10px}
+.shell{position:relative;max-width:1600px;min-height:100vh;min-height:100dvh;margin:0 auto;padding:clamp(16px,3vh,28px) clamp(16px,3vw,40px) clamp(16px,3vh,32px);display:flex;flex-direction:column;gap:clamp(14px,2.6vh,28px)}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 10px;animation:fadein .4s ease-out .2s backwards}
 .brand{display:flex;align-items:center;gap:14px;min-width:0;margin-right:auto}
 .brand .mark{width:34px;height:34px}
 .brand-name{font-weight:600;font-size:24px;line-height:1;letter-spacing:-.03em;overflow-wrap:anywhere}
@@ -299,19 +299,34 @@ a{color:var(--hi)}a:hover{color:#fff}
 .col{position:absolute;top:0;height:100%;transform:translateY(-101%);animation:curtain 1s both;background:linear-gradient(180deg,var(--deep) 0%,var(--mid) 70%,var(--acc) 96%,var(--hi) 100%);box-shadow:inset 1px 0 0 rgba(255,255,255,.1),inset -1px 0 0 rgba(0,0,0,.3)}
 @keyframes curtain{0%{transform:translateY(-101%);animation-timing-function:cubic-bezier(.25,.7,.25,1)}36%{transform:translateY(0);animation-timing-function:linear}64%{transform:translateY(0);animation-timing-function:cubic-bezier(.6,0,.9,.35)}100%{transform:translateY(101%)}}
 
-/* ---------- Motion ---------- */
+/* ---------- Motion ----------
+   Glass (.card, .node) blurs whatever is painted behind it. If an ancestor has opacity below 1 (or a filter or mask) it
+   becomes a "backdrop root": the glass inside can only see that ancestor's own content, so the blur drops out for the
+   whole fade and snaps back when it ends. So nothing that CONTAINS glass may fade. Views that hold glass (dashboard,
+   history) move as one piece with transform only, while their glass-free parts and the contents of each card fade,
+   and a card entering the detail column slides in without fading its own surface. Views without glass (settings,
+   the locked notice) can still fade as a whole. */
 @keyframes fade{from{opacity:0}}
 @keyframes fadein{from{opacity:0}}
+@keyframes fadeout{to{opacity:0}}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}}
+@keyframes lift{from{transform:translateY(10px)}}
 .enter{animation:rise .3s var(--ease) backwards}
+.card.enter{animation-name:lift}
 .stag>*{animation:rise .36s var(--ease) backwards}
 .stag>:nth-child(2){animation-delay:.04s}.stag>:nth-child(3){animation-delay:.08s}.stag>:nth-child(4){animation-delay:.12s}.stag>:nth-child(5){animation-delay:.16s}.stag>:nth-child(6){animation-delay:.2s}.stag>:nth-child(n+7){animation-delay:.24s}
 @keyframes vin{from{opacity:0;transform:translateY(10px) scale(.99)}}
 @keyframes vout{to{opacity:0;transform:translateY(-8px) scale(1.01)}}
-@keyframes hin{from{opacity:0;transform:translateY(28px)}}
-@keyframes hout{to{opacity:0;transform:translateY(28px)}}
+@keyframes gin{from{transform:translateY(10px) scale(.99)}}
+@keyframes gout{to{transform:translateY(-8px) scale(1.01)}}
+@keyframes hin{from{transform:translateY(28px)}}
+@keyframes hout{to{transform:translateY(28px)}}
 .vin{animation:vin .3s var(--ease) backwards}.vout{animation:vout .2s cubic-bezier(.6,0,.8,.4) both}
+.gin{animation:gin .3s var(--ease) backwards}.gout{animation:gout .2s cubic-bezier(.6,0,.8,.4) both}
 .hin{animation:hin .38s var(--ease) backwards}.hout{animation:hout .2s cubic-bezier(.6,0,.8,.4) both}
+/* what fades inside the two views that hold glass */
+.gin>.power,.gin>.histbtn,.gin .core,.gin .viz,.hin>.hist-head,.hin>.histbtn,.hin .card>*{animation:fadein .34s ease-out backwards}
+.gout>.power,.gout>.histbtn,.gout .core,.gout .viz,.gout .card>*,.hout>.hist-head,.hout>.histbtn,.hout>.locked,.hout .card>*{animation:fadeout .2s cubic-bezier(.6,0,.8,.4) both}
 
 /* ---------- Small windows ---------- */
 @media (max-width:720px){.solar{display:none!important}.tiles{display:flex!important}.brand-name{font-size:22px}}
@@ -1078,7 +1093,7 @@ class Component extends DCLogic {
       showSettings: view === 'settings', showDash: view === 'dash',
       toggleSettings: () => this.goView(view === 'settings' ? 'dash' : 'settings'),
       showHist: view === 'history', openHist: () => this.goView('history'), closeHist: () => this.goView('dash'),
-      dashFx: leaving && view === 'dash' ? 'vout' : 'vin', setFx: leaving && view === 'settings' ? 'vout' : 'vin', histFx: leaving && view === 'history' ? 'hout' : 'hin',
+      dashFx: leaving && view === 'dash' ? 'gout' : 'gin', setFx: leaving && view === 'settings' ? 'vout' : 'vin', histFx: leaving && view === 'history' ? 'hout' : 'hin',
       gearRot: view === 'settings' ? '90deg' : '0deg',
       sdDash: (lockdown ? 0 : sdWear / 100 * 314).toFixed(0) + ' 314', sdWearText: H(sdWear + '%'), sdRated, sdErrors: H('0'),
       sdUsedText: H(sdUsed.toFixed(2) + ' TB'), sdLeftText: H(sdLeft >= 1 ? sdLeft.toFixed(1) + ' TB' : Math.round(sdLeft * 1000) + ' GB'),
