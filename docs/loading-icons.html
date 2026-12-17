@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Athena loading icons for review</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--sans:"Geist",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--text:#f5f2ff;--ease:cubic-bezier(.22,1,.36,1);--k:1;
+  --acc:#9d6bff;--accrgb:157,107,255;--deep:#4b2bb0;--hi:#c9b2ff;--hirgb:201,178,255;--panel:#1a1030;--bg:#0b0716;--lrgb:231,220,255}
+*,*::before,*::after{box-sizing:border-box}
+html{color-scheme:dark;background:var(--bg)}
+body{min-height:100vh}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 var(--sans);-webkit-font-smoothing:antialiased;transition:background .35s;
+  background-image:radial-gradient(60vmax 40vmax at 15% -10%,rgba(var(--accrgb),.18),transparent 70%)}
+:focus-visible{outline:2px solid var(--hi);outline-offset:3px}
+.wrap{max-width:1080px;margin:0 auto;padding:48px 24px 96px}
+h1{font-weight:600;font-size:clamp(30px,4vw,44px);letter-spacing:-.035em;line-height:1.05;margin:0 0 10px}
+.lede{color:rgba(var(--lrgb),.7);max-width:58ch;margin:0}
+.bar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:28px 0 36px;padding:12px 0;background:linear-gradient(var(--bg) 70%,transparent)}
+.seg{display:inline-flex;border:1px solid rgba(var(--lrgb),.2);border-radius:12px;padding:3px;gap:2px}
+.seg button,.btn{font:500 13px var(--sans);color:var(--text);background:none;border:0;border-radius:9px;height:32px;padding:0 12px;cursor:pointer;display:inline-flex;align-items:center;gap:7px}
+.seg button[aria-pressed="true"]{background:rgba(var(--accrgb),.22);color:#fff}
+.btn{border:1px solid rgba(var(--lrgb),.2);border-radius:12px;height:38px;padding:0 14px}
+.btn:hover,.seg button:hover{background:rgba(var(--lrgb),.08)}
+.btn.primary{background:var(--acc);color:var(--bg);border-color:transparent}
+.btn.primary:hover{background:var(--hi)}
+.sw{width:12px;height:12px;border-radius:50%;display:inline-block}
+.spacer{flex:1}
+.note-rm{color:rgba(var(--lrgb),.6);font-size:13px}
+
+.icon{display:grid;grid-template-columns:minmax(220px,300px) 1fr;gap:28px;padding:28px 0;border-top:1px solid rgba(var(--lrgb),.12)}
+.stage{aspect-ratio:1;border-radius:24px;display:grid;place-items:center;background:radial-gradient(closest-side,rgba(var(--accrgb),.12),transparent),rgba(var(--lrgb),.03);border:1px solid rgba(var(--lrgb),.1)}
+.stage .ld{width:62%;height:62%}
+h2{font-size:22px;font-weight:600;letter-spacing:-.02em;margin:0 0 4px;display:flex;gap:12px;align-items:baseline}
+h2 .n{color:var(--hi);font-variant-numeric:tabular-nums;font-weight:500}
+.idea{color:rgba(var(--lrgb),.72);margin:0 0 18px;max-width:60ch}
+.sizes{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:18px}
+.chip{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:14px;background:rgba(var(--lrgb),.04);border:1px solid rgba(var(--lrgb),.1);font-size:13px;color:rgba(var(--lrgb),.7)}
+.chip .ld48{width:48px;height:48px}
+.chip .ld20{width:20px;height:20px}
+.fakebtn{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px;border-radius:12px;background:var(--acc);color:var(--bg);font-weight:500;font-size:13px}
+.fakebtn .ld{width:18px;height:18px;--acc:var(--bg);--hi:var(--bg)}
+.fb{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start}
+.vote{display:inline-flex;gap:6px}
+.vote button{height:34px;padding:0 14px;border-radius:10px;border:1px solid rgba(var(--lrgb),.2);background:none;color:var(--text);font:500 13px var(--sans);cursor:pointer}
+.vote button[aria-pressed="true"].like{background:rgba(110,231,168,.18);border-color:#6ee7a8;color:#c9ffe2}
+.vote button[aria-pressed="true"].no{background:rgba(255,122,154,.16);border-color:#ff7a9a;color:#ffd3de}
+textarea{flex:1 1 280px;min-height:62px;resize:vertical;border-radius:12px;border:1px solid rgba(var(--lrgb),.2);background:rgba(var(--lrgb),.04);color:var(--text);font:14px/1.45 var(--sans);padding:8px 12px}
+textarea::placeholder{color:rgba(var(--lrgb),.45)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);opacity:0;background:var(--panel);border:1px solid rgba(var(--lrgb),.2);padding:10px 16px;border-radius:12px;transition:.25s var(--ease)}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+@media (max-width:680px){.icon{grid-template-columns:1fr}.stage{max-width:300px}}
+
+/* ---------- shared ---------- */
+.ld{display:block;overflow:visible}
+.ld *{transform-box:fill-box}
+.paused .ld *, .paused .ld{animation-play-state:paused!important}
+
+/* 1 Vigil: owl eyes glance left, right, then blink */
+.vigil .ring{fill:none;stroke:var(--hi);stroke-width:7;opacity:.55}
+.vigil .look{animation:v-look calc(2.4s*var(--k)) var(--ease) infinite}
+.vigil .pupil{fill:var(--acc)}
+.vigil .halo{fill:var(--acc);opacity:.45;filter:blur(6px)}
+.vigil .glint{fill:#fff}
+.vigil .lid{fill:var(--bg);transform-origin:50% 0;transform:scaleY(0);animation:v-blink calc(2.4s*var(--k)) ease-in-out infinite}
+@keyframes v-look{0%,8%{transform:translateX(0)}18%,34%{transform:translateX(-11px)}46%,62%{transform:translateX(11px)}72%,100%{transform:translateX(0)}}
+@keyframes v-blink{0%,78%,92%,100%{transform:scaleY(0)}85%{transform:scaleY(1)}}
+
+/* 2 Wingbeat: the logo's six feathers fold in and fan out in a wave */
+.wing path{fill:var(--acc)}
+.wing .body{fill:var(--hi);opacity:.9}
+.wing .f{transform-origin:var(--ox) var(--oy);transform-box:view-box;animation:w-fold calc(1.6s*var(--k)) cubic-bezier(.5,0,.3,1.4) infinite;animation-delay:calc(var(--d)*var(--k))}
+.wing .f.r{animation-name:w-fold-r}
+@keyframes w-fold{0%,55%,100%{transform:rotate(0) scale(1);opacity:1}25%{transform:rotate(38deg) scale(.55);opacity:.35}}
+@keyframes w-fold-r{0%,55%,100%{transform:rotate(0) scale(1);opacity:1}25%{transform:rotate(-38deg) scale(.55);opacity:.35}}
+
+/* 3 Hoot: the owl silhouette calls; rings carry outward */
+.hoot .owl{fill:var(--hi);transform-origin:50% 50%;animation:h-call calc(1.5s*var(--k)) var(--ease) infinite}
+.hoot .wave{fill:none;stroke:var(--acc);stroke-width:2.2;transform-origin:50% 50%;opacity:0;animation:h-wave calc(1.5s*var(--k)) cubic-bezier(.2,.6,.3,1) infinite}
+.hoot .wave:nth-of-type(2){animation-delay:calc(.5s*var(--k))}
+.hoot .wave:nth-of-type(3){animation-delay:calc(1s*var(--k))}
+@keyframes h-call{0%,100%{transform:scale(1)}12%{transform:scale(.88)}26%{transform:scale(1.04)}}
+@keyframes h-wave{0%{transform:scale(.45);opacity:.9}100%{transform:scale(1.25);opacity:0}}
+
+/* 4 Olive Crown: Athena's olive leaves grow into a wreath, then fall away */
+.olive g{transform-box:view-box}
+.olive .stem{fill:none;stroke:rgba(var(--lrgb),.22);stroke-width:1.5}
+.olive .leaf{fill:var(--acc);transform-origin:50% 100%;transform:scale(0);animation:o-grow calc(2.2s*var(--k)) var(--ease) infinite;animation-delay:calc(var(--i)*.09s*var(--k))}
+.olive .leaf.alt{fill:var(--hi)}
+.olive .spin{transform-origin:50% 50%;transform-box:view-box;animation:o-turn calc(6.6s*var(--k)) linear infinite}
+@keyframes o-grow{0%{transform:scale(0);opacity:0}18%{transform:scale(1);opacity:1}62%{transform:scale(1);opacity:1}80%,100%{transform:scale(.2) translateY(6px);opacity:0}}
+@keyframes o-turn{to{transform:rotate(360deg)}}
+
+/* 5 Night Watch: one pupil, and a crescent moon that sweeps across it like a slow eclipse */
+.moon .iris{fill:none;stroke:rgba(var(--lrgb),.22);stroke-width:2}
+.moon .core{fill:var(--acc);transform-origin:50% 50%;animation:m-glow calc(1.8s*var(--k)) ease-in-out infinite}
+.moon .halo{fill:var(--acc);opacity:.4;filter:blur(5px);transform-origin:50% 50%;animation:m-glow calc(1.8s*var(--k)) ease-in-out infinite}
+.moon .orbit{transform-origin:50% 50%;transform-box:view-box;animation:o-turn calc(1.8s*var(--k)) cubic-bezier(.6,.05,.3,.95) infinite}
+.moon .cres{fill:var(--hi)}
+.moon .star{fill:#fff;opacity:0;animation:m-star calc(1.8s*var(--k)) ease-out infinite}
+@keyframes m-glow{0%,100%{transform:scale(.82);opacity:.75}50%{transform:scale(1);opacity:1}}
+@keyframes m-star{0%,40%{opacity:0;transform:scale(.3)}50%{opacity:1;transform:scale(1)}70%,100%{opacity:0;transform:scale(.3)}}
+
+/* reduced motion: no travel, only a slow breathing glow */
+@media (prefers-reduced-motion:reduce){
+  .ld *{animation:none!important}
+  .ld{animation:rm 2.4s ease-in-out infinite}
+  .toast{transition:none}
+}
+@keyframes rm{0%,100%{opacity:.55}50%{opacity:1}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Loading icons for Athena</h1>
+<p class="lede">Five ways for the dashboard to say “working on it”. Each one is shown large, then at 48 and 20 pixels and inside a button. Mark the ones you like, leave a note, then copy your feedback and paste it back.</p>
+
+<div class="bar" role="toolbar" aria-label="Review controls">
+  <div class="seg" id="themes" aria-label="Colour scheme"></div>
+  <div class="seg" id="speeds" aria-label="Speed">
+    <button data-k="1" aria-pressed="true">1×</button>
+    <button data-k="2.5">Slow</button>
+    <button data-k="6">Slow motion</button>
+  </div>
+  <button class="btn" id="pause">Pause</button>
+  <button class="btn" id="replay">Replay</button>
+  <span class="spacer"></span>
+  <button class="btn primary" id="copy">Copy feedback</button>
+</div>
+<p class="note-rm" id="rmnote" hidden>Your system asks for reduced motion, so the icons only breathe here. Turn that setting off to see the full animations.</p>
+<main id="list"></main>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<template id="t-vigil">
+<svg class="ld vigil" viewBox="0 0 100 100" aria-hidden="true">
+  <g><circle class="ring" cx="29" cy="50" r="20"/><circle class="ring" cx="71" cy="50" r="20"/></g>
+  <g class="look"><circle class="halo" cx="29" cy="50" r="10"/><circle class="halo" cx="71" cy="50" r="10"/>
+    <circle class="pupil" cx="29" cy="50" r="9.5"/><circle class="pupil" cx="71" cy="50" r="9.5"/>
+    <circle class="glint" cx="26" cy="46.5" r="2.6"/><circle class="glint" cx="68" cy="46.5" r="2.6"/></g>
+  <rect class="lid" x="7" y="28" width="44" height="44" rx="22"/><rect class="lid" x="49" y="28" width="44" height="44" rx="22"/>
+</svg></template>
+
+<template id="t-wing">
+<svg class="ld wing" viewBox="83 134 1834 1032" aria-hidden="true">
+  <path class="f" style="--ox:629px;--oy:458px;--d:0s" d="M629 292L87 138L167 330L579 458L590.5 458L591 434L599 380L615 324Z"/>
+  <path class="f r" style="--ox:1370px;--oy:458px;--d:0s" d="M1370 292L1912 138L1832 330L1420 458L1408.5 458L1408 434L1400 380L1384 324Z"/>
+  <path class="f" style="--ox:640px;--oy:560px;--d:.12s" d="M590.5 458L579 458L176 462L307 639L647 684L651.5 685.5L667 685L651 664L630 630L611 588L597 539L590 483Z"/>
+  <path class="f r" style="--ox:1360px;--oy:560px;--d:.12s" d="M1408.5 458L1420 458L1823 462L1692 639L1352 684L1347.5 685.5L1332 685L1348 664L1369 630L1388 588L1402 539L1409 483Z"/>
+  <path class="f" style="--ox:780px;--oy:760px;--d:.24s" d="M667 685L651.5 685.5L656 687L383 727L381 728L383 730L522 838L817 811L821 808L783 786L740 756L708 729L676 696Z"/>
+  <path class="f r" style="--ox:1220px;--oy:760px;--d:.24s" d="M1332 685L1347.5 685.5L1343 687L1616 727L1618 728L1616 730L1477 838L1182 811L1178 808L1216 786L1259 756L1291 729L1323 696Z"/>
+  <path class="body" d="M1081 682L1016 871L1018 873L1122 835L1178 808L1182 811L1183 814L1341 912L1199 1006L1014 888L1010 888L1011 893L1019 903L1163 1079L999.5 1161L836 1079L980 903L988 893L989 888L985 888L800 1006L658 912L816 814L817 811L821 808L877 835L981 873L983 871L918 682Z"/>
+</svg></template>
+
+<template id="t-hoot">
+<svg class="ld hoot" viewBox="0 0 100 100" aria-hidden="true">
+  <circle class="wave" cx="50" cy="50" r="46"/><circle class="wave" cx="50" cy="50" r="46"/><circle class="wave" cx="50" cy="50" r="46"/>
+  <g class="owl"><svg x="22" y="34" width="56" height="32" viewBox="83 134 1834 1032"><path d="M629 292L615 324L599 380L591 434L590 483L597 539L611 588L630 630L651 664L676 696L708 729L740 756L783 786L821 808L877 835L981 873L983 871L918 682L1081 682L1016 871L1018 873L1122 835L1178 808L1216 786L1259 756L1291 729L1323 696L1348 664L1369 630L1388 588L1402 539L1409 483L1408 434L1400 380L1384 324L1370 292L1912 138L1832 330L1420 458L1823 462L1692 639L1352 684L1343 687L1616 727L1618 728L1616 730L1477 838L1182 811L1183 814L1341 912L1199 1006L1014 888L1010 888L1011 893L1019 903L1163 1079L999.5 1161L836 1079L980 903L988 893L989 888L985 888L800 1006L658 912L816 814L817 811L522 838L383 730L381 728L383 727L656 687L647 684L307 639L176 462L579 458L167 330L87 138Z"/></svg></g>
+</svg></template>
+
+<template id="t-olive">
+<svg class="ld olive" viewBox="0 0 100 100" aria-hidden="true"><g class="spin"><circle class="stem" cx="50" cy="50" r="34"/><g class="leaves"></g></g></svg></template>
+
+<template id="t-moon">
+<svg class="ld moon" viewBox="0 0 100 100" aria-hidden="true">
+  <circle class="iris" cx="50" cy="50" r="40"/>
+  <circle class="halo" cx="50" cy="50" r="16"/><circle class="core" cx="50" cy="50" r="15"/>
+  <g class="orbit"><path class="cres" d="M50 3a7.5 7.5 0 1 0 0 15a10 10 0 1 1 0-15z" transform="rotate(-20 50 50)"/></g>
+  <path class="star" d="M80 18l1.6 4.4 4.4 1.6-4.4 1.6L80 30l-1.6-4.4L74 24l4.4-1.6z"/>
+</svg></template>
+
+<script>
+const ICONS=[
+ {id:'vigil',name:'Vigil',idea:'Two glowing pupils glance left, then right, then blink: the owl keeping watch while the Pi works.'},
+ {id:'wing',name:'Wingbeat',idea:'The six feathers from the Athena mark fold in and fan back out in a ripple from top to bottom.'},
+ {id:'hoot',name:'Hoot',idea:'The owl silhouette gives a small call and rings of sound travel outward, like a ping going out over the network.'},
+ {id:'olive',name:'Olive Crown',idea:'Athena’s olive leaves sprout one by one around a turning wreath, then drop away and grow again.'},
+ {id:'moon',name:'Night Watch',idea:'A single pupil breathes while a crescent moon sweeps round it; a star flickers when the moon passes overhead.'}
+];
+const THEMES={
+ amethyst:{name:'Amethyst',acc:'#9d6bff',accrgb:'157,107,255',deep:'#4b2bb0',hi:'#c9b2ff',hirgb:'201,178,255',panel:'#1a1030',bg:'#0b0716',lrgb:'231,220,255'},
+ aegis:{name:'Aegis',acc:'#3fd0e0',accrgb:'63,208,224',deep:'#1d6f9e',hi:'#8fe9f2',hirgb:'143,233,242',panel:'#10283a',bg:'#061119',lrgb:'205,239,245'},
+ ember:{name:'Ember',acc:'#ff8a5c',accrgb:'255,138,92',deep:'#b5402a',hi:'#ffb894',hirgb:'255,184,148',panel:'#33171a',bg:'#150910',lrgb:'255,217,200'},
+ olive:{name:'Olive',acc:'#a6e27a',accrgb:'166,226,122',deep:'#3f8a3a',hi:'#c9f2a8',hirgb:'201,242,168',panel:'#17291a',bg:'#08120a',lrgb:'218,242,207'}
+};
+const KEY='athena-loading-icons-feedback';
+const store=JSON.parse(localStorage.getItem(KEY)||'{}');
+const save=()=>localStorage.setItem(KEY,JSON.stringify(store));
+const $=s=>document.querySelector(s);
+
+function make(id){
+  const n=document.getElementById('t-'+id).content.firstElementChild.cloneNode(true);
+  if(id==='olive'){ // 10 leaves round the wreath, alternating in and out
+    const g=n.querySelector('.leaves');let s='';
+    for(let i=0;i<10;i++){const a=i*36,out=i%2?1:-1;
+      s+=`<g transform="rotate(${a} 50 50)"><g transform="rotate(${out*28} 50 16)"><path class="leaf${i%2?' alt':''}" style="--i:${i}" d="M50 16c${5*out} -3 ${7*out} -9 ${5*out} -14c${-5*out} 2 ${-7*out} 8 ${-5*out} 14z"/></g></g>`;}
+    g.innerHTML=s;
+  }
+  return n;
+}
+function mount(el){el.replaceChildren(make(el.dataset.icon));}
+
+const list=$('#list');
+ICONS.forEach((ic,i)=>{
+  const f=store[ic.id]||{};
+  const sec=document.createElement('section');sec.className='icon';sec.id=ic.id;
+  sec.innerHTML=`<div class="stage" data-icon="${ic.id}"></div>
+  <div><h2><span class="n">${i+1}</span>${ic.name}</h2><p class="idea">${ic.idea}</p>
+   <div class="sizes">
+    <div class="chip"><span class="ld48" data-icon="${ic.id}"></span>48 px</div>
+    <div class="chip"><span class="ld20" data-icon="${ic.id}"></span>20 px</div>
+    <div class="chip"><span class="fakebtn"><span class="ld" data-icon="${ic.id}"></span>Restarting</span>in a button</div>
+   </div>
+   <div class="fb"><div class="vote" role="group" aria-label="Verdict for ${ic.name}">
+     <button class="like" aria-pressed="${f.v==='like'}">Like</button><button class="no" aria-pressed="${f.v==='no'}">No</button></div>
+     <textarea aria-label="Note on ${ic.name}" placeholder="What works, what to change">${(f.note||'').replace(/</g,'&lt;')}</textarea></div></div>`;
+  list.append(sec);
+  sec.querySelectorAll('.vote button').forEach(b=>b.onclick=()=>{
+    const v=b.classList.contains('like')?'like':'no';
+    const cur=(store[ic.id]||{}).v; store[ic.id]={...store[ic.id],v:cur===v?null:v}; save();
+    sec.querySelectorAll('.vote button').forEach(x=>x.setAttribute('aria-pressed',String(store[ic.id].v===(x.classList.contains('like')?'like':'no'))));
+  });
+  sec.querySelector('textarea').oninput=e=>{store[ic.id]={...store[ic.id],note:e.target.value};save();};
+});
+document.querySelectorAll('[data-icon]').forEach(el=>{
+  if(el.classList.contains('ld48')||el.classList.contains('ld20')){const s=make(el.dataset.icon);s.classList.add(el.className);el.replaceWith(s);}
+  else if(el.classList.contains('ld')){const s=make(el.dataset.icon);el.replaceWith(s);}
+  else mount(el);
+});
+
+// colour schemes
+const tb=$('#themes');
+function setTheme(k){const t=THEMES[k],r=document.documentElement.style;
+  for(const [p,v] of Object.entries(t)) if(p!=='name') r.setProperty('--'+p,v);
+  tb.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.t===k)));
+  store._theme=k;save();}
+for(const [k,t] of Object.entries(THEMES)){const b=document.createElement('button');b.dataset.t=k;
+  b.innerHTML=`<span class="sw" style="background:${t.acc}"></span>${t.name}`;b.onclick=()=>setTheme(k);tb.append(b);}
+setTheme(store._theme||'amethyst');
+
+// speed, pause, replay
+$('#speeds').querySelectorAll('button').forEach(b=>b.onclick=()=>{
+  document.documentElement.style.setProperty('--k',b.dataset.k);
+  $('#speeds').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+  replay();});
+function replay(){document.querySelectorAll('svg.ld').forEach(s=>{const c=s.className.baseVal.split(' ').filter(x=>/^ld\d+$/.test(x));
+  const id=['vigil','wing','hoot','olive','moon'].find(x=>s.classList.contains(x));const n=make(id);c.forEach(x=>n.classList.add(x));s.replaceWith(n);});}
+$('#replay').onclick=replay;
+$('#pause').onclick=e=>{const p=document.body.classList.toggle('paused');e.target.textContent=p?'Play':'Pause';};
+
+if(matchMedia('(prefers-reduced-motion: reduce)').matches) $('#rmnote').hidden=false;
+
+// copy feedback
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),1800);};
+$('#copy').onclick=async()=>{
+  const lines=['Athena loading icons: feedback',''];
+  ICONS.forEach((ic,i)=>{const f=store[ic.id]||{};
+    lines.push(`${i+1}. ${ic.name}: ${f.v==='like'?'Like':f.v==='no'?'No':'No verdict'}`);
+    if(f.note&&f.note.trim()) lines.push('   '+f.note.trim().replace(/\n/g,'\n   '));});
+  lines.push('',`Viewed in the ${THEMES[store._theme||'amethyst'].name} scheme.`);
+  const txt=lines.join('\n');
+  try{await navigator.clipboard.writeText(txt);toast('Feedback copied');}
+  catch{const a=document.createElement('textarea');a.value=txt;document.body.append(a);a.select();document.execCommand('copy');a.remove();toast('Feedback copied');}
+};
+</script>
+</body>
+</html>
