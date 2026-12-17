@@ -260,7 +260,7 @@ a{color:var(--hi)}a:hover{color:#fff}
 /* words on the left, the main control on the right, so a card has no hollow side; they stack when narrow */
 .duo{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:22px 28px}
 .says{display:flex;flex-direction:column;gap:18px;flex:1 1 250px;min-width:0}
-.says .display{text-wrap:balance}
+.says .display{text-wrap:balance;min-height:2.1em}
 .does{display:flex;flex-direction:column;gap:12px;flex:none;margin:0 auto}
 .panel .does>.btn:not(.bigsw){align-self:stretch;justify-content:center}
 .does>.bigsw{width:176px}
@@ -298,8 +298,9 @@ a{color:var(--hi)}a:hover{color:#fff}
 .notice{display:flex;flex-direction:column;gap:14px;padding:18px;border-radius:16px;border:1px solid rgba(var(--warnrgb),.4);background:rgba(var(--warnrgb),.07);color:#ffe0c0}
 .notice p{font-size:15px}
 .btns{display:flex;gap:10px;flex-wrap:wrap}
-.undo{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-.undo span{font-size:14px;color:var(--mute)}
+.panel.sd{position:relative}
+.sd>.notice{position:absolute;left:10px;right:10px;bottom:10px;z-index:2;background:color-mix(in srgb,var(--warn) 9%,var(--panel));box-shadow:0 -14px 40px -12px rgba(0,0,0,.6)}
+.panel .sdfoot>.btn{min-width:206px;justify-content:center;font-variant-numeric:tabular-nums}
 
 /* power breakdown */
 .power{display:flex;flex-direction:column;gap:14px}
@@ -872,7 +873,7 @@ a{color:var(--hi)}a:hover{color:#fff}
 </sc-if>
 
 <sc-if value="{{ selSd }}" hint-placeholder-val="{{ false }}">
-<section class="enter card panel stag">
+<section class="enter card panel sd stag">
 <div class="eyebrow">SD card</div>
 <h2 class="display">{{ sdHeadline }}</h2>
 <div class="row">
@@ -902,6 +903,10 @@ a{color:var(--hi)}a:hover{color:#fff}
 <sc-if value="{{ sdIdle }}" hint-placeholder-val="{{ true }}">
 <button class="btn act" type="button" onClick="{{ askReset }}" aria-disabled="{{ lockdown }}">Reset wear tracking</button>
 </sc-if>
+<sc-if value="{{ sdUndo }}" hint-placeholder-val="{{ false }}">
+<button aria-busy="{{ undoBusy }}" class="enter btn act primary" title="Tracking was reset" type="button" onClick="{{ undoReset }}" aria-disabled="{{ lockdown }}">
+<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7v6h6"></path><path d="M3.5 13a9 9 0 1 0 2.6-7.4L3 8"></path></svg>Undo reset {{ undoLeft }}<x-wreath></x-wreath></button>
+</sc-if>
 </div>
 <sc-if value="{{ sdConfirm }}" hint-placeholder-val="{{ false }}">
 <div class="enter notice">
@@ -910,13 +915,6 @@ a{color:var(--hi)}a:hover{color:#fff}
 <button aria-busy="{{ resetBusy }}" class="btn act warn" type="button" onClick="{{ doReset }}" aria-disabled="{{ lockdown }}">Reset to 0%<x-wreath></x-wreath></button>
 <button class="btn" type="button" onClick="{{ cancelReset }}">Keep tracking</button>
 </div>
-</div>
-</sc-if>
-<sc-if value="{{ sdUndo }}" hint-placeholder-val="{{ false }}">
-<div class="enter undo">
-<button aria-busy="{{ undoBusy }}" class="btn act primary" type="button" onClick="{{ undoReset }}" aria-disabled="{{ lockdown }}">
-<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7v6h6"></path><path d="M3.5 13a9 9 0 1 0 2.6-7.4L3 8"></path></svg>Undo reset<x-wreath></x-wreath></button>
-<span>Tracking was reset. Undo available for {{ undoLeft }}.</span>
 </div>
 </sc-if>
 </section>
@@ -2055,7 +2053,7 @@ class Component extends DCLogic {
       sdUnits: ['GB', 'TB'].map((u) => ({ name: u, on: u === sdUnit, cls: u === sdUnit ? 'on' : '', pick: g(() => this.setState({ sdUnit: u, sdRated: u === sdUnit ? sdRated : (u === 'GB' ? sdRated * 1000 : sdRated / 1000) })) })),
       cpuTemp: H('48 °C'), pcIp: lockdown ? '•••' : '192.168.1.50', pcWText: H(pcW + ' W'),
       todayKwh: H('[—] kWh'), unlocked: !lockdown,
-      sdIdle: !sdConfirm && !undoActive, sdConfirm, sdUndo: undoActive && !sdConfirm,
+      sdIdle: !undoActive, sdConfirm, sdUndo: undoActive,
       askReset: g(() => this.setState({ sdConfirm: true })), cancelReset: () => this.setState({ sdConfirm: false }),
       doReset: g(() => this.send('reset', () => this.setState({ sdConfirm: false, sdSaved: sdBase, sdBase: sdWritten, undoUntil: Date.now() + 300000, now: Date.now() }))),
       undoReset: g(() => this.send('undo', () => this.setState({ sdBase: sdSaved, sdSaved: null, undoUntil: 0 }))),
