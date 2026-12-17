@@ -486,6 +486,8 @@ a{color:var(--hi)}a:hover{color:#fff}
    The overlay is 100vw wide so a scrollbar appearing under it can't shift the owl mid-flight. */
 .night{--night:color-mix(in srgb,var(--bg) 58%,#000);position:fixed;top:0;left:0;z-index:5;width:100vw;height:100vh;height:100dvh;overflow-y:auto;color:var(--lilac)}
 .night.lift,.night.fly{pointer-events:none;overflow:hidden}
+/* while it crouches the app is already rendered underneath: the night takes the clicks so none reach it yet */
+.night.lift{pointer-events:auto}.night.lift>*{pointer-events:none}
 .night-sky{position:fixed;top:0;left:0;width:100vw;height:100vh;height:100dvh;overflow:hidden;background:radial-gradient(ellipse 75% 65% at 50% 42%,transparent 35%,rgba(0,0,0,.6) 100%),var(--night)}
 /* fog: two low banks drifting very slowly, and the page's film grain */
 .night-sky::before{content:"";position:absolute;inset:0 -30%;background:radial-gradient(ellipse 34% 16% at 30% 80%,rgba(var(--lrgb),.055),transparent 70%),radial-gradient(ellipse 40% 20% at 70% 92%,rgba(var(--lrgb),.05),transparent 70%),radial-gradient(ellipse 30% 12% at 56% 70%,rgba(var(--lrgb),.03),transparent 70%);animation:fog 46s ease-in-out infinite alternate}
@@ -1550,14 +1552,26 @@ class Component extends DCLogic {
   poke() { this.setState({ nudge: true }); setTimeout(() => this.setState({ nudge: false }), 450); }
   // Signing in: the owl wakes (eyes flare, wings rise, it crouches) while the form fades, then the app is rendered
   // under the night and the owl flaps, takes off and glides onto the header logo as the night fades away.
+  // All the costly work happens in this one task, before anything moves: the app is rendered at once under the night
+  // (which takes the clicks until take-off; the app's own entrance animations are held until then, as before) and the
+  // whole flight, effects included, is set up on cue. So the first layout, paint and compile of the app never land
+  // mid-flight, even on a fresh page load.
   go() {
     const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (still || !this.owl || !this.owl.animate) { this.setState({ stage: 'app', fx: 'done' }); this.startModel(); this.greetSoon(); return; }
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-    this.setState({ fx: 'lift', flyFrom: this.state.stage });
-    this.liftOwl();
-    setTimeout(() => { if (!this.dead) this.setState({ stage: 'app', fx: 'fly' }, () => this.flyOwl()); }, 260);
+    this.skyFade = null;
+    this.setState({ fx: 'lift', flyFrom: this.state.stage }, () => {
+      const sh = document.querySelector('.shell'), held = sh ? sh.getAnimations({ subtree: true }) : [];
+      held.forEach((a) => a.pause());
+      // one frame of each background canvas now, so their first draw (context, buffers) is done before anything moves
+      [[this.dotDraw, this.dotRaf], [this.vizDraw, this.vizRaf]].forEach(([d, r]) => { if (d) { cancelAnimationFrame(r); d(performance.now(), true); } });
+      this.liftOwl(); const flying = this.flyOwl(260);
+      setTimeout(() => { if (this.dead) return; held.forEach((a) => a.play()); this.setState({ stage: 'app', fx: 'fly' }, () => { if (!flying) this.land(); }); }, 260);
+    });
   }
+  // While the night still hides the app its canvases needn't draw. The sky starts to fade 430 ms after sign-in.
+  veiled() { const { fx } = this.state, a = this.skyFade; return fx === 'lift' || (fx === 'fly' && !!a && (a.currentTime == null || a.currentTime < 400)); }
   owlParts() {
     const o = this.owl, q = (s) => [...o.querySelectorAll(s)];
     return { all: o.querySelector('.owl-all'), feathers: q('.owl-feather'), looks: q('.look'), pupils: q('.pupil'), glows: q('.glow'), rings: q('.ring'), stops: q('stop') };
@@ -1578,9 +1592,10 @@ class Component extends DCLogic {
     const amp = { f1: 1, f2: .86, f3: .66 }[id.slice(0, 2)], A = left ? -a : a, T = (left ? -th : th) * amp, K = 1 - (1 - k) * amp;
     return 'rotate(' + A + 'deg) skewY(' + T.toFixed(2) + 'deg) scaleX(' + K.toFixed(3) + ') rotate(' + (-A) + 'deg)';
   }
-  flyOwl() {
+  // D: ms until take-off. Everything here starts on cue, so nothing has to be made or measured mid-flight.
+  flyOwl(D) {
     const svg = this.owl, mark = document.querySelector('.brand .mark');
-    if (!svg || !mark) { this.land(); return; }
+    if (!svg || !mark) return false;
     const a = svg.getBoundingClientRect(), b = mark.getBoundingClientRect();
     const Dx = b.left + b.width / 2 - (a.left + a.width / 2), Dy = b.top + b.height / 2 - (a.top + a.height / 2), S = b.width / a.width;
     const T = 1100, P = this.owlParts();
@@ -1590,36 +1605,46 @@ class Component extends DCLogic {
     const rise = Math.min(200, Math.max(90, Math.abs(Dy) * .6));
     const c1 = [Dx * .04, -rise], c2 = [Dx + Math.abs(Dx) * .12, Dy + Math.min(70, rise * .45)];
     const bz = (p1, p2, p3, u) => { const v = 1 - u; return 3 * v * v * u * p1 + 3 * v * u * u * p2 + u * u * u * p3; };
-    const frames = [];
+    const frames = [], kf = [];
     for (let i = 0; i <= 40; i++) {
       const t = i / 40, u = go(t), x = bz(c1[0], c2[0], Dx, u), y = bz(c1[1], c2[1], Dy, u);
       const s = Math.pow(S, zoom(t)), r = Math.sign(Dx || -1) * 9 * Math.sin(Math.PI * u);
+      kf.push([+x.toFixed(1), +y.toFixed(1), +r.toFixed(2), +s.toFixed(4)]);
       frames.push({ transform: 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) rotate(' + r.toFixed(2) + 'deg) scale(' + s.toFixed(4) + ')' });
     }
-    const path = svg.animate(frames, { duration: T, fill: 'forwards' });
+    // the owl's on-screen box t ms into the flight, as getBoundingClientRect would give it then (the path runs linearly
+    // between its 41 frames), so the effects can be placed now instead of measured mid-flight
+    const box = (t) => {
+      const p = Math.min(40, Math.max(0, t / T * 40)), i = Math.min(39, p | 0), f = p - i, k = (j) => kf[i][j] + (kf[i + 1][j] - kf[i][j]) * f;
+      const R = k(2) * Math.PI / 180, s = k(3), c = Math.abs(Math.cos(R)), n = Math.abs(Math.sin(R)), W = s * (a.width * c + a.height * n), H = s * (a.width * n + a.height * c);
+      return { left: a.left + a.width / 2 + k(0) - W / 2, top: a.top + a.height / 2 + k(1) - H / 2, width: W, height: H };
+    };
+    const path = svg.animate(frames, { duration: T, delay: D, fill: 'forwards' });
     // wing beats: three strong ones to climb, a glide, and one braking beat to land
     const beats = [[0, -24, .95], [.1, 28, .84], [.23, -30, .94], [.34, 24, .86], [.46, -20, .96], [.56, 12, .95], [.66, 0, 1], [.84, 0, 1], [.91, -14, .97], [1, 0, 1]];
-    P.feathers.forEach((f, i) => f.animate(beats.map(([o, th, k]) => ({ offset: o, transform: this.wingT(f, th, k), easing: 'ease-in-out' })), { duration: T, delay: (i >> 1) * 24, fill: 'forwards' }));
-    P.all.animate([{ transform: 'translateY(18px) scale(1,.97)' }, { offset: .1, transform: 'translateY(-12px)' }, { transform: 'translateY(0)' }], { duration: T * .35, easing: 'ease-out', fill: 'forwards' });
+    P.feathers.forEach((f, i) => f.animate(beats.map(([o, th, k]) => ({ offset: o, transform: this.wingT(f, th, k), easing: 'ease-in-out' })), { duration: T, delay: D + (i >> 1) * 24, fill: 'forwards' }));
+    P.all.animate([{ transform: 'translateY(18px) scale(1,.97)' }, { offset: .1, transform: 'translateY(-12px)' }, { transform: 'translateY(0)' }], { duration: T * .35, delay: D, easing: 'ease-out', fill: 'forwards' });
     // it turns into the logo on the way: white body, white eyes, no glow
-    const toWhite = { delay: 220, duration: 620, easing: 'ease-in-out', fill: 'forwards' };
+    const toWhite = { delay: D + 220, duration: 620, easing: 'ease-in-out', fill: 'forwards' };
     P.stops.forEach((st) => st.animate([{ stopColor: getComputedStyle(st).stopColor }, { stopColor: '#fff' }], toWhite));
     P.rings.forEach((r) => r.animate([{ stroke: getComputedStyle(r).stroke }, { stroke: '#fff' }], toWhite));
     P.pupils.forEach((r) => r.animate([{ fill: getComputedStyle(r).fill, transform: 'scale(1.14)' }, { fill: '#fff', transform: 'scale(1)' }], toWhite));
-    P.glows.forEach((g) => g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 380, fill: 'forwards' }));
-    this.owl.querySelectorAll('.glint').forEach((g) => g.animate([{ opacity: getComputedStyle(g).opacity }, { opacity: 0 }], { duration: 300, fill: 'forwards' }));
-    this.flightFx(a, b, T);
+    P.glows.forEach((g) => g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 380, delay: D, fill: 'forwards' }));
+    this.owl.querySelectorAll('.glint').forEach((g) => g.animate([{ opacity: getComputedStyle(g).opacity }, { opacity: 0 }], { duration: 300, delay: D, fill: 'forwards' }));
+    this.flightFx(a, b, T, D, box);
     const sky = document.querySelector('.night-sky'), halo = document.querySelector('.owl-halo');
-    if (sky) sky.animate([{ opacity: 1 }, { opacity: 0 }], { delay: 170, duration: 760, easing: 'ease-in-out', fill: 'forwards' });
-    if (halo) halo.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, easing: 'ease-out', fill: 'forwards' });
+    if (sky) this.skyFade = sky.animate([{ opacity: 1 }, { opacity: 0 }], { delay: D + 170, duration: 760, easing: 'ease-in-out', fill: 'forwards' });
+    if (halo) halo.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, delay: D, easing: 'ease-out', fill: 'forwards' });
     path.finished.then(() => this.land(), () => this.land());
+    return true;
   }
   // The oomph: a wind ring and a burst of shed feathers on take-off, more feathers on each downstroke, light trails
-  // behind the eyes, and a flash where the owl lands. All are short-lived elements added to the page.
-  flightFx(a, b, T) {
-    const svg = this.owl, eyeCol = getComputedStyle(svg.querySelector('.glow')).fill, lil = getComputedStyle(svg).color;
-    const fx = (css, frames, opt) => { const d = document.createElement('div'); d.className = 'owl-fx'; Object.assign(d.style, css); document.body.appendChild(d); const an = d.animate(frames, opt); const rm = () => d.remove(); an.finished.then(rm, rm); };
-    const at = (ux, uy) => { const r = svg.getBoundingClientRect(); return [r.left + (ux - 83) / 1834 * r.width, r.top + (uy - 134) / 1032 * r.height, r.width]; };
+  // behind the eyes, and a flash where the owl lands. All are short-lived elements added to the page, all made up front
+  // in one go (hidden until their cue, t ms into the flight) and removed when they finish.
+  flightFx(a, b, T, D, box) {
+    const svg = this.owl, eyeCol = getComputedStyle(svg.querySelector('.glow')).fill, lil = getComputedStyle(svg).color, add = document.createDocumentFragment(), anims = [];
+    const fx = (css, frames, opt, t = 0) => { const d = document.createElement('div'); d.className = 'owl-fx'; Object.assign(d.style, { opacity: 0 }, css); add.appendChild(d); anims.push([d, frames, { ...opt, delay: D + t }]); };
+    const at = (t, ux, uy) => { const r = box(t); return [r.left + (ux - 83) / 1834 * r.width, r.top + (uy - 134) / 1032 * r.height, r.width]; };
     const cx = a.left + a.width / 2, cy = a.top + a.height / 2;
     // wind ring and a low dust swirl at take-off
     fx({ left: cx - a.width * .55 + 'px', top: cy - a.width * .55 + 'px', width: a.width * 1.1 + 'px', height: a.width * 1.1 + 'px', borderRadius: '50%', background: 'radial-gradient(closest-side,transparent 62%,color-mix(in srgb,' + lil + ' 30%,transparent) 84%,color-mix(in srgb,' + eyeCol + ' 18%,transparent) 92%,transparent)', filter: 'blur(3px)' },
@@ -1627,37 +1652,37 @@ class Component extends DCLogic {
     fx({ left: cx - a.width * .6 + 'px', top: cy + a.height * .25 + 'px', width: a.width * 1.2 + 'px', height: a.height * .5 + 'px', borderRadius: '50%', background: 'radial-gradient(closest-side,' + lil + ',transparent)', filter: 'blur(14px)' },
       [{ transform: 'scale(.4,.2)', opacity: .35 }, { transform: 'scale(1.3,.6)', opacity: 0 }], { duration: 900, easing: 'ease-out' });
     // shed feathers: little shards that tumble and fall from the wings
-    const shed = (n, spread) => {
+    const shed = (n, spread, t) => {
       for (let i = 0; i < n; i++) {
         const side = i % 2 ? 1 : -1, ux = 999.5 + side * (420 + Math.random() * 480), uy = 200 + Math.random() * 520;
-        const [x, y, w] = at(ux, uy), sz = Math.max(5, w * (.012 + Math.random() * .014));
+        const [x, y, w] = at(t, ux, uy), sz = Math.max(5, w * (.012 + Math.random() * .014));
         fx({ left: x + 'px', top: y + 'px', width: sz + 'px', height: sz * 3 + 'px', background: lil, clipPath: 'polygon(50% 0,100% 40%,50% 100%,0 40%)', opacity: 0 },
           [{ transform: 'translate(0,0) rotate(' + (Math.random() * 180) + 'deg)', opacity: .9 },
            { transform: 'translate(' + side * (40 + Math.random() * spread) + 'px,' + (140 + Math.random() * 220) + 'px) rotate(' + (side * (300 + Math.random() * 400)) + 'deg)', opacity: 0 }],
-          { duration: 1000 + Math.random() * 700, easing: 'cubic-bezier(.15,.6,.35,1)' });
+          { duration: 1000 + Math.random() * 700, easing: 'cubic-bezier(.15,.6,.35,1)' }, t);
       }
     };
-    shed(14, 160);
-    [.23, .46].forEach((o) => setTimeout(() => shed(6, 90), T * o));
+    shed(14, 160, 0);
+    [.23, .46].forEach((o) => shed(6, 90, T * o));
     // light trails behind the eyes for the climb and the swoop
-    const trail = () => {
+    const trail = (t) => {
       [808.5, 1190.5].forEach((ux) => {
-        const [x, y, w] = at(ux, 496.5), r = Math.max(4, w * .045);
+        const [x, y, w] = at(t, ux, 496.5), r = Math.max(4, w * .045);
         fx({ left: x - r + 'px', top: y - r + 'px', width: 2 * r + 'px', height: 2 * r + 'px', borderRadius: '50%', background: 'radial-gradient(closest-side,' + eyeCol + ',transparent)', mixBlendMode: 'screen' },
-          [{ opacity: .8, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.4)' }], { duration: 420, easing: 'ease-out' });
+          [{ opacity: .8, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.4)' }], { duration: 420, easing: 'ease-out' }, t);
       });
     };
-    for (let t = 40; t < T * .8; t += 32) setTimeout(trail, t);
+    for (let t = 40; t < T * .8; t += 32) trail(t);
     // landing flash on the header logo
-    setTimeout(() => {
-      const lx = b.left + b.width / 2, ly = b.top + b.height / 2, R = b.width * 1.6;
-      fx({ left: lx - R + 'px', top: ly - R + 'px', width: 2 * R + 'px', height: 2 * R + 'px', borderRadius: '50%', background: 'radial-gradient(closest-side,rgba(255,255,255,.85),' + eyeCol + ' 35%,transparent)', mixBlendMode: 'screen' },
-        [{ transform: 'scale(.2)', opacity: 0 }, { transform: 'scale(.8)', opacity: .9, offset: .25 }, { transform: 'scale(1.2)', opacity: 0 }], { duration: 650, easing: 'ease-out' });
-      fx({ left: lx - R + 'px', top: ly - R + 'px', width: 2 * R + 'px', height: 2 * R + 'px', borderRadius: '50%', border: '1.5px solid #fff' },
-        [{ transform: 'scale(.3)', opacity: .8 }, { transform: 'scale(1.4)', opacity: 0 }], { duration: 600, easing: 'cubic-bezier(.1,.7,.3,1)' });
-    }, T - 60);
+    const lx = b.left + b.width / 2, ly = b.top + b.height / 2, R = b.width * 1.6;
+    fx({ left: lx - R + 'px', top: ly - R + 'px', width: 2 * R + 'px', height: 2 * R + 'px', borderRadius: '50%', background: 'radial-gradient(closest-side,rgba(255,255,255,.85),' + eyeCol + ' 35%,transparent)', mixBlendMode: 'screen' },
+      [{ transform: 'scale(.2)', opacity: 0 }, { transform: 'scale(.8)', opacity: .9, offset: .25 }, { transform: 'scale(1.2)', opacity: 0 }], { duration: 650, easing: 'ease-out' }, T - 60);
+    fx({ left: lx - R + 'px', top: ly - R + 'px', width: 2 * R + 'px', height: 2 * R + 'px', borderRadius: '50%', border: '1.5px solid #fff' },
+      [{ transform: 'scale(.3)', opacity: .8 }, { transform: 'scale(1.4)', opacity: 0 }], { duration: 600, easing: 'cubic-bezier(.1,.7,.3,1)' }, T - 60);
+    document.body.appendChild(add);
+    anims.forEach(([d, frames, opt]) => { const rm = () => d.remove(); d.animate(frames, opt).finished.then(rm, rm); });
   }
-  land() { if (this.dead || this.state.fx !== 'fly') return; this.setState({ fx: 'done' }); this.startModel(); this.greetSoon(); }
+  land() { if (this.dead || this.state.fx !== 'fly') return; this.setState({ fx: 'done' }); this.startModel(600); this.greetSoon(); }
   // Watchdog speaks up by itself (a tiny bubble) only when you come back to something critical: sign-in, or a tab left for 2 minutes.
   greetSoon() { clearTimeout(this.greetT); this.greetT = setTimeout(() => this.greet(), 450); }
   greet() { if (!this.dead && this.state.stage === 'app' && !this.state.unlockAsk && this.hasCrit && this.state.pop !== 'watch') this.setState({ note: true }); }
@@ -1730,10 +1755,10 @@ class Component extends DCLogic {
     const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const TAU = Math.PI * 2, M = 240;
     const field = (u, t, k) => 0.42 + 0.2 * Math.sin(TAU * u * 2 + t * 0.32 + k) + 0.14 * Math.sin(TAU * u * 3 - t * 0.21 + 1.3 + k * 0.7) + 0.08 * Math.sin(TAU * u * 5 + t * 0.47 + 2.1 - k);
-    const draw = (ts) => {
+    const draw = (ts, warm) => {
       if (this.dead) return;
       this.vizRaf = requestAnimationFrame(draw);
-      const cv = this.viz; if (!cv) return;
+      const cv = this.viz; if (!cv || (!warm && this.veiled())) return;
       const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return;
       const dpr = Math.min(2, window.devicePixelRatio || 1), W = (w * dpr) | 0, H = (h * dpr) | 0;
       if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
@@ -1768,17 +1793,17 @@ class Component extends DCLogic {
       c.shadowBlur = 0; c.globalCompositeOperation = 'source-over';
       c.beginPath(); c.arc(cx, cy, R0 * 1.035, 0, TAU); c.lineWidth = 1.5; c.strokeStyle = 'rgba(' + th.lrgb + ',.38)'; c.globalAlpha = 1; c.stroke();
     };
-    this.vizRaf = requestAnimationFrame(draw);
+    this.vizRaf = requestAnimationFrame(draw); this.vizDraw = draw;
   }
   startDots() {
     const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     // The dot sprite is tinted to the colour scheme and redrawn when the scheme changes.
     const dotImg = document.createElement('canvas'); dotImg.width = dotImg.height = 32; let dotTint = '';
     const paintDot = (rgb) => { dotTint = rgb; const x = dotImg.getContext('2d'); x.clearRect(0, 0, 32, 32); const g = x.createRadialGradient(16, 16, 0, 16, 16, 15); g.addColorStop(0, 'rgba(' + rgb + ',1)'); g.addColorStop(0.55, 'rgba(' + rgb + ',.7)'); g.addColorStop(1, 'rgba(' + rgb + ',0)'); x.fillStyle = g; x.beginPath(); x.arc(16, 16, 15, 0, 7); x.fill(); };
-    const draw = (ts) => {
+    const draw = (ts, warm) => {
       if (this.dead) return;
       this.dotRaf = requestAnimationFrame(draw);
-      const cv = this.dot; if (!cv || this.state.stage !== 'app') return;
+      const cv = this.dot; if (!cv || (!warm && (this.state.stage !== 'app' || this.veiled()))) return;
       const tint = (this.th && this.th.lrgb) || '227,214,255'; if (tint !== dotTint) paintDot(tint);
       const dpr = Math.min(1.5, window.devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight;
       if (!w || !h) return;
@@ -1797,12 +1822,14 @@ class Component extends DCLogic {
       }
       c.globalAlpha = 1;
     };
-    this.dotRaf = requestAnimationFrame(draw);
+    this.dotRaf = requestAnimationFrame(draw); this.dotDraw = draw;
   }
-  // The board model is only fetched once someone signs in, so the signed-out page never asks for it.
-  startModel() {
+  // The board model is only fetched once someone signs in, so the signed-out page never asks for it. After the owl
+  // lands it is unpacked only once the landing flash is over (wait, ms), so that work doesn't land in the flash.
+  startModel(wait = 0) {
     if (this.modelStarted) return; this.modelStarted = true;
-    fetch('assets/pi5-model.json').then((r) => r.json()).then((m) => { this.model = m; this.initGL(); }).catch(() => {});
+    const later = new Promise((ok) => setTimeout(ok, wait));
+    fetch('assets/pi5-model.json').then((r) => later.then(() => r.json())).then((m) => { this.model = m; this.initGL(); }).catch(() => {});
   }
   initGL() {
     if (this.dead) return;
@@ -1835,6 +1862,7 @@ class Component extends DCLogic {
     const draw = (ts) => {
       if (this.dead) return;
       this.raf = requestAnimationFrame(draw);
+      if (this.state.stage !== 'app' || this.veiled()) return;
       const dpr = Math.min(1.5, window.devicePixelRatio || 1), W = (cv.clientWidth * dpr) | 0, H = (cv.clientHeight * dpr) | 0;
       if (!W || !H) return;
       if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
@@ -1911,7 +1939,7 @@ class Component extends DCLogic {
       skyAlpha: stage === 'app' ? 0.6 : 1, modelAlpha: stage === 'app' ? 0.5 : 0, vizRef: this.vizRef || (this.vizRef = (el) => { this.viz = el; }), dotRef: this.dotRef || (this.dotRef = (el) => { this.dot = el; }), owlRef: this.owlRef || (this.owlRef = (el) => { this.owl = el; }),
       showNight: stage !== 'app' || fx === 'lift' || fx === 'fly', nightCls: (stage === 'master' || (fx === 'fly' && this.state.flyFrom === 'master') ? 'warn ' : '') + (fx === 'lift' || fx === 'fly' ? fx : ''),
       gateLogin: stage === 'login' || (fx === 'fly' && this.state.flyFrom === 'login'), gateMaster: stage === 'master' || (fx === 'fly' && this.state.flyFrom === 'master'),
-      shellFx: fx === 'fly' ? 'arriving' : '', showApp: stage === 'app', lockdown, hole,
+      shellFx: fx === 'lift' || fx === 'fly' ? 'arriving' : '', showApp: stage === 'app' || fx === 'lift', lockdown, hole,
       login: (e) => { e.preventDefault(); if (lockdown) this.setState({ stage: 'master' }); else this.go(); },
       unlock: (e) => { e.preventDefault(); this.setState({ lockdown: false }); this.go(); },
       logout: () => this.setState({ pop: null, away: false, bar: false, note: false, stage: 'login', fx: 'idle', flyFrom: null, pc: 'off', view: 'dash', unlockAsk: false }),
