@@ -546,10 +546,19 @@ a{color:var(--hi)}a:hover{color:#fff}
 .gate.busy .gate-form{visibility:hidden}
 .wreath{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;pointer-events:none;animation:fadein .25s ease-out both}
 .wreath.out{animation:fadeout .2s ease-in both}
+.wr{position:relative;display:block;width:22px;height:22px}
+.wreath>.wr{width:64px;height:64px}
 .wr-r{position:absolute;inset:0}
 .wr-t{position:absolute;left:44.5%;top:3%;width:11%;height:22%;transform:rotate(28deg)}
 .wr-t i{position:absolute;inset:0;border-radius:50%;background:var(--acc);transform:scale(0);animation:wleaf 1.6s var(--spring) infinite;will-change:transform,opacity}
 .wr-o{position:absolute;left:40%;top:40%;width:20%;height:20%;border-radius:50%;background:#ffd76a;animation:wberry 1.6s var(--spring) infinite;will-change:transform}
+/* a button waiting on the Pi: its contents give way to the wreath, at the same size */
+.btn>.wr{display:none;position:absolute;left:50%;top:50%;margin:-11px 0 0 -11px}
+.btn[aria-busy=true]{-webkit-text-fill-color:transparent;pointer-events:none}
+.btn[aria-busy=true]>:not(.wr){visibility:hidden}
+.btn[aria-busy=true]>.wr{display:block}
+.btn.wake>.wr{width:56px;height:56px;margin:-28px 0 0 -28px}
+.btn .wr-t i,.btn.warn .wr-o{background:currentColor}
 @keyframes wleaf{0%{transform:scale(0);opacity:0}8%{transform:scale(1.25);opacity:1}14%{transform:scale(1);opacity:1}52%{transform:scale(1);opacity:1;animation-timing-function:cubic-bezier(.5,0,.75,0)}72%,100%{transform:scale(.4);opacity:0}}
 @keyframes wberry{0%,100%{transform:scale(1)}10%{transform:scale(1.3)}30%{transform:scale(.92)}45%{transform:scale(1)}}
 .sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
@@ -662,7 +671,7 @@ a{color:var(--hi)}a:hover{color:#fff}
 <p class="gate-note">After 5 wrong tries, sign-ins are blocked for an hour.</p>
 </form>
 </sc-if>
-<sc-if value="{{ loading }}" hint-placeholder-val="{{ false }}"><div class="{{ wreathCls }}" role="status" aria-label="Signing in"><span class="wr-r" style="transform: rotate(0deg)"><span class="wr-t"><i style="animation-delay: -1.60s"></i></span></span><span class="wr-r" style="transform: rotate(36deg)"><span class="wr-t"><i style="animation-delay: -1.44s"></i></span></span><span class="wr-r" style="transform: rotate(72deg)"><span class="wr-t"><i style="animation-delay: -1.28s"></i></span></span><span class="wr-r" style="transform: rotate(108deg)"><span class="wr-t"><i style="animation-delay: -1.12s"></i></span></span><span class="wr-r" style="transform: rotate(144deg)"><span class="wr-t"><i style="animation-delay: -0.96s"></i></span></span><span class="wr-r" style="transform: rotate(180deg)"><span class="wr-t"><i style="animation-delay: -0.80s"></i></span></span><span class="wr-r" style="transform: rotate(216deg)"><span class="wr-t"><i style="animation-delay: -0.64s"></i></span></span><span class="wr-r" style="transform: rotate(252deg)"><span class="wr-t"><i style="animation-delay: -0.48s"></i></span></span><span class="wr-r" style="transform: rotate(288deg)"><span class="wr-t"><i style="animation-delay: -0.32s"></i></span></span><span class="wr-r" style="transform: rotate(324deg)"><span class="wr-t"><i style="animation-delay: -0.16s"></i></span></span><span class="wr-o"></span></div></sc-if>
+<sc-if value="{{ loading }}" hint-placeholder-val="{{ false }}"><div class="{{ wreathCls }}" role="status" aria-label="Signing in"><x-wreath></x-wreath></div></sc-if>
 </div>
 </main>
 </div>
@@ -688,7 +697,7 @@ a{color:var(--hi)}a:hover{color:#fff}
 <li class="alert {{ a.level }}">
 <div class="alert-head"><strong>{{ a.title }}</strong><span>{{ a.ago }}</span></div>
 <p>{{ a.detail }}</p>
-<div class="alert-btns"><button class="btn sm {{ a.goCls }}" type="button" onClick="{{ a.go }}" aria-disabled="{{ a.goOff }}">{{ a.goLabel }}</button><sc-if value="{{ a.canDismiss }}" hint-placeholder-val="{{ true }}"><button class="btn sm ghost act" type="button" onClick="{{ a.dismiss }}" aria-disabled="{{ lockdown }}">Dismiss</button></sc-if></div>
+<div class="alert-btns"><button aria-busy="{{ a.busy }}" class="btn sm {{ a.goCls }}" type="button" onClick="{{ a.go }}" aria-disabled="{{ a.goOff }}">{{ a.goLabel }}<x-wreath></x-wreath></button><sc-if value="{{ a.canDismiss }}" hint-placeholder-val="{{ true }}"><button class="btn sm ghost act" type="button" onClick="{{ a.dismiss }}" aria-disabled="{{ lockdown }}">Dismiss</button></sc-if></div>
 </li>
 </sc-for>
 </ul>
@@ -699,8 +708,8 @@ a{color:var(--hi)}a:hover{color:#fff}
 </div>
 <div class="drawer {{ barCls }}">
 <div class="drawer-bar" id="hdr-bar">
-<button class="btn act chip" type="button" onClick="{{ toggleHole }}" aria-disabled="{{ lockdown }}" aria-pressed="{{ hole }}">Pi-hole<span class="sw"><i></i></span></button>
-<button class="btn chip lock" type="button" onClick="{{ toggleLock }}" aria-pressed="{{ lockdown }}">Lockdown<span class="sw"><i><svg viewBox="0 0 24 24" fill="none" stroke="#1b0e3a" stroke-width="3" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0"></path></svg></i></span></button>
+<button aria-busy="{{ holeBusy }}" class="btn act chip" type="button" onClick="{{ toggleHole }}" aria-disabled="{{ lockdown }}" aria-pressed="{{ hole }}">Pi-hole<span class="sw"><i></i></span><x-wreath></x-wreath></button>
+<button aria-busy="{{ lockBusy }}" class="btn chip lock" type="button" onClick="{{ toggleLock }}" aria-pressed="{{ lockdown }}">Lockdown<span class="sw"><i><svg viewBox="0 0 24 24" fill="none" stroke="#1b0e3a" stroke-width="3" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0"></path></svg></i></span><x-wreath></x-wreath></button>
 <button class="btn icon" type="button" onClick="{{ toggleSettings }}" aria-pressed="{{ showSettings }}" aria-label="Settings">
 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: rotate({{ gearRot }}); transition: transform .45s var(--ease)"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg></button>
 </div>
@@ -721,11 +730,11 @@ a{color:var(--hi)}a:hover{color:#fff}
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ d.icon }}"></path></svg>
 <div><strong>{{ d.name }}</strong><span>{{ d.where }}</span><span>{{ d.seen }}</span></div>
 <sc-if value="{{ d.current }}" hint-placeholder-val="{{ false }}"><span class="here">This device</span></sc-if>
-<sc-if value="{{ d.other }}" hint-placeholder-val="{{ true }}"><button class="btn sm act" type="button" onClick="{{ d.end }}" aria-disabled="{{ lockdown }}" aria-label="{{ d.endLabel }}">Sign out</button></sc-if>
+<sc-if value="{{ d.other }}" hint-placeholder-val="{{ true }}"><button aria-busy="{{ d.busy }}" class="btn sm act" type="button" onClick="{{ d.end }}" aria-disabled="{{ lockdown }}" aria-label="{{ d.endLabel }}">Sign out<x-wreath></x-wreath></button></sc-if>
 </li>
 </sc-for>
 </ul>
-<sc-if value="{{ hasOthers }}" hint-placeholder-val="{{ true }}"><button class="btn sm wide act" type="button" onClick="{{ endOthers }}" aria-disabled="{{ lockdown }}">Sign out everywhere else</button></sc-if>
+<sc-if value="{{ hasOthers }}" hint-placeholder-val="{{ true }}"><button aria-busy="{{ othersBusy }}" class="btn sm wide act" type="button" onClick="{{ endOthers }}" aria-disabled="{{ lockdown }}">Sign out everywhere else<x-wreath></x-wreath></button></sc-if>
 <p class="pop-foot">{{ sessFoot }}</p>
 </section>
 </sc-if>
@@ -803,8 +812,8 @@ a{color:var(--hi)}a:hover{color:#fff}
 <div class="does">
 <div class="wakebox">
 <sc-if value="{{ pcWaking }}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" class="pulse"></span></sc-if>
-<button class="btn act wake {{ pcCls }}" type="button" onClick="{{ wake }}" aria-disabled="{{ lockdown }}">
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 2v10"></path><path d="M6.3 6.3a8 8 0 1 0 11.4 0"></path></svg>{{ wakeLabel }}</button>
+<button aria-busy="{{ pcWaking }}" class="btn act wake {{ pcCls }}" type="button" onClick="{{ wake }}" aria-disabled="{{ lockdown }}">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 2v10"></path><path d="M6.3 6.3a8 8 0 1 0 11.4 0"></path></svg>{{ wakeLabel }}<x-wreath></x-wreath></button>
 </div>
 </div>
 </div>
@@ -819,10 +828,10 @@ a{color:var(--hi)}a:hover{color:#fff}
 <h2 class="display">{{ mcpHeadline }}</h2>
 </div>
 <div class="does">
-<button class="btn act bigsw {{ mcpCls }}" type="button" onClick="{{ toggleMcp }}" aria-disabled="{{ lockdown }}" aria-pressed="{{ mcpOn }}">
+<button aria-busy="{{ mcpToggling }}" class="btn act bigsw {{ mcpCls }}" type="button" onClick="{{ toggleMcp }}" aria-disabled="{{ lockdown }}" aria-pressed="{{ mcpOn }}">
 <span class="lbl">{{ mcpSwitch }}</span>
-<span class="knob"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 2v10"></path><path d="M6.3 6.3a8 8 0 1 0 11.4 0"></path></svg></span></button>
-<button class="btn act" type="button" onClick="{{ restartMcp }}" aria-disabled="{{ lockdown }}">Restart service</button>
+<span class="knob"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 2v10"></path><path d="M6.3 6.3a8 8 0 1 0 11.4 0"></path></svg></span><x-wreath></x-wreath></button>
+<button aria-busy="{{ mcpRestarting }}" class="btn act" type="button" onClick="{{ restartMcp }}" aria-disabled="{{ lockdown }}">Restart service<x-wreath></x-wreath></button>
 </div>
 </div>
 <div class="acctwrap">
@@ -839,7 +848,7 @@ a{color:var(--hi)}a:hover{color:#fff}
 <section class="enter card panel net stag">
 <div class="dev-head">
 <div><div class="eyebrow">Network</div><h2 class="display">{{ holeHeadline }}</h2></div>
-<button class="btn act chip" type="button" onClick="{{ toggleHole }}" aria-disabled="{{ lockdown }}" aria-pressed="{{ hole }}">Pi-hole<span class="sw"><i></i></span></button>
+<button aria-busy="{{ holeBusy }}" class="btn act chip" type="button" onClick="{{ toggleHole }}" aria-disabled="{{ lockdown }}" aria-pressed="{{ hole }}">Pi-hole<span class="sw"><i></i></span><x-wreath></x-wreath></button>
 </div>
 <sc-if value="{{ unlocked }}" hint-placeholder-val="{{ true }}">
 <div class="traffic {{ trCls }}" tabindex="0" role="group" aria-label="Traffic over the last 24 hours. Arrow keys read each hour." onKeyDown="{{ scrubKey }}" onBlur="{{ scrubOff }}" onPointerLeave="{{ scrubOff }}">
@@ -894,15 +903,15 @@ a{color:var(--hi)}a:hover{color:#fff}
 <div class="enter notice">
 <p>Reset wear tracking to 0%? Do this only after swapping in a new card. You'll have 5 minutes to undo it.</p>
 <div class="btns">
-<button class="btn act warn" type="button" onClick="{{ doReset }}" aria-disabled="{{ lockdown }}">Reset to 0%</button>
+<button aria-busy="{{ resetBusy }}" class="btn act warn" type="button" onClick="{{ doReset }}" aria-disabled="{{ lockdown }}">Reset to 0%<x-wreath></x-wreath></button>
 <button class="btn" type="button" onClick="{{ cancelReset }}">Keep tracking</button>
 </div>
 </div>
 </sc-if>
 <sc-if value="{{ sdUndo }}" hint-placeholder-val="{{ false }}">
 <div class="enter undo">
-<button class="btn act primary" type="button" onClick="{{ undoReset }}" aria-disabled="{{ lockdown }}">
-<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7v6h6"></path><path d="M3.5 13a9 9 0 1 0 2.6-7.4L3 8"></path></svg>Undo reset</button>
+<button aria-busy="{{ undoBusy }}" class="btn act primary" type="button" onClick="{{ undoReset }}" aria-disabled="{{ lockdown }}">
+<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7v6h6"></path><path d="M3.5 13a9 9 0 1 0 2.6-7.4L3 8"></path></svg>Undo reset<x-wreath></x-wreath></button>
 <span>Tracking was reset. Undo available for {{ undoLeft }}.</span>
 </div>
 </sc-if>
@@ -965,8 +974,8 @@ a{color:var(--hi)}a:hover{color:#fff}
 <label class="field">Master password
 <input type="password"></label>
 <div class="btns">
-<button class="btn warn lg" type="submit">Turn off</button>
-<button class="btn lg" type="button" onClick="{{ cancelUnlock }}">Cancel</button>
+<button aria-busy="{{ unlockBusy }}" class="btn warn lg" type="submit">Turn off<x-wreath></x-wreath></button>
+<button class="btn lg" type="button" onClick="{{ cancelUnlock }}">Cancel<x-wreath></x-wreath></button>
 </div>
 </form>
 </div>
@@ -994,6 +1003,12 @@ a{color:var(--hi)}a:hover{color:#fff}
     if (m) return look(m[1], sc);
     return str.replace(/\{\{([^}]*)\}\}/g, function (_, p) { var v = look(p, sc); return v == null ? '' : v; });
   }
+  // the olive wreath: <x-wreath></x-wreath>
+  function Wreath() {
+    var leaves = [];
+    for (var i = 0; i < 10; i++) leaves.push(h('span', { class: 'wr-r', style: 'transform:rotate(' + i * 36 + 'deg)' }, h('span', { class: 'wr-t' }, h('i', { style: 'animation-delay:' + ((i - 10) * .16).toFixed(2) + 's' }))));
+    return h('span', { class: 'wr', 'aria-hidden': 'true' }, leaves, h('span', { class: 'wr-o' }));
+  }
   function kids(node, sc) {
     var out = [];
     // Keep a slot for every child (null when an sc-if is off). Dropping or splicing slots shifts the siblings that
@@ -1006,6 +1021,7 @@ a{color:var(--hi)}a:hover{color:#fff}
     if (node.nodeType !== 1) return null;
     var tag = node.localName;
     if (tag === 'sc-if') return interp(node.getAttribute('value'), sc) ? h.apply(null, [Fragment, null].concat(kids(node, sc))) : null;
+    if (tag === 'x-wreath') return h(Wreath);
     if (tag === 'sc-for') {
       var list = interp(node.getAttribute('list'), sc) || [], as = node.getAttribute('as'), out = [];
       list.forEach(function (it, i) { var s2 = Object.create(sc); s2[as] = it; s2.$index = i; out.push.apply(out, kids(node, s2)); });
@@ -1032,6 +1048,8 @@ const TRAFFIC_PCT = 18; // share of all lookups that were blocked
 // Sign-in loader: the least time it stays up (so a fast load doesn't just flash it), and how long sign-in waits for the
 // board model before flying anyway (a late model then appears once the owl has landed).
 const LOADER_MIN_MS = 650, MODEL_WAIT_MS = 6000;
+// Stands in for the Pi until the back end exists: swap for the real call, which must reject when a command fails.
+const piCall = (action) => new Promise((ok) => setTimeout(ok, 400 + Math.random() * 500));
 // Round steps from zero, at most `most` of them, ending on the first one that clears the tallest bar.
 function scaleFor(mx, most) {
   for (let e = -2; e < 6; e++) for (const m of [1, 2, 2.5, 5]) {
@@ -1566,7 +1584,7 @@ function sampleSessions() {
 }
 
 class Component extends DCLogic {
-  constructor(p) { super(p); this.state = { pop: null, away: false, bar: false, note: false, dismissed: {}, sessions: sampleSessions(), ending: [], stage: 'login', fx: 'idle', pc: 'off', mcp: 'on', hole: true, lockdown: true, sel: 'pc', view: 'dash', name: 'Athena', theme: 'amethyst', sdWritten: 2.7, sdBase: 0, sdRated: 15, sdUnit: 'TB', sdSaved: null, sdConfirm: false, undoUntil: 0, now: Date.now(), leaving: false, nudge: false, unlockAsk: false, scrub: null, scrubKeys: false }; }
+  constructor(p) { super(p); this.state = { pop: null, away: false, bar: false, note: false, dismissed: {}, sessions: sampleSessions(), ending: [], pend: {}, failed: false, stage: 'login', fx: 'idle', pc: 'off', mcp: 'on', hole: true, lockdown: true, sel: 'pc', view: 'dash', name: 'Athena', theme: 'amethyst', sdWritten: 2.7, sdBase: 0, sdRated: 15, sdUnit: 'TB', sdSaved: null, sdConfirm: false, undoUntil: 0, now: Date.now(), leaving: false, nudge: false, unlockAsk: false, scrub: null, scrubKeys: false }; }
   goView(v) { this.nextView = v; this.setState({ leaving: true }); setTimeout(() => this.setState({ view: v, leaving: false }), 200); }
   poke() { this.setState({ nudge: true }); setTimeout(() => this.setState({ nudge: false }), 450); }
   // Signing in: the owl wakes (eyes flare, wings rise, it crouches) while the form fades, then the app is rendered
@@ -1741,6 +1759,13 @@ class Component extends DCLogic {
     };
   }
   togglePop(name) { const open = this.state.pop !== name, next = { pop: open ? name : null, away: false }; if (name === 'watch' && open) { next.away = this.state.note; next.note = false; } this.setState(next); }
+  // Sends a command and shows it as pending; `apply` changes the page only once the Pi has answered.
+  send(key, apply, what = true) {
+    if (this.state.pend[key]) return;
+    const set = (v) => this.setState((s) => ({ pend: { ...s.pend, [key]: v } }));
+    set(what);
+    piCall(key).then(() => { if (this.dead) return; set(false); apply(); }, () => { if (this.dead) return; set(false); this.setState({ failed: true }); });
+  }
   endSessions(ids) { this.setState({ ending: ids }); setTimeout(() => this.setState((s) => ({ sessions: s.sessions.filter((x) => ids.indexOf(x.id) < 0), ending: [] })), 240); }
   // The owl watches the pointer, looks at a field when it is focused, and looks away from a password field.
   watch(x, y, away) {
@@ -1930,7 +1955,7 @@ class Component extends DCLogic {
     const themes = Object.keys(T).map((k) => ({ ...T[k], on: k === theme, edge: k === theme ? T[k].acc : 'rgba(255,255,255,.14)', pick: g(() => this.setState({ theme: k })) }));
     const undoActive = sdSaved !== null && undoUntil > now;
     const secs = Math.max(0, Math.ceil((undoUntil - now) / 1000));
-    const mcpOn = mcp === 'on', busy = mcp === 'busy';
+    const { pend, failed } = this.state, mcpOn = mcp === 'on', busy = !!pend.mcp;
     const pcW = pc === 'on' ? 142 : pc === 'waking' ? 38 : 4;
     const icons = {
       pc: 'M3 4h18v12H3zM8 20h8M12 16v4',
@@ -1946,14 +1971,15 @@ class Component extends DCLogic {
       { id: 'sd', short: 'SD card', label: 'SD card health', dot: live }
     ];
     const { pop, away, bar, note, dismissed, sessions, ending } = this.state;
-    const toggleMcpNow = g(() => { if (busy) return; const next = mcpOn ? 'off' : 'on'; this.setState({ mcp: 'busy' }); setTimeout(() => this.setState({ mcp: next }), 1200); });
-    const toggleHole = g(() => this.setState({ hole: !hole }));
+    const toggleMcpNow = g(() => this.send('mcp', () => this.setState({ mcp: mcpOn ? 'off' : 'on' }), 'toggle'));
+    const toggleHole = g(() => this.send('hole', () => this.setState({ hole: !hole })));
     // Critical first. The first is a sample event; the other two follow what the dashboard is really set to.
     const alerts = [
       sessions.some((x) => x.id === 'unknown') && { id: 'signin', level: 'crit', ago: '9 h ago', title: 'Unfamiliar sign-in', detail: 'Firefox on Linux signed in from outside your network. If that wasn’t you, sign it out and change your password.', goLabel: 'Review devices', go: () => this.setState({ pop: 'sessions' }) },
-      !hole && { id: 'hole', level: 'warn', node: 'hole', ago: 'now', live: true, title: 'Pi-hole is paused', detail: 'Ads and trackers are getting through.', goLabel: 'Resume', goCls: 'act', goOff: lockdown, go: toggleHole },
-      mcp === 'off' && { id: 'mcp', level: 'warn', node: 'mcp', ago: 'now', live: true, title: 'Mail MCP is stopped', detail: 'Your mail can’t be reached until it runs again.', goLabel: 'Start', goCls: 'act', goOff: lockdown, go: toggleMcpNow }
-    ].filter((a) => a && !dismissed[a.id]).map((a) => ({ goCls: '', goOff: false, ...a, canDismiss: !a.live, dismiss: g(() => this.setState((s) => ({ dismissed: { ...s.dismissed, [a.id]: true } }))) }));
+      !hole && { id: 'hole', level: 'warn', node: 'hole', ago: 'now', live: true, title: 'Pi-hole is paused', detail: 'Ads and trackers are getting through.', goLabel: 'Resume', goCls: 'act', goOff: lockdown, go: toggleHole, busy: !!pend.hole },
+      mcp === 'off' && { id: 'mcp', level: 'warn', node: 'mcp', ago: 'now', live: true, title: 'Mail MCP is stopped', detail: 'Your mail can’t be reached until it runs again.', goLabel: 'Start', goCls: 'act', goOff: lockdown, go: toggleMcpNow, busy },
+      failed && { id: 'fail', level: 'warn', ago: 'now', live: true, title: 'The Pi didn’t answer', detail: 'Nothing changed. Try that again.', goLabel: 'OK', go: () => this.setState({ failed: false }) }
+    ].filter((a) => a && !dismissed[a.id]).map((a) => ({ goCls: '', goOff: false, busy: false, ...a, canDismiss: !a.live, dismiss: g(() => this.setState((s) => ({ dismissed: { ...s.dismissed, [a.id]: true } }))) }));
     this.hasCrit = alerts.some((a) => a.level === 'crit');
     const crits = alerts.filter((a) => a.level === 'crit'), tipOpen = note && !bar && pop !== 'watch' && crits.length > 0;
     const alertOf = (id) => alerts.find((a) => a.node === id);
@@ -1974,8 +2000,8 @@ class Component extends DCLogic {
       login: (e) => { e.preventDefault(); if (lockdown) this.setState({ stage: 'master' }); else this.go(); },
       unlock: (e) => { e.preventDefault(); this.setState({ lockdown: false }); this.go(); },
       logout: () => (this.signTok = (this.signTok || 0) + 1) && this.setState({ pop: null, away: false, bar: false, note: false, stage: 'login', fx: 'idle', flyFrom: null, pc: 'off', view: 'dash', unlockAsk: false }),
-      toggleLock: () => this.setState(lockdown ? { unlockAsk: true } : { lockdown: true }), unlockAsk, cvRef: this.cvRef || (this.cvRef = (el) => { this.cv = el; }),
-      confirmUnlock: (e) => { e.preventDefault(); this.setState({ lockdown: false, unlockAsk: false }); }, cancelUnlock: () => this.setState({ unlockAsk: false }),
+      toggleLock: () => (lockdown ? this.setState({ unlockAsk: true }) : this.send('lock', () => this.setState({ lockdown: true }))), unlockAsk, cvRef: this.cvRef || (this.cvRef = (el) => { this.cv = el; }),
+      confirmUnlock: (e) => { e.preventDefault(); this.send('unlock', () => this.setState({ lockdown: false, unlockAsk: false })); }, cancelUnlock: () => this.setState({ unlockAsk: false }),
       lockClass: lockdown ? 'lk' : '', pillClass: stage === 'app' && lockdown ? (nudge ? 'pill on nudge' : 'pill on') : 'pill',
       toggleHole,
       alerts, allClear: !alerts.length,
@@ -1988,8 +2014,8 @@ class Component extends DCLogic {
       sessOpen: pop === 'sessions', toggleSessions: () => this.togglePop('sessions'), closePop: () => this.setState({ pop: null }), topCls: pop || bar || tipOpen ? 'open' : '',
       sessCount: sessions.length, sessFlag: sessions.some((x) => x.flag), sessLabel: 'Signed-in devices: ' + sessions.length,
       sessTitle: others.length ? 'Signed in on ' + sessions.length + ' devices' : 'Only this device is signed in',
-      sessions: sessions.map((x) => ({ ...x, other: !x.current, cls: (x.flag ? 'flag' : '') + (ending.indexOf(x.id) >= 0 ? ' ending' : ''), where: lockdown ? x.place : x.place + ', ' + x.ip, endLabel: 'Sign out ' + x.name, end: g(() => this.endSessions([x.id])) })),
-      hasOthers: others.length > 0, endOthers: g(() => this.endSessions(others.map((x) => x.id))),
+      sessions: sessions.map((x) => ({ ...x, other: !x.current, cls: (x.flag ? 'flag' : '') + (ending.indexOf(x.id) >= 0 ? ' ending' : ''), where: lockdown ? x.place : x.place + ', ' + x.ip, endLabel: 'Sign out ' + x.name, busy: !!pend['end:' + x.id], end: g(() => this.send('end:' + x.id, () => this.endSessions([x.id]))) })),
+      hasOthers: others.length > 0, endOthers: g(() => this.send('others', () => this.endSessions(others.map((x) => x.id)))),
       sessFoot: lockdown ? 'Turn off lockdown to sign devices out.' : 'Sample devices until the back end is connected.',
       holeHeadline: hole ? 'Pi-hole is blocking ads.' : 'Pi-hole is paused.',
             nodes, totalW: lockdown ? 'Locked' : '6.8 W',
@@ -1997,13 +2023,13 @@ class Component extends DCLogic {
       ...this.traffic(hole),
       pcHeadline: pc === 'on' ? 'Your PC is awake.' : pc === 'waking' ? 'Waking it up…' : 'Your PC is asleep.',
       pcWaking: pc === 'waking', pcW,
-      wake: g(() => { if (pc !== 'off') return; this.setState({ pc: 'waking' }); setTimeout(() => this.setState({ pc: 'on' }), 2600); }),
+      wake: g(() => { if (pc !== 'off') return; this.setState({ pc: 'waking' }); this.send('wake', () => this.setState({ pc: 'on' })); }),
       wakeLabel: pc === 'on' ? 'Awake' : pc === 'waking' ? 'Sending' : 'Wake',
       pcCls: pc,
       mcpHeadline: busy ? 'Working on it…' : mcpOn ? 'Mail MCP is running.' : 'Mail MCP is stopped.', mcpOn,
       toggleMcp: toggleMcpNow,
-      restartMcp: g(() => { if (busy) return; this.setState({ mcp: 'busy' }); setTimeout(() => this.setState({ mcp: 'on' }), 1600); }),
-      mcpCls: busy ? 'busy' : mcpOn ? 'on' : 'off', mcpSwitch: busy ? 'Wait' : mcpOn ? 'On' : 'Off',
+      restartMcp: g(() => this.send('mcp', () => this.setState({ mcp: 'on' }), 'restart')),
+      mcpCls: pend.mcp === 'toggle' ? 'busy' : mcpOn ? 'on' : 'off', mcpSwitch: mcpOn ? 'On' : 'Off', mcpToggling: pend.mcp === 'toggle', mcpRestarting: pend.mcp === 'restart', holeBusy: !!pend.hole, lockBusy: !!pend.lock, unlockBusy: !!pend.unlock, resetBusy: !!pend.reset, undoBusy: !!pend.undo, othersBusy: !!pend.others,
       accounts: names.map((n, i) => ({ label: lockdown ? 'Hidden' : n, bg: mcpOn ? tint[i] : 'rgba(var(--lrgb),.22)' })),
       bars: [
         { name: 'Desktop PC', w: H(pcW + ' W'), grow: lockdown ? 10 : pcW, bg: 'var(--acc)' },
@@ -2027,8 +2053,8 @@ class Component extends DCLogic {
       todayKwh: H('[—] kWh'), unlocked: !lockdown,
       sdIdle: !sdConfirm && !undoActive, sdConfirm, sdUndo: undoActive && !sdConfirm,
       askReset: g(() => this.setState({ sdConfirm: true })), cancelReset: () => this.setState({ sdConfirm: false }),
-      doReset: g(() => this.setState({ sdConfirm: false, sdSaved: sdBase, sdBase: sdWritten, undoUntil: Date.now() + 300000, now: Date.now() })),
-      undoReset: g(() => this.setState({ sdBase: sdSaved, sdSaved: null, undoUntil: 0 })),
+      doReset: g(() => this.send('reset', () => this.setState({ sdConfirm: false, sdSaved: sdBase, sdBase: sdWritten, undoUntil: Date.now() + 300000, now: Date.now() }))),
+      undoReset: g(() => this.send('undo', () => this.setState({ sdBase: sdSaved, sdSaved: null, undoUntil: 0 }))),
       undoLeft: Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0'),
       histRef: this.histRef || (this.histRef = (el) => { if (this.hist) this.hist.destroy(); this.hist = el ? new HistoryView(el) : null; })
     };
