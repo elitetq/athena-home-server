@@ -1733,7 +1733,7 @@ class Component extends DCLogic {
     fx({ ...box2(R * 1.15), borderRadius: '50%', background: 'radial-gradient(closest-side,rgba(255,255,255,.7),' + tint(55) + ' 28%,' + tint(18) + ' 58%,transparent)' },
       [{ transform: 'scale(.3)', opacity: 0 }, { transform: 'scale(1)', opacity: 1, offset: .22 }, { transform: 'scale(1.1)', opacity: 0 }], { duration: 620, easing: 'cubic-bezier(.2,.7,.3,1)' }, T - 70);
     fx({ ...box2(c), clipPath: star, background: 'radial-gradient(closest-side,#fff 40%,color-mix(in srgb,' + eyeCol + ' 45%,#fff))' },
-      [{ transform: 'rotate(-90deg) scale(0)', opacity: 1, easing: 'cubic-bezier(.2,.9,.3,1.2)' }, { transform: 'rotate(-6deg) scale(1.1)', opacity: 1, offset: .4, easing: 'cubic-bezier(.4,0,.7,.6)' }, { transform: 'rotate(0deg) scale(1.15,.05)', opacity: 1, offset: .8 }, { transform: 'rotate(0deg) scale(1.22,0)', opacity: 0 }],
+      [{ transform: 'rotate(-90deg) scale(0)', opacity: 1, easing: 'cubic-bezier(.2,.9,.3,1.2)' }, { transform: 'rotate(-6deg) scale(1.1)', opacity: 1, offset: .4, easing: 'cubic-bezier(.2,.8,.3,1)' }, { transform: 'rotate(0deg) scale(1.15,.05)', opacity: 1, offset: .8 }, { transform: 'rotate(0deg) scale(1.22,0)', opacity: 0 }],
       { duration: 360 }, T - 70);
     fx({ ...box2(c), borderRadius: '50%', border: '1.5px solid color-mix(in srgb,' + eyeCol + ' 40%,#fff)' },
       [{ transform: 'scale(.5)', opacity: 0 }, { transform: 'scale(1)', opacity: .9, offset: .25 }, { transform: 'scale(1.7)', opacity: 0 }], { duration: 560, easing: 'cubic-bezier(.15,.75,.3,1)' }, T - 30);
