@@ -300,7 +300,14 @@ a{color:var(--hi)}a:hover{color:#fff}
 .btns{display:flex;gap:10px;flex-wrap:wrap}
 .panel.sd{position:relative}
 .sd>.notice{position:absolute;left:10px;right:10px;bottom:10px;z-index:2;background:color-mix(in srgb,var(--warn) 9%,var(--panel));box-shadow:0 -14px 40px -12px rgba(0,0,0,.6)}
-.panel .sdfoot>.btn{min-width:206px;justify-content:center;font-variant-numeric:tabular-nums}
+.panel .sdfoot>.btn{min-width:184px;justify-content:center;font-variant-numeric:tabular-nums}
+/* The SD card is the tallest panel, and the page must never scroll on desktop, whatever the card shows: its headline
+   shrinks to stay on one line, its footer stays on one row, and on shorter screens the ring is smaller. */
+.panel.sd{container-type:inline-size}
+.sd .display{font-size:min(clamp(30px,3.8vw,48px),100cqi / 13)}
+.sdfoot .rated .inp{max-width:96px}
+@media (max-height:900px){.sd .ringchart{width:132px}.sd .facts{gap:14px 18px}}
+@container (max-width:500px){.sd .row{flex-wrap:nowrap;gap:20px}.sd .ringchart{width:112px}.sd .facts{flex:1 1 0;min-width:0;gap:12px 14px}.sd .facts b{font-size:19px}}
 
 /* power breakdown */
 .power{display:flex;flex-direction:column;gap:14px}
