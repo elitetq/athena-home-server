@@ -1689,7 +1689,7 @@ class Component extends DCLogic {
     return true;
   }
   // The oomph: a wind ring and a burst of shed feathers on take-off, more feathers on each downstroke, light trails
-  // behind the eyes, and a flash where the owl lands. All are short-lived elements added to the page, all made up front
+  // behind the eyes, and a star glint where the owl lands. All are short-lived elements added to the page, all made up front
   // in one go (hidden until their cue, t ms into the flight) and removed when they finish.
   flightFx(a, b, T, D, box) {
     const svg = this.owl, eyeCol = getComputedStyle(svg.querySelector('.glow')).fill, lil = getComputedStyle(svg).color, add = document.createDocumentFragment(), anims = [];
@@ -1723,12 +1723,20 @@ class Component extends DCLogic {
       });
     };
     for (let t = 40; t < T * .8; t += 32) trail(t);
-    // landing flash on the header logo
-    const lx = b.left + b.width / 2, ly = b.top + b.height / 2, R = b.width * 1.6;
-    fx({ left: lx - R + 'px', top: ly - R + 'px', width: 2 * R + 'px', height: 2 * R + 'px', borderRadius: '50%', background: 'radial-gradient(closest-side,rgba(255,255,255,.85),' + eyeCol + ' 35%,transparent)', mixBlendMode: 'screen' },
-      [{ transform: 'scale(.2)', opacity: 0 }, { transform: 'scale(.8)', opacity: .9, offset: .25 }, { transform: 'scale(1.2)', opacity: 0 }], { duration: 650, easing: 'ease-out' }, T - 60);
-    fx({ left: lx - R + 'px', top: ly - R + 'px', width: 2 * R + 'px', height: 2 * R + 'px', borderRadius: '50%', border: '1.5px solid #fff' },
-      [{ transform: 'scale(.3)', opacity: .8 }, { transform: 'scale(1.4)', opacity: 0 }], { duration: 600, easing: 'cubic-bezier(.1,.7,.3,1)' }, T - 60);
+    // landing glint on the header logo, an anime-style star: a soft glow, a four-point star with long thin points and
+    // concave sides that snaps open with a quarter turn, and a thin ring that races out. Transform and opacity only.
+    const lx = b.left + b.width / 2, ly = b.top + b.height / 2, R = b.width * 1.15, c = R, ctl = (x, y) => (c + x * c).toFixed(1) + ' ' + (c + y * c).toFixed(1);
+    const star = 'path("M' + ctl(0, -1) + 'C' + ctl(0, -.22) + ' ' + ctl(.22, 0) + ' ' + ctl(1, 0) + 'C' + ctl(.22, 0) + ' ' + ctl(0, .22) + ' ' + ctl(0, 1) +
+      'C' + ctl(0, .22) + ' ' + ctl(-.22, 0) + ' ' + ctl(-1, 0) + 'C' + ctl(-.22, 0) + ' ' + ctl(0, -.22) + ' ' + ctl(0, -1) + 'Z")';
+    const box2 = (r) => ({ left: lx - r + 'px', top: ly - r + 'px', width: 2 * r + 'px', height: 2 * r + 'px' });
+    const tint = (k) => 'color-mix(in srgb,' + eyeCol + ' ' + k + '%,transparent)';
+    fx({ ...box2(R * 1.15), borderRadius: '50%', background: 'radial-gradient(closest-side,rgba(255,255,255,.7),' + tint(55) + ' 28%,' + tint(18) + ' 58%,transparent)' },
+      [{ transform: 'scale(.3)', opacity: 0 }, { transform: 'scale(1)', opacity: 1, offset: .22 }, { transform: 'scale(1.1)', opacity: 0 }], { duration: 620, easing: 'cubic-bezier(.2,.7,.3,1)' }, T - 70);
+    fx({ ...box2(c), clipPath: star, background: 'radial-gradient(closest-side,#fff 40%,color-mix(in srgb,' + eyeCol + ' 45%,#fff))' },
+      [{ transform: 'rotate(-90deg) scale(0)', opacity: 1 }, { transform: 'rotate(-8deg) scale(1.12)', opacity: 1, offset: .32, easing: 'ease-out' }, { transform: 'rotate(0deg) scale(1)', opacity: 1, offset: .55, easing: 'ease-in' }, { transform: 'rotate(10deg) scale(0)', opacity: .6 }],
+      { duration: 560, easing: 'cubic-bezier(.2,.9,.3,1.2)' }, T - 70);
+    fx({ ...box2(c), borderRadius: '50%', border: '1.5px solid color-mix(in srgb,' + eyeCol + ' 40%,#fff)' },
+      [{ transform: 'scale(.5)', opacity: 0 }, { transform: 'scale(1)', opacity: .9, offset: .25 }, { transform: 'scale(1.7)', opacity: 0 }], { duration: 560, easing: 'cubic-bezier(.15,.75,.3,1)' }, T - 30);
     document.body.appendChild(add);
     anims.forEach(([d, frames, opt]) => { const rm = () => d.remove(); d.animate(frames, opt).finished.then(rm, rm); });
   }
