@@ -569,6 +569,11 @@ a{color:var(--hi)}a:hover{color:#fff}
 .sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 /* the header logo stays hidden until the owl lands on it */
 .shell.arriving .brand .mark{visibility:hidden}
+/* the owl easter egg on the header logo: a white vector owl like the logo, wings as separate feathers */
+.brand .mark{cursor:pointer}
+.egg{z-index:30}.egg-owl{display:block;width:100%;height:100%;overflow:visible;backface-visibility:visible}
+.egg-owl .owl-all{fill:#fff}.egg-owl .owl-piece{visibility:visible}.egg-owl .owl-whole,.egg-owl .owl-rim,.egg-owl .lid,.egg-owl .glow,.egg-owl .glint{display:none}
+.egg-owl .ring{fill:none;stroke:#fff;stroke-width:31}.egg-owl .pupil{fill:#fff}
 
 /* ---------- Motion ----------
    Glass (.card, .node) blurs whatever is painted behind it. If an ancestor has opacity below 1 (or a filter or mask) it
@@ -686,7 +691,7 @@ a{color:var(--hi)}a:hover{color:#fff}
 <div class="shell {{ lockClass }} {{ shellFx }}">
 
 <header class="top {{ topCls }}">
-<div class="brand">
+<div class="brand" onClick="{{ owlEgg }}">
 <img class="mark" src="assets/logo/athena-mark-64.png" srcset="assets/logo/athena-mark-64.png 1x, assets/logo/athena-mark-128.png 2x, assets/logo/athena-mark-256.png 3x" width="54" height="30" alt="" decoding="async">
 <div style="min-width: 0"><h1 class="brand-name">{{ siteName }}</h1><div class="eyebrow">Raspberry Pi 5</div></div>
 </div>
@@ -1723,22 +1728,78 @@ class Component extends DCLogic {
       });
     };
     for (let t = 40; t < T * .8; t += 32) trail(t);
-    // landing glint on the header logo, an anime-style star: a soft glow, a four-point star with long thin points and
-    // concave sides that snaps open with a quarter turn and flattens into a horizontal streak, and a thin ring that races out. Transform and opacity only.
+    this.glint(fx, b, eyeCol, T - 70);
+    document.body.appendChild(add);
+    anims.forEach(([d, frames, opt]) => { const rm = () => d.remove(); d.animate(frames, opt).finished.then(rm, rm); });
+  }
+  // An anime-style star glint centred on box b, starting t ms after its cue (fx makes and schedules each piece):
+  // a soft glow, a four-point star with long thin points and concave sides that snaps open with a quarter turn and
+  // flattens into a horizontal streak, and a thin ring that races out. Transform and opacity only.
+  glint(fx, b, eyeCol, t) {
     const lx = b.left + b.width / 2, ly = b.top + b.height / 2, R = b.width * 1.15, c = R, ctl = (x, y) => (c + x * c).toFixed(1) + ' ' + (c + y * c).toFixed(1);
     const star = 'path("M' + ctl(0, -1) + 'C' + ctl(0, -.22) + ' ' + ctl(.22, 0) + ' ' + ctl(1, 0) + 'C' + ctl(.22, 0) + ' ' + ctl(0, .22) + ' ' + ctl(0, 1) +
       'C' + ctl(0, .22) + ' ' + ctl(-.22, 0) + ' ' + ctl(-1, 0) + 'C' + ctl(-.22, 0) + ' ' + ctl(0, -.22) + ' ' + ctl(0, -1) + 'Z")';
     const box2 = (r) => ({ left: lx - r + 'px', top: ly - r + 'px', width: 2 * r + 'px', height: 2 * r + 'px' });
     const tint = (k) => 'color-mix(in srgb,' + eyeCol + ' ' + k + '%,transparent)';
     fx({ ...box2(R * 1.15), borderRadius: '50%', background: 'radial-gradient(closest-side,rgba(255,255,255,.7),' + tint(55) + ' 28%,' + tint(18) + ' 58%,transparent)' },
-      [{ transform: 'scale(.3)', opacity: 0 }, { transform: 'scale(1)', opacity: 1, offset: .22 }, { transform: 'scale(1.1)', opacity: 0 }], { duration: 620, easing: 'cubic-bezier(.2,.7,.3,1)' }, T - 70);
+      [{ transform: 'scale(.3)', opacity: 0 }, { transform: 'scale(1)', opacity: 1, offset: .22 }, { transform: 'scale(1.1)', opacity: 0 }], { duration: 620, easing: 'cubic-bezier(.2,.7,.3,1)' }, t);
     fx({ ...box2(c), clipPath: star, background: 'radial-gradient(closest-side,#fff 40%,color-mix(in srgb,' + eyeCol + ' 45%,#fff))' },
       [{ transform: 'rotate(-90deg) scale(0)', opacity: 1, easing: 'cubic-bezier(.2,.9,.3,1.2)' }, { transform: 'rotate(-6deg) scale(1.1)', opacity: 1, offset: .4, easing: 'cubic-bezier(.2,.8,.3,1)' }, { transform: 'rotate(0deg) scale(1.15,.05)', opacity: 1, offset: .8 }, { transform: 'rotate(0deg) scale(1.22,0)', opacity: 0 }],
-      { duration: 360 }, T - 70);
+      { duration: 360 }, t);
     fx({ ...box2(c), borderRadius: '50%', border: '1.5px solid color-mix(in srgb,' + eyeCol + ' 40%,#fff)' },
-      [{ transform: 'scale(.5)', opacity: 0 }, { transform: 'scale(1)', opacity: .9, offset: .25 }, { transform: 'scale(1.7)', opacity: 0 }], { duration: 560, easing: 'cubic-bezier(.15,.75,.3,1)' }, T - 30);
+      [{ transform: 'scale(.5)', opacity: 0 }, { transform: 'scale(1)', opacity: .9, offset: .25 }, { transform: 'scale(1.7)', opacity: 0 }], { duration: 560, easing: 'cubic-bezier(.15,.75,.3,1)' }, t + 40);
+  }
+  // Easter egg: click the header logo and the owl leaps out of it towards you, spins round twice with its wings beating, shakes loose
+  // a few feathers and drops back on with a star glint. The vector owl is cloned from the sign-in owl in the template.
+  owlEgg() {
+    if (this.egging || this.state.fx !== 'done' && this.state.fx !== 'idle') return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const mark = document.querySelector('.brand .mark'), tpl = document.getElementById('dc-template'), src = tpl && tpl.content.querySelector('svg.owl');
+    if (!mark || !src || !mark.animate) return;
+    this.egging = true;
+    const b = mark.getBoundingClientRect(), cs = getComputedStyle(mark), hi = cs.getPropertyValue('--hi').trim() || '#fff', lil = cs.getPropertyValue('--lilac').trim() || '#fff';
+    const svg = src.cloneNode(true); svg.removeAttribute('ref'); svg.setAttribute('class', 'egg-owl');
+    const wrap = document.createElement('div'); wrap.className = 'owl-fx egg';
+    Object.assign(wrap.style, { left: b.left + 'px', top: b.top + 'px', width: b.width + 'px', height: b.height + 'px' });
+    wrap.appendChild(svg);
+    const T = 1250, add = document.createDocumentFragment(), anims = [];
+    const fx = (css, frames, opt, t = 0) => { const d = document.createElement('div'); d.className = 'owl-fx'; Object.assign(d.style, { opacity: 0 }, css); add.appendChild(d); anims.push([d, frames, { ...opt, delay: t }]); };
+    // a glow behind it while it's up
+    const cx = b.left + b.width / 2, cy = b.top + b.height / 2, H = b.width * 1.6;
+    fx({ left: cx + 12 - H + 'px', top: cy + 22 - H + 'px', width: 2 * H + 'px', height: 2 * H + 'px', borderRadius: '50%', background: 'radial-gradient(closest-side,color-mix(in srgb,' + hi + ' 38%,transparent),color-mix(in srgb,' + hi + ' 10%,transparent) 55%,transparent)' },
+      [{ transform: 'scale(.4)', opacity: 0 }, { transform: 'scale(1)', opacity: 1, offset: .3 }, { transform: 'scale(1.05)', opacity: .8, offset: .7 }, { transform: 'scale(.6)', opacity: 0 }], { duration: T * .8, easing: 'ease-in-out' }, 120);
+    add.appendChild(wrap);
+    // shed feathers at the jump and at the top of the spin
+    const shed = (n, t, up) => {
+      for (let i = 0; i < n; i++) {
+        const side = i % 2 ? 1 : -1, sz = Math.max(4, b.width * (.08 + Math.random() * .06));
+        fx({ left: cx + side * b.width * (.2 + Math.random() * .3) + 'px', top: cy - up + 'px', width: sz + 'px', height: sz * 3 + 'px', background: lil, clipPath: 'polygon(50% 0,100% 40%,50% 100%,0 40%)' },
+          [{ transform: 'translate(0,0) rotate(' + (Math.random() * 180) + 'deg)', opacity: .9 },
+           { transform: 'translate(' + side * (20 + Math.random() * 60) + 'px,' + (50 + Math.random() * 90) + 'px) rotate(' + side * (240 + Math.random() * 360) + 'deg)', opacity: 0 }],
+          { duration: 800 + Math.random() * 500, easing: 'cubic-bezier(.15,.6,.35,1)' }, t);
+      }
+    };
+    shed(6, 130, 0); shed(4, 520, -22);
+    this.glint(fx, b, hi, T - 90);
+    mark.style.visibility = 'hidden';
     document.body.appendChild(add);
     anims.forEach(([d, frames, opt]) => { const rm = () => d.remove(); d.animate(frames, opt).finished.then(rm, rm); });
+    // the leap: crouch, spring out (down and right, since the logo sits at the top of the page) and grow, hang, drop back, and squash on landing
+    const hop = wrap.animate([
+      { transform: 'none', easing: 'ease-out' },
+      { offset: .1, transform: 'translateY(3px) scale(1.12,.84)', easing: 'cubic-bezier(.2,.8,.3,1)' },
+      { offset: .34, transform: 'translate(12px,24px) scale(1.8)', easing: 'ease-in-out' },
+      { offset: .72, transform: 'translate(12px,21px) scale(1.74)', easing: 'cubic-bezier(.6,0,.9,.5)' },
+      { offset: .88, transform: 'translateY(0) scale(1)', easing: 'ease-out' },
+      { offset: .94, transform: 'translateY(1px) scale(1.1,.88)', easing: 'ease-out' },
+      { transform: 'none' }], { duration: T });
+    svg.animate([{ transform: 'perspective(240px) rotateY(0deg)', offset: .12, easing: 'cubic-bezier(.45,.05,.3,1)' }, { transform: 'perspective(240px) rotateY(720deg)', offset: .82 }], { duration: T, fill: 'both' });
+    const beats = [[0, 0, 1]], n = 6;
+    for (let i = 0; i < n; i++) beats.push([.12 + (i + .5) / n * .7, i % 2 ? 26 : -28, i % 2 ? .86 : .95]);
+    beats.push([.86, 0, 1], [.93, -14, .97], [1, 0, 1]);
+    svg.querySelectorAll('.owl-feather').forEach((f, i) => f.animate(beats.map(([o, th, k]) => ({ offset: Math.min(1, o), transform: this.wingT(f, th, k), easing: 'ease-in-out' })), { duration: T, delay: (i >> 1) * 20 }));
+    const done = () => { wrap.remove(); mark.style.visibility = ''; this.egging = false; };
+    hop.finished.then(done, done);
   }
   land() { if (this.dead || this.state.fx !== 'fly') return; this.setState({ fx: 'done' }); this.greetSoon(); }
   // Watchdog speaks up by itself (a tiny bubble) only when you come back to something critical: sign-in, or a tab left for 2 minutes.
@@ -2046,7 +2107,7 @@ class Component extends DCLogic {
         { name: 'Raspberry Pi', w: H('6.8 W'), grow: lockdown ? 10 : 6.8, bg: 'var(--lilac)' },
         { name: 'Network', w: H('[—]'), grow: lockdown ? 10 : 12, bg: 'var(--mid)' }
       ],
-      themeVars, themes, siteName: name, setName: g((e) => this.setState({ name: e.target.value })),
+      themeVars, themes, owlEgg: () => this.owlEgg(), siteName: name, setName: g((e) => this.setState({ name: e.target.value })),
       showSettings: view === 'settings', showDash: view === 'dash',
       toggleSettings: () => this.goView(view === 'settings' ? 'dash' : 'settings'),
       showHist: view === 'history',
