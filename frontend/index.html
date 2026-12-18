@@ -1724,7 +1724,7 @@ class Component extends DCLogic {
     };
     for (let t = 40; t < T * .8; t += 32) trail(t);
     // landing glint on the header logo, an anime-style star: a soft glow, a four-point star with long thin points and
-    // concave sides that snaps open with a quarter turn and pinches out sideways, and a thin ring that races out. Transform and opacity only.
+    // concave sides that snaps open with a quarter turn and flattens into a horizontal streak, and a thin ring that races out. Transform and opacity only.
     const lx = b.left + b.width / 2, ly = b.top + b.height / 2, R = b.width * 1.15, c = R, ctl = (x, y) => (c + x * c).toFixed(1) + ' ' + (c + y * c).toFixed(1);
     const star = 'path("M' + ctl(0, -1) + 'C' + ctl(0, -.22) + ' ' + ctl(.22, 0) + ' ' + ctl(1, 0) + 'C' + ctl(.22, 0) + ' ' + ctl(0, .22) + ' ' + ctl(0, 1) +
       'C' + ctl(0, .22) + ' ' + ctl(-.22, 0) + ' ' + ctl(-1, 0) + 'C' + ctl(-.22, 0) + ' ' + ctl(0, -.22) + ' ' + ctl(0, -1) + 'Z")';
@@ -1733,7 +1733,7 @@ class Component extends DCLogic {
     fx({ ...box2(R * 1.15), borderRadius: '50%', background: 'radial-gradient(closest-side,rgba(255,255,255,.7),' + tint(55) + ' 28%,' + tint(18) + ' 58%,transparent)' },
       [{ transform: 'scale(.3)', opacity: 0 }, { transform: 'scale(1)', opacity: 1, offset: .22 }, { transform: 'scale(1.1)', opacity: 0 }], { duration: 620, easing: 'cubic-bezier(.2,.7,.3,1)' }, T - 70);
     fx({ ...box2(c), clipPath: star, background: 'radial-gradient(closest-side,#fff 40%,color-mix(in srgb,' + eyeCol + ' 45%,#fff))' },
-      [{ transform: 'rotate(-90deg) scale(0)', opacity: 1 }, { transform: 'rotate(-8deg) scale(1.12)', opacity: 1, offset: .32, easing: 'ease-out' }, { transform: 'rotate(0deg) scale(1)', opacity: 1, offset: .55, easing: 'cubic-bezier(.5,0,.8,.6)' }, { transform: 'rotate(0deg) scale(0,1.18)', opacity: .3 }],
+      [{ transform: 'rotate(-90deg) scale(0)', opacity: 1 }, { transform: 'rotate(-8deg) scale(1.12)', opacity: 1, offset: .32, easing: 'ease-out' }, { transform: 'rotate(0deg) scale(1)', opacity: 1, offset: .55, easing: 'cubic-bezier(.5,0,.8,.6)' }, { transform: 'rotate(0deg) scale(1.18,0)', opacity: .3 }],
       { duration: 560, easing: 'cubic-bezier(.2,.9,.3,1.2)' }, T - 70);
     fx({ ...box2(c), borderRadius: '50%', border: '1.5px solid color-mix(in srgb,' + eyeCol + ' 40%,#fff)' },
       [{ transform: 'scale(.5)', opacity: 0 }, { transform: 'scale(1)', opacity: .9, offset: .25 }, { transform: 'scale(1.7)', opacity: 0 }], { duration: 560, easing: 'cubic-bezier(.15,.75,.3,1)' }, T - 30);
