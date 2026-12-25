@@ -27,7 +27,7 @@ application {
     applicationName = "athena"
     // Small heap for the 4 GB Pi. One Argon2id hash needs 128 MiB by default and at most one runs per ingress, so two
     // at once plus about 160 MiB for everything else. Start-up refuses Argon2 settings that wouldn't fit.
-    applicationDefaultJvmArgs = listOf("-Xms96m", "-Xmx512m", "-XX:+UseSerialGC", "-XX:+ExitOnOutOfMemoryError", "-XX:-OmitStackTraceInFastThrow")
+    applicationDefaultJvmArgs = listOf("-Xms96m", "-Xmx512m", "-XX:+UseSerialGC", "-XX:+ExitOnOutOfMemoryError", "-XX:-OmitStackTraceInFastThrow", "--enable-native-access=ALL-UNNAMED")
 }
 
 dependencies {
@@ -62,6 +62,8 @@ dependencies {
 tasks.test {
     useJUnitPlatform()
     maxHeapSize = "768m"
+    // sqlite-jdbc loads its native library.
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
     // Tests use small Argon2 parameters through ATHENA_* config; never the production defaults.
     systemProperty("athena.test", "true")
     testLogging {
@@ -78,7 +80,7 @@ val adminScripts by tasks.registering(CreateStartScripts::class) {
     applicationName = "athena-admin"
     outputDir = layout.buildDirectory.dir("admin-scripts").get().asFile
     classpath = tasks.jar.get().outputs.files + configurations.runtimeClasspath.get()
-    defaultJvmOpts = listOf("-Xmx512m", "-XX:+UseSerialGC")
+    defaultJvmOpts = listOf("-Xmx512m", "-XX:+UseSerialGC", "--enable-native-access=ALL-UNNAMED")
 }
 distributions {
     main {

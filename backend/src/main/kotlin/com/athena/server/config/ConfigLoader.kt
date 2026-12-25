@@ -265,11 +265,8 @@ object ConfigLoader {
             }
             val auth = AuthConfig(
                 argon2 = argon2,
-                vaultArgon2 = Argon2Params(
-                    memoryKiB = maxOf(argon2.memoryKiB, int("ATHENA_VAULT_ARGON2_MEMORY_KIB", 256 * 1024, 64 * 1024..1024 * 1024)),
-                    iterations = maxOf(argon2.iterations, 3),
-                    parallelism = 1,
-                ),
+                // Same memory as the login hash (so two at once still fit the heap), one more pass.
+                vaultArgon2 = Argon2Params(argon2.memoryKiB, maxOf(argon2.iterations + 1, 4), 1),
                 argon2MaxWaiting = 4,
                 argon2QueueTimeout = 10.seconds,
                 tunnelSession = SessionLifetime(
