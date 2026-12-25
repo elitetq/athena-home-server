@@ -6,6 +6,7 @@ serialization = "1.13.0"
 sqlite = "3.55.0.0"
 bouncycastle = "1.87"
 webauthn = "2.10.1"
+httpclient5 = "5.6.6"
 java-jwt = "4.6.2"
 jwks-rsa = "0.24.3"
 logback = "1.6.10"
@@ -32,6 +33,7 @@ kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serializa
 sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite" }
 bouncycastle = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
 webauthn-server-core = { module = "com.yubico:webauthn-server-core", version.ref = "webauthn" }
+httpclient5 = { module = "org.apache.httpcomponents.client5:httpclient5", version.ref = "httpclient5" }
 java-jwt = { module = "com.auth0:java-jwt", version.ref = "java-jwt" }
 jwks-rsa = { module = "com.auth0:jwks-rsa", version.ref = "jwks-rsa" }
 logback-classic = { module = "ch.qos.logback:logback-classic", version.ref = "logback" }

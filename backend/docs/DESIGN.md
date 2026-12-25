@@ -160,7 +160,7 @@ Classical public-key crypto that a future quantum computer could break, and what
 | Encrypted backups (leave the Pi, so harvest-now-decrypt-later matters most) | Hybrid KEM to an offline recipient key | `crypto.kem`: `x25519`, `x25519-mlkem768` (default), `x25519-mlkem1024`. The minimum a recipient key must meet; a backup to a weaker key is refused |
 | Audit checkpoints | Signed, anchored off the Pi | `crypto.signature`: `ed25519`, `ed25519-mldsa65` (default), `ed25519-mldsa87` |
 | Cloudflare edge to browser | Cloudflare offers hybrid X25519MLKEM768 to browsers that support it | Not ours to set |
-| cloudflared to Cloudflare | Set by `post-quantum: true` in `deploy/cloudflared/config.yml` | `ATHENA_TUNNEL_POST_QUANTUM` reports it |
+| cloudflared to Cloudflare | Set by `--post-quantum` in the cloudflared units in `deploy/systemd/` | `ATHENA_TUNNEL_POST_QUANTUM` reports it |
 | Tailscale (WireGuard) | Not post-quantum | None available |
 | Passkeys (ES256/RS256), Access JWTs (RS256) | Classical | None available in browsers yet |
 
@@ -184,8 +184,8 @@ after their timeout.
 | `lhm` | LibreHardwareMonitor web server (`/data.json`) | CPU package power, GPU power, CPU and GPU temperatures |
 | `sunshine` | Sunshine `serverinfo` (port 47989, XML) and a TCP probe | PC up (Sunshine runs at the login screen as a service), and whether a stream is running (UNVERIFIED unpaired) |
 | `moonlight-web` | moonlight-web-stream page | Whether the browser stream answers |
-| `pihole` | Pi-hole v6 REST API | Blocking on/off (with a timer), 24 h of queries and blocked lookups. One session id reused behind a mutex, re-login only on 401 with backoff, logout on shutdown, results cached 30 s |
-| `ntfy` | ntfy (self-hosted or ntfy.sh with a token) | Phone alerts, with a small in-memory retry queue. Bodies are generic (no IPs or usernames) |
+| `pihole` | Pi-hole v6 REST API | Blocking on/off (with a timer), 24 h of queries and blocked lookups. One session id reused behind a mutex, re-login only on 401 with backoff (10 s limit), logout on shutdown, results cached 30 s |
+| `ntfy` | ntfy (self-hosted or ntfy.sh with a token) | Phone alerts, with a small in-memory queue that retries for about 10 minutes. Bodies are generic (no IPs or usernames) |
 | `services` | `systemctl` (polkit rule allows exactly these units and verbs) | Mail MCP start/stop/restart; tunnel units for the kill switch and the stream |
 | `system` | `/proc`, `/sys`, `vcgencmd`, `journalctl -k` | Pi CPU temperature and load, memory, disk, throttling and under-voltage, power estimate, SD writes, SD errors, clock sync |
 | `heartbeat` | Optional dead-man URL (for example healthchecks.io) | A ping every 5 minutes, so the owner hears when the Pi itself is down |
@@ -220,15 +220,16 @@ Live alerts (Pi-hole paused or down, Mail MCP stopped, Pi hot or throttled or un
 or read-only, LHM down while the PC is up, clock not synced, a connector down, no backup for 48 h when backups are set
 up, the kill switch engaged but the tunnel still up) resolve themselves and can't be dismissed. Event alerts
 (unfamiliar sign-in, password used with a wrong factor, sign-in blocked, session replay, crypto downgraded, the PC
-didn't wake, a stream started without a launch) stay until dismissed. New critical alerts, wakes, OUTSIDE sign-ins
+didn't wake, a stream started without a launch) stay until dismissed (at most 500, the oldest go first). Closed alerts are deleted after 90 days. New critical alerts, wakes, OUTSIDE sign-ins
 and stream starts go to the phone. Disk and database failures are checked in memory and sent to the phone directly,
 so they still arrive when the database can't be written.
 
 ## 11. Remote desktop (issue 25 gate)
 
-Off by default. The stream gets its own tunnel unit (`ATHENA_STREAM_TUNNEL_SERVICE`, for example
+Off by default. The stream gets its own tunnel unit (`ATHENA_STREAM_TUNNEL_UNIT`, for example
 `cloudflared-stream.service`), stopped by default, so the gate is real: the stream is not reachable from the internet
-until a launch opens it.
+until a launch opens it. Behind Cloudflare, a launch also asks the stream's own address for its page without signing in,
+and opens nothing unless Access answers with the redirect to the owner's team sign-in page.
 
 `POST /api/remote/launch` works only when all of these hold (each is reported by `GET /api/remote`):
 
@@ -251,7 +252,8 @@ firewall rule allows its port only from the Pi and the tailnet.
 Every security event is a row with a sequence id. Each row stores the SHA-256 of the previous row (`prev_hash` is
 unique, so two writers can't fork the chain silently), appended inside `BEGIN IMMEDIATE`. Every hour and at shutdown
 the head is signed (`crypto.signature`) with a key stored encrypted at rest. Daily, the head (sequence and hash) is
-sent to the phone as an off-Pi anchor, and every backup carries it too: an intruder who rewrites history can re-sign
+sent to the phone as an off-Pi anchor (`<entry>:<sha256>`), after the whole log was checked (one that doesn't add up is
+never signed and raises a critical alert), and every backup carries it too: an intruder who rewrites history can re-sign
 it with the Pi's key, but can't change anchors that already left the Pi. `athena-admin audit verify` checks the
 chain, the signatures and an anchor you give it. Repeated sign-in failures from one IP are coalesced (at most one row
 per IP per minute, with a count). Passwords, codes, tokens and cookies are never logged.
@@ -267,7 +269,9 @@ Format v1: a header (magic, version, KEM id, recipient key id, ephemeral X25519 
 anchor) used as AAD; key = HKDF-SHA-256 over both shared secrets, the ciphertexts and both public keys (the X-Wing
 style combiner); body = AES-256-GCM in 64 KiB chunks with counter nonces and a final-chunk flag (so truncation and
 reordering are caught); trailer = the Pi's hybrid signature over the header and the ciphertext digest.
-`athena-admin backup decrypt` checks the signature, the floor and every chunk before writing anything. Watchdog warns
+`athena-admin backup decrypt` checks the signature and the floor before writing anything, and gives the
+file its real name only after every chunk was authentic. Only `--signer` proves who made it. The signer changes with
+`crypto.signature`. Watchdog warns
 when the newest backup is older than 48 hours.
 
 ## 14. HTTP hardening
@@ -336,7 +340,7 @@ is on; "Elevated" needs a fresh step-up.
 | `GET /api/history`, `/api/history/summary`, `/api/history.csv` | session | 423 in Lockdown |
 | `GET /api/connectors` | session | status of every connector |
 | `GET /api/security/status` | session | crypto, transport, MFA, Access, Argon2 parameters |
-| `PUT /api/security/crypto` | session, CSRF, elevated, not in Lockdown | `{kem?, signature?, masterPassword}` |
+| `PUT /api/security/crypto` | session, CSRF, elevated, not in Lockdown | `{kem?, signature?, masterPassword}`; 409 `backup_key_too_weak` if the backup key on the Pi is weaker than the new `kem` |
 | `GET /api/account/passkeys`, `POST .../options`, `POST /api/account/passkeys`, `DELETE .../{id}` | session, CSRF, elevated, not in Lockdown | the last passkey can't be removed under the passkey policies |
 | `POST /api/account/password`, `POST /api/account/recovery-codes`, `POST /api/account/totp` | session, CSRF, elevated, not in Lockdown | sign out other sessions |
 | `GET /api/remote`, `POST /api/remote/launch`, `POST /api/remote/stop` | session (+CSRF, elevated for launch) | see §11 |

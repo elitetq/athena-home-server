@@ -48,6 +48,10 @@ dependencies {
     implementation(libs.sqlite.jdbc)
     implementation(libs.bouncycastle)
     implementation(libs.webauthn.server.core)
+    constraints {
+        // webauthn asks for a range, so without this the server could run a newer version than the tests did.
+        implementation(libs.httpclient5) { version { strictly(libs.versions.httpclient5.get()) } }
+    }
     implementation(libs.java.jwt)
     implementation(libs.jwks.rsa)
     implementation(libs.logback.classic)
