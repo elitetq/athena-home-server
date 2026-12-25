@@ -1,0 +1,46 @@
+# One encrypted backup. Run by athena-backup.timer. Copy to /etc/systemd/system/athena-backup.service
+[Unit]
+Description=Athena encrypted backup
+After=athena.service
+
+[Service]
+Type=oneshot
+User=athena
+Group=athena
+EnvironmentFile=/etc/athena/athena.env
+LoadCredential=athena-secret-key:/etc/athena/credentials/athena-secret-key
+#LoadCredential=ntfy-token:/etc/athena/credentials/ntfy-token
+ExecStart=/opt/athena/bin/athena-admin backup run
+StateDirectory=athena
+StateDirectoryMode=0700
+# Its own runtime directory: sharing the main service's would delete it when this unit ends. The unencrypted snapshot
+# only ever exists here, in memory.
+RuntimeDirectory=athena-backup
+RuntimeDirectoryMode=0700
+# ATHENA_BACKUP_DIR must be listed here if it is outside /var/lib/athena, for example a mounted USB drive.
+#ReadWritePaths=/mnt/backup/athena
+UMask=0077
+Nice=10
+IOSchedulingClass=idle
+MemoryMax=700M
+LimitCORE=0
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+LockPersonality=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM

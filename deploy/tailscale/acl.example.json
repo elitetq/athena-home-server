@@ -1,0 +1,14 @@
+// Tailscale policy sketch (bible rule 7). Merge it into the policy file in the Tailscale admin console.
+// The owner reaches Athena over HTTPS and the stream. The Pi reaches only the PC's ports it needs.
+{
+  "tagOwners": {
+    "tag:athena": ["autogroup:admin"],
+    "tag:pc": ["autogroup:admin"]
+  },
+  "grants": [
+    { "src": ["autogroup:owner"], "dst": ["tag:athena"], "ip": ["tcp:443"] },
+    { "src": ["autogroup:owner"], "dst": ["tag:pc"], "ip": ["tcp:8080"] },
+    // Sunshine serverinfo and LibreHardwareMonitor. Wake-on-LAN is a LAN broadcast, so Tailscale isn't involved.
+    { "src": ["tag:athena"], "dst": ["tag:pc"], "ip": ["tcp:47989", "tcp:8085"] }
+  ]
+}

@@ -1,0 +1,16 @@
+# Copy to /etc/cloudflared/athena.yml and fill in the placeholders. The credentials file stays out of git.
+tunnel: REPLACE_WITH_ATHENA_TUNNEL_ID
+credentials-file: /etc/cloudflared/REPLACE_WITH_ATHENA_TUNNEL_ID.json
+
+ingress:
+  - hostname: athena.example.com
+    # Always the tunnel port (8080). The private port (8081) refuses anything that came through Cloudflare.
+    service: http://127.0.0.1:8080
+    originRequest:
+      # cloudflared checks the Access token first, and Athena checks it again.
+      access:
+        required: true
+        teamName: REPLACE_WITH_TEAM_NAME
+        audTag:
+          - REPLACE_WITH_ACCESS_APPLICATION_AUD
+  - service: http_status:404

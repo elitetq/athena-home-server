@@ -1,0 +1,16 @@
+# The remote desktop stream's own tunnel. Copy to /etc/cloudflared/stream.yml. Finish issue 25 before using it.
+# Whether Cloudflare's terms allow streaming video through a tunnel is UNVERIFIED. Tailscale is the preferred way.
+tunnel: REPLACE_WITH_STREAM_TUNNEL_ID
+credentials-file: /etc/cloudflared/REPLACE_WITH_STREAM_TUNNEL_ID.json
+
+ingress:
+  - hostname: stream.example.com
+    # moonlight-web-stream on the PC. A Windows firewall rule must allow this port only from the Pi and the tailnet.
+    service: http://192.168.1.10:8080
+    originRequest:
+      access:
+        required: true
+        teamName: REPLACE_WITH_TEAM_NAME
+        audTag:
+          - REPLACE_WITH_STREAM_APPLICATION_AUD
+  - service: http_status:404

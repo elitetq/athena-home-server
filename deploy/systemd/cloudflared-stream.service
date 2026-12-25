@@ -1,0 +1,35 @@
+# The remote desktop stream's tunnel. It has no [Install] section on purpose: it is never enabled at boot. Athena starts
+# it for a launch and stops it afterwards. Only needed if the stream is reached through Cloudflare (issue 25 first).
+# Copy to /etc/systemd/system/cloudflared-stream.service
+[Unit]
+Description=Cloudflare Tunnel for the Athena remote desktop stream
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=!/var/lib/athena/killswitch
+# If Athena stops, nobody is left to close the stream, so it closes too.
+BindsTo=athena.service
+After=athena.service
+
+[Service]
+Type=notify
+User=cloudflared
+Group=cloudflared
+ExecStart=/usr/bin/cloudflared --no-autoupdate --config /etc/cloudflared/stream.yml tunnel run --post-quantum
+Restart=on-failure
+RestartSec=5
+# A last resort: no stream stays open longer than this, whatever else happens.
+RuntimeMaxSec=8h
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native

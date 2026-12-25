@@ -1,0 +1,74 @@
+# Athena back end. Copy to /etc/systemd/system/athena.service
+[Unit]
+Description=Athena home server
+Documentation=file:/opt/athena/docs/DESIGN.md
+After=network-online.target time-sync.target
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=exec
+User=athena
+Group=athena
+# video: vcgencmd (throttling, power). systemd-journal: SD card I/O errors, only if ATHENA_SD_ERRORS_FROM_JOURNAL=true.
+SupplementaryGroups=video systemd-journal
+EnvironmentFile=/etc/athena/athena.env
+# Secrets are files only root can read. systemd hands copies to this service in a private tmpfs, so they are never in
+# the process environment. Uncomment the ones you use: a line whose file is missing stops the service from starting.
+LoadCredential=athena-secret-key:/etc/athena/credentials/athena-secret-key
+#LoadCredential=pihole-password:/etc/athena/credentials/pihole-password
+#LoadCredential=lhm-password:/etc/athena/credentials/lhm-password
+#LoadCredential=ntfy-token:/etc/athena/credentials/ntfy-token
+#LoadCredential=metrics-token:/etc/athena/credentials/metrics-token
+ExecStart=/opt/athena/bin/athena
+# The JVM exits with 143 on a normal stop.
+SuccessExitStatus=143
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+
+StateDirectory=athena
+StateDirectoryMode=0700
+RuntimeDirectory=athena
+RuntimeDirectoryMode=0700
+UMask=0077
+
+# Memory: 512 MB heap plus the JVM's own use. The kernel kills Athena before it can starve the Pi.
+MemoryMax=900M
+TasksMax=200
+OOMPolicy=stop
+
+# Sandbox. MemoryDenyWriteExecute can't be used: the JVM compiles code at run time. PrivateUsers would stop polkit from
+# recognising the athena user.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateMounts=yes
+DevicePolicy=closed
+DeviceAllow=/dev/vcio rw
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+LockPersonality=yes
+RemoveIPC=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+SystemCallErrorNumber=EPERM
+# No core dumps: they would hold keys.
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

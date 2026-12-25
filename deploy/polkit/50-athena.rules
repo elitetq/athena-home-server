@@ -1,0 +1,14 @@
+// Lets the athena user start and stop exactly these units, and nothing else on the Pi.
+// Copy to /etc/polkit-1/rules.d/50-athena.rules, and change the unit names to match athena.env.
+polkit.addRule(function (action, subject) {
+    if (action.id !== "org.freedesktop.systemd1.manage-units" || subject.user !== "athena") {
+        return polkit.Result.NOT_HANDLED;
+    }
+    var allowed = {
+        "cloudflared-athena.service": ["start", "stop"],
+        "cloudflared-stream.service": ["start", "stop"],
+        "gmail-mcp.service": ["start", "stop", "restart"]
+    };
+    var verbs = allowed[action.lookup("unit")];
+    return Array.isArray(verbs) && verbs.indexOf(action.lookup("verb")) >= 0 ? polkit.Result.YES : polkit.Result.NO;
+});

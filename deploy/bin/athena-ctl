@@ -1,0 +1,20 @@
+#!/bin/sh
+# Runs the Athena admin tool on the Pi as the athena user, with the same settings, secrets and sandbox as the service.
+# Install to /usr/local/sbin/athena-ctl and run it with sudo, for example: sudo athena-ctl user add
+set -eu
+if [ "$(id -u)" -ne 0 ]; then
+    echo "Run this with sudo." >&2
+    exit 1
+fi
+# A terminal gives hidden password prompts. Without one (a script), plain pipes are used.
+if [ -t 0 ]; then io=--pty; else io=--pipe; fi
+exec systemd-run --quiet --wait --collect "$io" \
+    --property=User=athena --property=Group=athena \
+    --property=EnvironmentFile=/etc/athena/athena.env \
+    --property=LoadCredential=athena-secret-key:/etc/athena/credentials/athena-secret-key \
+    --property=StateDirectory=athena --property=StateDirectoryMode=0700 \
+    --property=RuntimeDirectory=athena-ctl --property=RuntimeDirectoryMode=0700 \
+    --property=UMask=0077 --property=LimitCORE=0 \
+    --property=NoNewPrivileges=yes --property=ProtectSystem=strict --property=ProtectHome=yes \
+    --property=PrivateTmp=yes --property=PrivateDevices=no --property=CapabilityBoundingSet= \
+    /opt/athena/bin/athena-admin "$@"
