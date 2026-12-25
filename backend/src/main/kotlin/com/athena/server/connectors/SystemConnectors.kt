@@ -126,7 +126,7 @@ class NtfyNotifier(
         repeat(3) { attempt ->
             val res = http.send("POST", c.topicUrl, headers, n.message.take(1000).toByteArray(Charsets.UTF_8))
             if (res != null && res.ok) return true
-            delay((attempt + 1) * 2.seconds)
+            delay(2.seconds * (attempt + 1))
         }
         log.warn("Could not deliver a phone alert")
         return false

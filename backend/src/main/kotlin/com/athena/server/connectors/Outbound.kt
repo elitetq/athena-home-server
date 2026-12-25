@@ -1,6 +1,7 @@
 package com.athena.server.connectors
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.future.await
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -91,8 +92,8 @@ class ProcessRunner(private val defaultTimeout: KDuration = 10.seconds) {
             return@withContext null
         }
         try {
-            val stdout = async { process.inputStream.use { readCapped(it) } }
-            val stderr = async { process.errorStream.use { readCapped(it) } }
+            val stdout = async(Dispatchers.IO) { process.inputStream.use { readCapped(it) } }
+            val stderr = async(Dispatchers.IO) { process.errorStream.use { readCapped(it) } }
             val finished = withTimeoutOrNull(timeout) {
                 while (!process.waitFor(50, TimeUnit.MILLISECONDS)) { kotlinx.coroutines.yield() }
                 true
@@ -113,9 +114,6 @@ class ProcessRunner(private val defaultTimeout: KDuration = 10.seconds) {
         input.transferTo(java.io.OutputStream.nullOutputStream())
         return bytes.toString(Charsets.UTF_8)
     }
-
-    private fun <T> kotlinx.coroutines.CoroutineScope.async(block: () -> T) =
-        kotlinx.coroutines.async(Dispatchers.IO) { block() }
 
     companion object {
         private val log = LoggerFactory.getLogger(ProcessRunner::class.java)
