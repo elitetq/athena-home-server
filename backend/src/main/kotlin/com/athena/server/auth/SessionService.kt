@@ -20,9 +20,7 @@ import com.athena.server.services.AlertLevel
 import com.athena.server.services.AlertSink
 import com.athena.server.services.AuditLog
 import com.athena.server.services.AuditType
-import com.athena.server.services.Notification
 import com.athena.server.services.Notifier
-import com.athena.server.services.Priority
 import com.athena.server.services.SessionRevoker
 import java.sql.ResultSet
 import java.time.Clock
@@ -143,7 +141,6 @@ class SessionService(
             "session_replay", row.publicId, AlertLevel.CRIT, "A session was used from somewhere else",
             "A signed-in session showed up with a different $what, so it was signed out. If it wasn't you, change your password.",
         )
-        notifier.send(Notification("Session signed out", "A session was used from a different $what and was signed out.", Priority.HIGH, listOf("warning")))
     }
 
     /**

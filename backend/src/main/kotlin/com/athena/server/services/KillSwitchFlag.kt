@@ -30,11 +30,15 @@ class KillSwitchFlag(private val settings: SettingsRepository, private val marke
     suspend fun set(on: Boolean) {
         if (on) {
             engaged = true
-            if (!Files.exists(markerFile)) {
-                markerFile.parent?.let { Files.createDirectories(it) }
-                Files.createFile(markerFile, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))
+            try {
+                if (!Files.exists(markerFile)) {
+                    markerFile.parent?.let { Files.createDirectories(it) }
+                    Files.createFile(markerFile, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))
+                }
+            } finally {
+                // Either half alone survives a restart, so the row is written even if the file couldn't be.
+                settings.put(SettingKeys.KILL_SWITCH, "true")
             }
-            settings.put(SettingKeys.KILL_SWITCH, "true")
         } else {
             settings.put(SettingKeys.KILL_SWITCH, "false")
             Files.deleteIfExists(markerFile)

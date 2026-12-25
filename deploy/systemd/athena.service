@@ -26,6 +26,8 @@ ExecStart=/opt/athena/bin/athena
 SuccessExitStatus=143
 Restart=on-failure
 RestartSec=5
+# Settings or a database the owner has to fix. Trying again wouldn't help.
+RestartPreventExitStatus=78
 TimeoutStopSec=30
 
 StateDirectory=athena

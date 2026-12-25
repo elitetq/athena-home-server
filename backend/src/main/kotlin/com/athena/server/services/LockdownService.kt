@@ -1,8 +1,13 @@
 package com.athena.server.services
 
 import com.athena.server.models.Actor
+import com.athena.server.plugins.Errors
 import com.athena.server.repository.SettingKeys
 import com.athena.server.repository.SettingsRepository
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.slf4j.LoggerFactory
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -22,26 +27,70 @@ class LockdownService(
     private val log = LoggerFactory.getLogger(LockdownService::class.java)
     private val lockHooks = CopyOnWriteArrayList<suspend () -> Unit>()
 
+    /** Held while Lockdown changes, so turning it on and off at the same moment can't end half-way. */
+    private val changing = Mutex()
+
+    /** On, but not saved. It counts as on, so an SD card that can't be written doesn't keep Lockdown from working. */
+    @Volatile private var unsaved = false
+
     /** Registers work that must happen every time Lockdown turns on. Hooks must not throw; failures are logged. */
     fun onLock(hook: suspend () -> Unit) {
         lockHooks += hook
     }
 
-    suspend fun isOn(): Boolean = settings.getOr(SettingKeys.LOCKDOWN, "true") == "true"
+    suspend fun isOn(): Boolean = unsaved || savedOn()
 
-    suspend fun turnOn(actor: Actor, reason: String) {
-        val wasOn = isOn()
-        if (!wasOn) settings.put(SettingKeys.LOCKDOWN, "true")
-        // Hooks run even if Lockdown was already on, so a second press still wipes anything left in memory.
-        lockHooks.forEach { hook -> runCatching { hook() }.onFailure { log.error("A Lockdown hook failed", it) } }
-        if (!wasOn) audit.record(AuditType.LOCKDOWN_ON, actor, mapOf("reason" to reason))
+    /**
+     * Turns Lockdown on and does everything that belongs to it before saving it. Throws if it couldn't be saved: it is
+     * on all the same, until Athena restarts, and [sync] keeps trying to save it.
+     */
+    suspend fun turnOn(actor: Actor, reason: String) = withContext(NonCancellable) {
+        changing.withLock {
+            val wasOn = isOn()
+            unsaved = true
+            // Hooks run even if Lockdown was already on, so a second press still wipes anything left in memory.
+            runHooks()
+            val failure = runCatching { save() }.exceptionOrNull()
+            if (!wasOn) audit.record(AuditType.LOCKDOWN_ON, actor, mapOf("reason" to reason))
+            if (failure != null) {
+                log.error("Lockdown is on, but it couldn't be saved", failure)
+                throw Errors.unavailable("Lockdown is on, but it couldn't be saved. If Athena restarts now, it could be off again.")
+            }
+        }
     }
 
     /** Call only after the master password was verified for [actor]. */
-    suspend fun turnOffVerified(actor: Actor) {
-        if (!isOn()) return
-        settings.put(SettingKeys.LOCKDOWN, "false")
-        audit.record(AuditType.LOCKDOWN_OFF, actor)
-        notifier.send(Notification("Lockdown is off", "The master password was used to unlock Athena.", Priority.HIGH, listOf("unlock")))
+    suspend fun turnOffVerified(actor: Actor) = withContext(NonCancellable) {
+        changing.withLock {
+            if (!isOn()) return@withLock
+            settings.put(SettingKeys.LOCKDOWN, "false")
+            unsaved = false
+            audit.record(AuditType.LOCKDOWN_OFF, actor)
+            notifier.send(Notification("Lockdown is off", "The master password was used to unlock Athena.", Priority.HIGH, listOf("unlock")))
+        }
     }
+
+    /**
+     * Run every few seconds. Saves a Lockdown that couldn't be saved before, and notices one that `athena-admin` turned
+     * on from its own process, which can't wipe what is in this one's memory.
+     */
+    suspend fun sync() = changing.withLock {
+        if (unsaved) save()
+        val wasOn = savedOn()
+        settings.refresh()
+        if (!wasOn && savedOn()) {
+            log.warn("Lockdown was turned on from another process")
+            runHooks()
+        }
+    }
+
+    private suspend fun savedOn(): Boolean = settings.getOr(SettingKeys.LOCKDOWN, "true") == "true"
+
+    private suspend fun save() {
+        if (!savedOn()) settings.put(SettingKeys.LOCKDOWN, "true")
+        unsaved = false
+    }
+
+    private suspend fun runHooks() =
+        lockHooks.forEach { hook -> runCatching { hook() }.onFailure { log.error("A Lockdown hook failed", it) } }
 }

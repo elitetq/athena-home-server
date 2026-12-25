@@ -122,6 +122,8 @@ class LockdownGuardConfig {
 val LockdownGuard = createRouteScopedPlugin("LockdownGuard", ::LockdownGuardConfig) {
     val lockdown = pluginConfig.lockdown
     on(AuthenticationChecked) { call ->
+        // This also runs for a call without a valid session, which gets its 401 and learns nothing about Lockdown.
+        if (call.principal<UserPrincipal>() == null) return@on
         if (call.isUnsafeMethod() && lockdown.isOn()) throw Errors.lockdown()
     }
 }

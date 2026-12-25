@@ -1,6 +1,8 @@
 # Copy to /etc/cloudflared/athena.yml and fill in the placeholders. The credentials file stays out of git.
 tunnel: REPLACE_WITH_ATHENA_TUNNEL_ID
 credentials-file: /etc/cloudflared/REPLACE_WITH_ATHENA_TUNNEL_ID.json
+# How long cloudflared waits for open requests when it is stopped (30 s by default). The kill switch shouldn't wait.
+grace-period: 5s
 
 ingress:
   - hostname: athena.example.com

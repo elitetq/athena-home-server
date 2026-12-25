@@ -146,7 +146,10 @@ enum class PcPowerState { ASLEEP, WAKING, AWAKE }
 
 data class PcSnapshot(
     val state: PcPowerState,
-    /** Wall power estimate in watts. Null when awake and LibreHardwareMonitor can't be read (unknown, never 0). */
+    /**
+     * Wall power estimate in watts. Null when it isn't known, never 0: while waking, before the first check, and awake
+     * without a CPU power reading from LibreHardwareMonitor.
+     */
     val watts: Double?,
     /** True when [watts] is computed from CPU and GPU package power plus the configured baseline. */
     val wattsEstimated: Boolean,

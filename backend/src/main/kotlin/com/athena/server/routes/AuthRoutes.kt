@@ -227,13 +227,13 @@ private fun ApplicationCall.setPreAuthCookie(token: String) =
  * The session cookie has no Max-Age: the browser drops it when it closes, and the server enforces the idle and
  * absolute limits either way.
  */
-fun ApplicationCall.setSessionCookie(token: String) = response.cookies.append(hostCookie(SESSION_COOKIE, token, maxAgeSeconds = 0))
+fun ApplicationCall.setSessionCookie(token: String) = response.cookies.append(hostCookie(SESSION_COOKIE, token, maxAgeSeconds = null))
 
 fun ApplicationCall.expireCookie(name: String) =
     response.cookies.append(hostCookie(name, "", maxAgeSeconds = 0, expires = GMTDate.START))
 
 /** `__Host-` cookies: Secure, Path=/, no Domain, so no other site or subdomain can set or read them. */
-private fun hostCookie(name: String, value: String, maxAgeSeconds: Int, expires: GMTDate? = null) = Cookie(
+private fun hostCookie(name: String, value: String, maxAgeSeconds: Int?, expires: GMTDate? = null) = Cookie(
     name = name,
     value = value,
     maxAge = maxAgeSeconds,

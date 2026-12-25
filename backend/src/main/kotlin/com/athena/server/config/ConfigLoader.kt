@@ -22,7 +22,7 @@ class ConfigException(val problems: List<String>) :
  */
 object ConfigLoader {
     private val SERVICE_ID = Regex("^[a-z][a-z0-9-]{0,31}$")
-    private val UNIT_NAME = Regex("^[A-Za-z0-9@._-]{1,64}\\.service$")
+    private val UNIT_NAME = Regex("^[A-Za-z0-9][A-Za-z0-9@._-]{0,63}\\.service$")
     private val HOST_NAME = Regex("^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$")
     private val MAC = Regex("^[0-9A-Fa-f]{2}([:-][0-9A-Fa-f]{2}){5}$")
     private val CF_TEAM = Regex("^[a-z0-9][a-z0-9-]{0,62}\\.cloudflareaccess\\.com$")
@@ -326,6 +326,9 @@ object ConfigLoader {
             }
 
             val sunshine = url("ATHENA_SUNSHINE_URL")?.let { SunshineConfig(it, url("ATHENA_MOONLIGHT_WEB_URL")) }
+            if (sunshine != null && str("ATHENA_PC_MAC") == null) {
+                problems += "ATHENA_SUNSHINE_URL needs ATHENA_PC_MAC too: Sunshine is only checked as part of the PC"
+            }
 
             val remote = RemoteConfig(
                 enabled = bool("ATHENA_REMOTE_ENABLED", false),

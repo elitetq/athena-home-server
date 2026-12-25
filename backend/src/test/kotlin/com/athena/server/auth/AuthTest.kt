@@ -91,7 +91,7 @@ class AuthTest {
     }
 
     @Test
-    fun `password hashes verify and reject`() = runBlocking {
+    fun `password hashes verify and reject`(): Unit = runBlocking {
         val hash = hasher.hash(PASSWORD, null)
         assertTrue(hasher.verify(PASSWORD, hash, null).ok)
         assertFalse(hasher.verify("wrong password!", hash, null).ok)
@@ -100,7 +100,7 @@ class AuthTest {
     }
 
     @Test
-    fun `the master password unwraps the vault key and nothing else does`() = runBlocking {
+    fun `the master password unwraps the vault key and nothing else does`(): Unit = runBlocking {
         val created = masterKey.create(7, MASTER, null)
         assertTrue(created.vaultKey.contentEquals(masterKey.unlock(7, MASTER, created.encoded, null)!!))
         assertNull(masterKey.unlock(7, "not the master password", created.encoded, null))
@@ -108,7 +108,7 @@ class AuthTest {
     }
 
     @Test
-    fun `recovery codes work once`() = runBlocking {
+    fun `recovery codes work once`(): Unit = runBlocking {
         val (user, _) = owner()
         val codes = recovery.regenerate(user.id)
         assertEquals(10, codes.size)
@@ -118,7 +118,7 @@ class AuthTest {
     }
 
     @Test
-    fun `a wrong password looks the same as a right one until the second step`() = runBlocking {
+    fun `a wrong password looks the same as a right one until the second step`(): Unit = runBlocking {
         val (_, secret) = owner()
         lockdown.turnOffVerified(com.athena.server.models.Actor.SYSTEM)
         val right = login.start("owner", PASSWORD, tailnet)
@@ -132,7 +132,7 @@ class AuthTest {
     }
 
     @Test
-    fun `a TOTP code can't be used twice`() = runBlocking {
+    fun `a TOTP code can't be used twice`(): Unit = runBlocking {
         val (_, secret) = owner()
         lockdown.turnOffVerified(com.athena.server.models.Actor.SYSTEM)
         val c = code(secret)
@@ -142,7 +142,7 @@ class AuthTest {
     }
 
     @Test
-    fun `a wrong password never uses up a recovery code or a TOTP step`() = runBlocking {
+    fun `a wrong password never uses up a recovery code or a TOTP step`(): Unit = runBlocking {
         val (user, secret) = owner()
         lockdown.turnOffVerified(com.athena.server.models.Actor.SYSTEM)
         val codes = recovery.regenerate(user.id)
@@ -155,7 +155,7 @@ class AuthTest {
     }
 
     @Test
-    fun `lockdown needs the master password and opens the vault`() = runBlocking {
+    fun `lockdown needs the master password and opens the vault`(): Unit = runBlocking {
         val (user, secret) = owner()
         assertTrue(lockdown.isOn(), "a fresh install starts locked")
         val started = login.start("owner", PASSWORD, tailnet)
@@ -167,7 +167,7 @@ class AuthTest {
     }
 
     @Test
-    fun `failures from the internet block only the internet`() = runBlocking {
+    fun `failures from the internet block only the internet`(): Unit = runBlocking {
         val (user, secret) = owner()
         lockdown.turnOffVerified(com.athena.server.models.Actor.SYSTEM)
         repeat(config.auth.maxFailures) {
@@ -184,7 +184,7 @@ class AuthTest {
     }
 
     @Test
-    fun `sessions are bound to the browser and expire when idle`() = runBlocking {
+    fun `sessions are bound to the browser and expire when idle`(): Unit = runBlocking {
         val (user, _) = owner()
         val created = sessions.create(user, tailnet, flagged = false)
         assertNotNull(sessions.authenticate(created.token, tailnet, interactive = true))
@@ -201,14 +201,14 @@ class AuthTest {
     }
 
     @Test
-    fun `a session can't be used on the other ingress`() = runBlocking {
+    fun `a session can't be used on the other ingress`(): Unit = runBlocking {
         val (user, _) = owner()
         val created = sessions.create(user, tailnet, flagged = false)
         assertNull(sessions.authenticate(created.token, internet, interactive = false))
     }
 
     @Test
-    fun `pre-auth is bound to the client and runs out`() = runBlocking {
+    fun `pre-auth is bound to the client and runs out`(): Unit = runBlocking {
         owner()
         val s = login.start("owner", PASSWORD, tailnet)
         assertNull(preAuth.get(s.preAuthToken, tailnet.copy(ip = "100.100.9.9")))

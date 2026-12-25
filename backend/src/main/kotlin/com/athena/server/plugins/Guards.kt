@@ -8,7 +8,8 @@ import io.ktor.server.routing.RouteSelector
 import io.ktor.server.routing.RouteSelectorEvaluation
 import io.ktor.server.routing.RoutingResolveContext
 
-private object LockdownGuardSelector : RouteSelector() {
+/** A class, not an object: Ktor gives two groups with equal selectors the same child route, and it can't take the guard twice. */
+private class LockdownGuardSelector : RouteSelector() {
     override suspend fun evaluate(context: RoutingResolveContext, segmentIndex: Int): RouteSelectorEvaluation =
         RouteSelectorEvaluation.Transparent
 
@@ -20,7 +21,7 @@ private object LockdownGuardSelector : RouteSelector() {
  * Use inside `authenticate(AUTH_SESSION)`. Reads (GET) still work, and are redacted by the state service.
  */
 fun Route.lockdownGuarded(lockdown: LockdownService, build: Route.() -> Unit): Route {
-    val child = createChild(LockdownGuardSelector)
+    val child = createChild(LockdownGuardSelector())
     child.install(LockdownGuard) { this.lockdown = lockdown }
     child.build()
     return child

@@ -11,7 +11,7 @@ EnvironmentFile=/etc/athena/athena.env
 LoadCredential=athena-secret-key:/etc/athena/credentials/athena-secret-key
 #LoadCredential=ntfy-token:/etc/athena/credentials/ntfy-token
 ExecStart=/opt/athena/bin/athena-admin backup run
-StateDirectory=athena
+StateDirectory=athena athena/backups
 StateDirectoryMode=0700
 # Its own runtime directory: sharing the main service's would delete it when this unit ends. The unencrypted snapshot
 # only ever exists here, in memory.

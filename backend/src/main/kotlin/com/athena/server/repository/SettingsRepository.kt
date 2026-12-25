@@ -1,5 +1,9 @@
 package com.athena.server.repository
 
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.time.Clock
 import java.util.concurrent.ConcurrentHashMap
 
@@ -18,10 +22,14 @@ object SettingKeys {
 
 /**
  * Key-value settings with a write-through cache, so hot reads (Lockdown is checked on every action) never touch the
- * SD card. Only this class writes the settings table.
+ * SD card. Only this class writes the settings table, but `athena-admin` does so from its own process: [refresh] picks
+ * that up.
  */
 class SettingsRepository(private val db: Database, private val clock: Clock) {
     private val cache = ConcurrentHashMap<String, String>()
+
+    /** Held while the table and the cache change together, so a refresh can't put an old value back. */
+    private val changing = Mutex()
     @Volatile private var loaded = false
 
     suspend fun get(key: String): String? {
@@ -31,37 +39,38 @@ class SettingsRepository(private val db: Database, private val clock: Clock) {
 
     suspend fun getOr(key: String, default: String): String = get(key) ?: default
 
-    suspend fun put(key: String, value: String) {
-        db.read { c ->
-            c.update(
-                "INSERT INTO settings(key, value, updated_at) VALUES (?, ?, ?) " +
-                    "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
-                key, value, clock.millis(),
-            )
-        }
-        cache[key] = value
-    }
+    suspend fun put(key: String, value: String) = putAll(mapOf(key to value))
 
     /** Writes several settings in one transaction. */
     suspend fun putAll(values: Map<String, String>) {
         if (values.isEmpty()) return
         val now = clock.millis()
-        db.tx { c ->
-            values.forEach { (k, v) ->
-                c.update(
-                    "INSERT INTO settings(key, value, updated_at) VALUES (?, ?, ?) " +
-                        "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
-                    k, v, now,
-                )
+        // Not cancellable: a caller that goes away between the two steps would leave the cache with the old value.
+        withContext(NonCancellable) {
+            changing.withLock {
+                db.tx { c ->
+                    values.forEach { (k, v) ->
+                        c.update(
+                            "INSERT INTO settings(key, value, updated_at) VALUES (?, ?, ?) " +
+                                "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+                            k, v, now,
+                        )
+                    }
+                }
+                cache.putAll(values)
             }
         }
-        cache.putAll(values)
     }
 
+    /** Reads every setting from the database again, for changes made by another process. Settings are never deleted. */
+    suspend fun refresh() = changing.withLock { load() }
+
     private suspend fun ensureLoaded() {
-        if (loaded) return
-        val rows = db.read { c -> c.query("SELECT key, value FROM settings") { it.getString("key") to it.getString("value") } }
-        rows.forEach { (k, v) -> cache.putIfAbsent(k, v) }
+        if (!loaded) changing.withLock { if (!loaded) load() }
+    }
+
+    private suspend fun load() {
+        cache.putAll(db.read { c -> c.query("SELECT key, value FROM settings") { it.getString("key") to it.getString("value") } })
         loaded = true
     }
 }

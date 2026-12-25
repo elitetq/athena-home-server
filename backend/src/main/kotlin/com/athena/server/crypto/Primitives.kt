@@ -120,6 +120,9 @@ class KeyRing(rootKey: ByteArray) {
     /** HMAC key for recovery codes and other one-time secrets that are stored as hashes. */
     val codeKey: ByteArray = Hkdf.derive(rootKey, SALT, "athena/v1/one-time-codes", 32)
 
+    /** Picks what an unknown user name is shown at sign-in, so it always gets the same answer. */
+    val decoyKey: ByteArray = Hkdf.derive(rootKey, SALT, "athena/v1/sign-in-decoy", 32)
+
     private companion object {
         val SALT = "athena-key-ring".toByteArray(Charsets.UTF_8)
     }

@@ -3,6 +3,7 @@ package com.athena.server.auth
 import com.athena.server.crypto.Rand
 import com.athena.server.repository.Database
 import com.athena.server.repository.insert
+import com.athena.server.repository.query
 import com.athena.server.repository.longOrNull
 import com.athena.server.repository.queryOne
 import com.athena.server.repository.update
@@ -36,6 +37,9 @@ class UserRepository(private val db: Database, private val clock: Clock) {
 
     suspend fun byWebauthnHandle(handle: ByteArray): User? =
         db.read { c -> c.queryOne("SELECT * FROM users WHERE webauthn_handle = ?", handle, map = ::row) }
+
+    /** Every account id, oldest first. */
+    suspend fun ids(): List<Long> = db.read { c -> c.query("SELECT id FROM users ORDER BY id") { it.getLong(1) } }
 
     suspend fun count(): Int = db.read { c -> c.queryOne("SELECT count(*) AS n FROM users") { it.getInt("n") } ?: 0 }
 

@@ -2,6 +2,8 @@
 # Whether Cloudflare's terms allow streaming video through a tunnel is UNVERIFIED. Tailscale is the preferred way.
 tunnel: REPLACE_WITH_STREAM_TUNNEL_ID
 credentials-file: /etc/cloudflared/REPLACE_WITH_STREAM_TUNNEL_ID.json
+# How long cloudflared waits for open requests when it is stopped (30 s by default). The kill switch shouldn't wait.
+grace-period: 5s
 
 ingress:
   - hostname: stream.example.com

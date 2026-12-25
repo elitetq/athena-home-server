@@ -5,6 +5,8 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationCall
+import io.ktor.server.application.ApplicationCallPipeline
+import io.ktor.server.application.call
 import io.ktor.server.application.install
 import io.ktor.server.plugins.callid.CallId
 import io.ktor.server.plugins.callid.callId
@@ -14,6 +16,8 @@ import io.ktor.server.plugins.ratelimit.RateLimit
 import io.ktor.server.plugins.ratelimit.RateLimitName
 import io.ktor.server.request.httpMethod
 import io.ktor.server.request.path
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import org.slf4j.event.Level
 import kotlin.time.Duration.Companion.minutes
@@ -43,8 +47,7 @@ fun Application.configureMonitoring() {
     install(CallLogging) {
         level = Level.INFO
         mdc("requestId") { it.callId }
-        // Path only: no query string, no headers, no cookies, no body. The client IP is in the access log because
-        // it is the owner's own server and the audit trail needs it.
+        // Path only: no query string, no headers, no cookies, no body and no address. Who did what is in the audit log.
         format { call: ApplicationCall ->
             val status = call.response.status() ?: HttpStatusCode.NotFound
             "${status.value} ${call.request.httpMethod.value} ${call.request.path()} id=${call.callId}"
@@ -85,6 +88,16 @@ fun Application.configureRateLimits() {
             rateLimiter(limit = 240, refillPeriod = 1.minutes)
             requestKey { call -> call.client.ip }
         }
+    }
+}
+
+/**
+ * Finishes every request that changes something, even if the client hangs up half-way. Otherwise a change could be
+ * made and its audit entry, or the second half of the change, be lost.
+ */
+fun Application.configureUninterruptedChanges() {
+    intercept(ApplicationCallPipeline.Setup) {
+        if (call.isUnsafeMethod()) withContext(NonCancellable) { proceed() }
     }
 }
 

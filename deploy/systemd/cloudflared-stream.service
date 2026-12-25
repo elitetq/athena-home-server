@@ -15,8 +15,8 @@ Type=notify
 User=cloudflared
 Group=cloudflared
 ExecStart=/usr/bin/cloudflared --no-autoupdate --config /etc/cloudflared/stream.yml tunnel run --post-quantum
-Restart=on-failure
-RestartSec=5
+# Never restarted by systemd: after a crash or the time limit below, only a new launch opens the stream again.
+Restart=no
 # A last resort: no stream stays open longer than this, whatever else happens.
 RuntimeMaxSec=8h
 NoNewPrivileges=yes

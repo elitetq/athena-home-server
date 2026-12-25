@@ -82,6 +82,8 @@ class AccountRouteDeps(
     val limits: SignInLimits,
 )
 
+private const val TOTP_SETUP_MS = 10 * 60_000L
+
 /**
  * Account security. Every change needs a fresh step-up, is refused in Lockdown, is audited, tells the phone, and
  * signs out the other devices (except adding a passkey, which only adds a way in).
@@ -149,6 +151,11 @@ fun Route.accountRoutes(d: AccountRouteDeps) {
                         d.limits.recordFailure(me.userId, call.client, FailureKind.PASSWORD)
                         throw Errors.signInFailed()
                     }
+                    // The only way to compare with the master password is to try it as one.
+                    d.masterKey.unlock(me.userId, body.newPassword, user.masterWrap, call.client.ingress)?.let { key ->
+                        key.fill(0)
+                        throw Errors.badRequest("The password must be different from the master password.")
+                    }
                     d.users.setPassword(me.userId, d.hasher.hash(body.newPassword, call.client.ingress))
                     d.audit.record(AuditType.PASSWORD_CHANGED, call.actor())
                     call.changed(d, "Your Athena password was changed.")
@@ -171,6 +178,9 @@ fun Route.accountRoutes(d: AccountRouteDeps) {
                         throw Errors.signInFailed()
                     }
                     try {
+                        if (d.hasher.verify(body.newMasterPassword, user.passwordHash, call.client.ingress).ok) {
+                            throw Errors.badRequest("The master password must be different from the password.")
+                        }
                         d.users.setMasterWrap(me.userId, d.masterKey.rewrap(me.userId, key, body.newMasterPassword, call.client.ingress))
                         d.vaultKeys.put(me.userId, key)
                     } finally {
@@ -191,6 +201,8 @@ fun Route.accountRoutes(d: AccountRouteDeps) {
                     call.requireElevated(d.clock)
                     val me = call.user
                     val secret = d.totp.newSecret()
+                    // Setups that were never finished must not stay in memory.
+                    pendingTotp.values.removeIf { (_, at) -> d.clock.millis() - at !in 0..TOTP_SETUP_MS }
                     pendingTotp[me.sessionId] = secret to d.clock.millis()
                     call.respond(TotpEnrolment(d.totp.otpauthUri(secret, me.username), TotpService.base32(secret)))
                 }
@@ -199,7 +211,7 @@ fun Route.accountRoutes(d: AccountRouteDeps) {
                     val me = call.user
                     val code = call.receive<CodeRequest>().code
                     val (secret, at) = pendingTotp.remove(me.sessionId) ?: throw Errors.badRequest("Start again.")
-                    if (d.clock.millis() - at > 10 * 60_000 || d.totp.matchStep(secret, code) == null) {
+                    if (d.clock.millis() - at !in 0..TOTP_SETUP_MS || d.totp.matchStep(secret, code) == null) {
                         throw Errors.badRequest("That code didn't match. Start again.")
                     }
                     d.users.setTotp(me.userId, d.totp.seal(me.userId, secret))

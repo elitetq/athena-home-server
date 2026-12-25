@@ -1,0 +1,12 @@
+<!-- For athena-admin: only problems, on standard error, so they don't mix with its answers. -->
+<configuration>
+    <appender name="ERR" class="ch.qos.logback.core.ConsoleAppender">
+        <target>System.err</target>
+        <encoder>
+            <pattern>%level: %replace(%msg){'[\r\n]+', ' '}%n%nopex</pattern>
+        </encoder>
+    </appender>
+    <root level="ERROR">
+        <appender-ref ref="ERR"/>
+    </root>
+</configuration>

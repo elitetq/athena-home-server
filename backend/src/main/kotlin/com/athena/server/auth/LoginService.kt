@@ -2,8 +2,10 @@ package com.athena.server.auth
 
 import com.athena.server.config.AuthConfig
 import com.athena.server.config.MfaPolicy
+import com.athena.server.crypto.Hashes
 import com.athena.server.crypto.MasterKey
 import com.athena.server.crypto.PasswordHasher
+import com.athena.server.crypto.Rand
 import com.athena.server.models.Actor
 import com.athena.server.models.ClientContext
 import com.athena.server.models.Ingress
@@ -27,6 +29,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.slf4j.LoggerFactory
+import java.nio.ByteBuffer
 import java.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
@@ -73,6 +76,8 @@ class LoginService(
     private val alerts: AlertSink,
     private val notifier: Notifier,
     private val background: CoroutineScope,
+    /** Picks which account an unknown user name imitates. Keep it the same across restarts and secret. */
+    private val decoyKey: ByteArray = Rand.bytes(32),
     /** Every failed second step answers after at least this long, whatever went wrong. */
     private val failureTime: Duration = 750.milliseconds,
 ) {
@@ -98,11 +103,14 @@ class LoginService(
             background.launch { audit.record(AuditType.SIGN_IN_FAILED, Actor(user?.id, null, client.ip, client.ingress), mapOf("step" to "password")) }
         }
         val rpId = passkeys?.rpIdFor(client.host)
-        val factors = if (user != null) factorsFor(user, client, rpId) else defaultFactors(client, rpId)
+        // Looked up for real names too, so both take the same steps.
+        val decoy = decoyFor(username)
+        val factors = (user ?: decoy)?.let { factorsFor(it, client, rpId) } ?: listOf(Factor.TOTP)
         val entry = PreAuthStore.PreAuth(user?.id, ok, client.ingress, client.ip, clock.millis())
         if (ok && check.needsRehash) {
             // Only a new hash is kept until the sign-in finishes, never the password itself.
-            entry.pendingHash = background.async { hasher.hash(password, null) }
+            // It waits in this visitor's lane: the start-up check only leaves room in memory for one hash per lane.
+            entry.pendingHash = background.async { hasher.hash(password, client.ingress) }
         }
         val options = if (Factor.PASSKEY in factors && rpId != null) {
             passkeys!!.startLogin(rpId).also { entry.passkey = it }.optionsJson
@@ -188,16 +196,16 @@ class LoginService(
         }
     }
 
-    /** What an existing account with TOTP and a passkey would see, for usernames that don't exist. */
-    private fun defaultFactors(client: ClientContext, rpId: String?): List<Factor> {
-        val passkey = rpId != null && passkeys != null
-        val passkeyOnly = passkey && (config.mfaPolicy == MfaPolicy.PASSKEY ||
-            (config.mfaPolicy == MfaPolicy.PASSKEY_OUTSIDE && client.ingress == Ingress.TUNNEL))
-        return when {
-            passkeyOnly -> listOf(Factor.PASSKEY)
-            passkey -> listOf(Factor.PASSKEY, Factor.TOTP, Factor.RECOVERY)
-            else -> listOf(Factor.TOTP, Factor.RECOVERY)
-        }
+    /**
+     * The account whose second factors are shown for [username] when nobody has that name. Any fixed answer would give
+     * real names away as soon as the accounts here look different from it. The same name always gets the same account,
+     * and without [decoyKey] nobody can tell which one that should be. Null while there are no accounts.
+     */
+    private suspend fun decoyFor(username: String): User? {
+        val ids = users.ids()
+        if (ids.isEmpty()) return null
+        val pick = Hashes.hmacSha256(decoyKey, username.trim().lowercase().toByteArray(Charsets.UTF_8))
+        return users.byId(ids[ByteBuffer.wrap(pick).getLong().mod(ids.size)])
     }
 
     /** Checks one factor for [user]. Used by sign-in and step-up. TOTP steps are single-use across both. */
