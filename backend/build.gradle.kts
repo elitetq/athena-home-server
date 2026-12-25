@@ -66,6 +66,8 @@ dependencies {
 tasks.test {
     useJUnitPlatform()
     maxHeapSize = "768m"
+    // Two at a time: each fork may use the heap above, and the Pi has 4 GB.
+    maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 2)
     // sqlite-jdbc loads its native library.
     jvmArgs("--enable-native-access=ALL-UNNAMED")
     // Tests use small Argon2 parameters through ATHENA_* config; never the production defaults.
