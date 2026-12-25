@@ -75,12 +75,18 @@ tasks.test {
 // The admin CLI (create users, enrol TOTP, set the master password, backups, audit checks) gets its own start
 // script next to `athena` in the installed distribution. Like the ucalgary server's addUser task, it needs a shell
 // on the Pi: that is the security boundary.
+val adminJvmArgs = listOf(
+    "-Xmx512m", "-XX:+UseSerialGC", "--enable-native-access=ALL-UNNAMED",
+    "-Dlogback.configurationFile=logback-admin.xml",
+    // Newer JDKs hand out a console even without a terminal. This keeps Java 21's behaviour: none, so pipes work.
+    "-Djdk.console=java.base",
+)
 val adminScripts by tasks.registering(CreateStartScripts::class) {
     mainClass.set("com.athena.server.tools.AdminCliKt")
     applicationName = "athena-admin"
     outputDir = layout.buildDirectory.dir("admin-scripts").get().asFile
     classpath = tasks.jar.get().outputs.files + configurations.runtimeClasspath.get()
-    defaultJvmOpts = listOf("-Xmx512m", "-XX:+UseSerialGC", "--enable-native-access=ALL-UNNAMED")
+    defaultJvmOpts = adminJvmArgs
 }
 distributions {
     main {
@@ -96,4 +102,5 @@ tasks.register<JavaExec>("admin") {
     classpath = sourceSets["main"].runtimeClasspath
     mainClass.set("com.athena.server.tools.AdminCliKt")
     standardInput = System.`in`
+    jvmArgs(adminJvmArgs)
 }

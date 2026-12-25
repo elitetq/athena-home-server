@@ -345,7 +345,7 @@ class KillSwitchServiceTest {
         db.read { c -> c.createStatement().use { it.execute("ALTER TABLE settings RENAME TO settings_gone") } }
         val result = server.service.engage(OWNER, "button")
         assertTrue(result.problems.any { "couldn't be saved" in it })
-        assertFalse(result.lockdown)
+        assertTrue(result.lockdown, "it works from memory until it can be saved")
         repeat(3) { server.service.sync() }
         assertTrue(server.flag.engaged)
 
@@ -353,6 +353,7 @@ class KillSwitchServiceTest {
         writable(dir)
         db.read { c -> c.createStatement().use { it.execute("ALTER TABLE settings_gone RENAME TO settings") } }
         repeat(2) { server.service.sync() }
+        server.lockdown.sync()
         assertTrue(marker.exists())
         assertEquals("true", row())
         assertTrue(Process().lockdown.isOn())

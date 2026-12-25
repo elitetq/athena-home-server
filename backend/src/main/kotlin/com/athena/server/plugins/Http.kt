@@ -42,6 +42,8 @@ fun Application.configureMonitoring() {
     install(CallId) {
         // Always our own id: a client-sent X-Request-Id would let anyone write into the logs.
         generate { Rand.token(9) }
+        // Ktor's own check only knows lower-case ids and would drop ours.
+        verify { it.isNotEmpty() }
         replyToHeader("X-Request-Id")
     }
     install(CallLogging) {
