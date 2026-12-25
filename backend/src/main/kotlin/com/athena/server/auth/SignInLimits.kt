@@ -18,7 +18,8 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 
-enum class FailureKind { SECOND_FACTOR, MASTER, STEP_UP }
+/** PASSWORD is a wrong current password from someone already signed in (a password change), never from sign-in. */
+enum class FailureKind { SECOND_FACTOR, MASTER, STEP_UP, PASSWORD }
 
 /**
  * Sign-in limits, built so nobody can lock the owner out by only knowing the username:

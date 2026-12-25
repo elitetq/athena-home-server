@@ -1,5 +1,6 @@
 package com.athena.server.connectors
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.future.await
@@ -12,11 +13,16 @@ import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.nio.ByteBuffer
 import java.nio.file.Path
 import java.time.Duration
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CompletionStage
+import java.util.concurrent.Flow
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration as KDuration
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.toKotlinDuration
 
 /**
  * Every outbound HTTP call (Pi-hole, LibreHardwareMonitor, Sunshine, ntfy, heartbeat). URLs only come from the
@@ -41,11 +47,16 @@ class HttpFetcher(private val timeout: Duration = Duration.ofSeconds(5)) {
         headers.forEach { (k, v) -> builder.header(k, v) }
         builder.method(method, body?.let { HttpRequest.BodyPublishers.ofByteArray(it) } ?: HttpRequest.BodyPublishers.noBody())
         return try {
-            val res = client.sendAsync(builder.build(), HttpResponse.BodyHandlers.ofInputStream()).await()
-            val bytes = withContext(Dispatchers.IO) { res.body().use { readCapped(it) } } ?: return null
+            // The JDK's own timeout only covers the headers, so the whole exchange gets one here. Cancelling the
+            // future closes the connection.
+            val res = withTimeoutOrNull(timeout.toKotlinDuration()) {
+                client.sendAsync(builder.build()) { CappedBody(MAX_BODY) }.await()
+            }
+            val bytes = res?.body() ?: return null
             Response(res.statusCode(), bytes, res.headers().map())
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
             log.debug("{} {} failed: {}", method, uri.host, e.javaClass.simpleName)
             null
         }
@@ -53,14 +64,39 @@ class HttpFetcher(private val timeout: Duration = Duration.ofSeconds(5)) {
 
     suspend fun get(uri: URI, headers: Map<String, String> = emptyMap()) = send("GET", uri, headers)
 
-    private fun readCapped(input: InputStream): ByteArray? {
-        val out = ByteArrayOutputStream()
-        val buf = ByteArray(8192)
-        while (true) {
-            val n = input.read(buf)
-            if (n < 0) return out.toByteArray()
-            if (out.size() + n > MAX_BODY) return null
-            out.write(buf, 0, n)
+    /** Collects a body up to [max] bytes. A longer one is dropped as it arrives and gives null. */
+    private class CappedBody(private val max: Int) : HttpResponse.BodySubscriber<ByteArray?> {
+        private val result = CompletableFuture<ByteArray?>()
+        private val out = ByteArrayOutputStream()
+        private lateinit var subscription: Flow.Subscription
+
+        override fun getBody(): CompletionStage<ByteArray?> = result
+
+        override fun onSubscribe(subscription: Flow.Subscription) {
+            this.subscription = subscription
+            subscription.request(Long.MAX_VALUE)
+        }
+
+        override fun onNext(item: List<ByteBuffer>) {
+            if (result.isDone) return
+            for (buffer in item) {
+                if (out.size() + buffer.remaining() > max) {
+                    subscription.cancel()
+                    result.complete(null)
+                    return
+                }
+                val chunk = ByteArray(buffer.remaining())
+                buffer.get(chunk)
+                out.write(chunk)
+            }
+        }
+
+        override fun onError(throwable: Throwable) {
+            result.completeExceptionally(throwable)
+        }
+
+        override fun onComplete() {
+            result.complete(out.toByteArray())
         }
     }
 

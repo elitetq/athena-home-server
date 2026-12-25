@@ -139,7 +139,7 @@ to the tunnel unit so it stays down across reboots.
 ## 6. The vault (very sensitive data)
 
 Data the owner keeps here is encrypted with a random 256-bit vault key, which is itself wrapped by a key derived from
-the master password (Argon2id, m = 256 MiB, its own salt). The vault key exists only in memory: it is unwrapped when
+the master password (Argon2id with the login's memory and at least one more pass, its own salt). The vault key exists only in memory: it is unwrapped when
 Lockdown is turned off with the master password, and wiped when Lockdown turns on, on the kill switch and at every
 restart. So a stolen SD card (with the env file) still can't open the vault, and neither can a stolen session while
 Lockdown is on. Items are AES-256-GCM, bound to their row id.

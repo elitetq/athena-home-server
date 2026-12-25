@@ -1,15 +1,18 @@
 package com.athena.server.routes
 
+import com.athena.server.auth.FailureKind
 import com.athena.server.auth.PasskeyInfo
 import com.athena.server.auth.PasskeyService
 import com.athena.server.auth.RecoveryCodeService
 import com.athena.server.auth.SessionService
+import com.athena.server.auth.SignInLimits
 import com.athena.server.auth.TotpService
 import com.athena.server.auth.UserRepository
 import com.athena.server.config.MfaPolicy
 import com.athena.server.crypto.MasterKey
 import com.athena.server.crypto.PasswordHasher
 import com.athena.server.models.OkResponse
+import com.athena.server.plugins.ApiJson
 import com.athena.server.plugins.Errors
 import com.athena.server.plugins.RateLimits
 import com.athena.server.plugins.actor
@@ -76,6 +79,7 @@ class AccountRouteDeps(
     val audit: AuditLog,
     val notifier: Notifier,
     val mfaPolicy: MfaPolicy,
+    val limits: SignInLimits,
 )
 
 /**
@@ -107,7 +111,7 @@ fun Route.accountRoutes(d: AccountRouteDeps) {
                     val rpId = passkeys.rpIdFor(call.client.host) ?: throw Errors.badRequest("Passkeys aren't set up for this address.")
                     val user = d.users.byId(call.user.userId) ?: throw Errors.unauthorized()
                     val options = passkeys.startRegistration(call.user.sessionId, user, rpId)
-                    call.respond(PasskeyOptions(com.athena.server.plugins.ApiJson.parseToJsonElement(options) as JsonObject))
+                    call.respond(PasskeyOptions(ApiJson.parseToJsonElement(options) as JsonObject))
                 }
                 post("/passkeys") {
                     call.requireElevated(d.clock)
@@ -140,7 +144,11 @@ fun Route.accountRoutes(d: AccountRouteDeps) {
                     val me = call.user
                     val user = d.users.byId(me.userId) ?: throw Errors.unauthorized()
                     if (body.newPassword.length !in 12..PasswordHasher.MAX_LENGTH) throw Errors.badRequest("Use 12 to 256 characters.")
-                    if (!d.hasher.verify(body.currentPassword, user.passwordHash, call.client.ingress).ok) throw Errors.signInFailed()
+                    if (d.limits.isBlocked(me.userId, call.client.ingress)) throw Errors.signInFailed()
+                    if (!d.hasher.verify(body.currentPassword, user.passwordHash, call.client.ingress).ok) {
+                        d.limits.recordFailure(me.userId, call.client, FailureKind.PASSWORD)
+                        throw Errors.signInFailed()
+                    }
                     d.users.setPassword(me.userId, d.hasher.hash(body.newPassword, call.client.ingress))
                     d.audit.record(AuditType.PASSWORD_CHANGED, call.actor())
                     call.changed(d, "Your Athena password was changed.")
@@ -155,8 +163,13 @@ fun Route.accountRoutes(d: AccountRouteDeps) {
                         throw Errors.badRequest("Use ${MasterKey.MIN_LENGTH} to ${MasterKey.MAX_LENGTH} characters.")
                     }
                     if (body.newMasterPassword == body.currentMasterPassword) throw Errors.badRequest("Choose a different master password.")
+                    if (d.limits.isBlocked(me.userId, call.client.ingress)) throw Errors.signInFailed()
                     val key = d.masterKey.unlock(me.userId, body.currentMasterPassword, user.masterWrap, call.client.ingress)
-                        ?: throw Errors.signInFailed()
+                    if (key == null) {
+                        d.audit.record(AuditType.MASTER_FAILED, call.actor(), mapOf("step" to "change"))
+                        d.limits.recordFailure(me.userId, call.client, FailureKind.MASTER)
+                        throw Errors.signInFailed()
+                    }
                     try {
                         d.users.setMasterWrap(me.userId, d.masterKey.rewrap(me.userId, key, body.newMasterPassword, call.client.ingress))
                         d.vaultKeys.put(me.userId, key)

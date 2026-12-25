@@ -32,6 +32,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -59,7 +60,7 @@ class AuthTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val login = LoginService(
         db, clock, config.auth, users, hasher, masterKey, totp, recovery, null, sessions, limits, preAuth,
-        lockdown, vault, audit, alerts, notifier, scope,
+        lockdown, vault, audit, alerts, notifier, scope, failureTime = Duration.ZERO,
     )
 
     private val tailnet = ClientContext("100.100.1.2", Ingress.PRIVATE, Place.TAILNET, UA, null, TestHosts.TAILNET)
@@ -138,6 +139,19 @@ class AuthTest {
         assertIs<LoginService.Outcome.SignedIn>(login.secondFactor(login.start("owner", PASSWORD, tailnet).preAuthToken, Factor.TOTP, c, tailnet))
         assertFailsWith<ApiException> { login.secondFactor(login.start("owner", PASSWORD, tailnet).preAuthToken, Factor.TOTP, c, tailnet) }
         Unit
+    }
+
+    @Test
+    fun `a wrong password never uses up a recovery code or a TOTP step`() = runBlocking {
+        val (user, secret) = owner()
+        lockdown.turnOffVerified(com.athena.server.models.Actor.SYSTEM)
+        val codes = recovery.regenerate(user.id)
+        val wrong = login.start("owner", "wrong password!!", tailnet)
+        assertFailsWith<ApiException> { login.secondFactor(wrong.preAuthToken, Factor.RECOVERY, codes[0], tailnet) }
+        assertFailsWith<ApiException> { login.secondFactor(wrong.preAuthToken, Factor.TOTP, code(secret), tailnet) }
+        assertEquals(10, recovery.remaining(user.id))
+        val right = login.start("owner", PASSWORD, tailnet)
+        assertIs<LoginService.Outcome.SignedIn>(login.secondFactor(right.preAuthToken, Factor.TOTP, code(secret), tailnet))
     }
 
     @Test

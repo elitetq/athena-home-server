@@ -96,7 +96,7 @@ object Migrations {
             user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
             ingress  TEXT    NOT NULL CHECK (ingress IN ('TUNNEL', 'PRIVATE')),
             ip       TEXT    NOT NULL,
-            kind     TEXT    NOT NULL CHECK (kind IN ('SECOND_FACTOR', 'MASTER', 'STEP_UP')),
+            kind     TEXT    NOT NULL CHECK (kind IN ('SECOND_FACTOR', 'MASTER', 'STEP_UP', 'PASSWORD')),
             at       INTEGER NOT NULL
         );
         CREATE INDEX login_failures_user_at ON login_failures(user_id, ingress, at);

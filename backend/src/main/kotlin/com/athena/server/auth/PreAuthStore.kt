@@ -6,6 +6,8 @@ import com.athena.server.models.ClientContext
 import com.athena.server.models.Ingress
 import java.time.Clock
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.Duration
 
 /**
@@ -28,8 +30,15 @@ class PreAuthStore(private val clock: Clock, private val lifetime: Duration) {
         /** A stronger hash of the right password, made when the stored one is weaker than today's settings. */
         @Volatile var pendingHash: kotlinx.coroutines.Deferred<String>? = null
         @Volatile var stage: Stage = Stage.SECOND_FACTOR
-        @Volatile var attempts: Int = 0
-        @Volatile var passkey: PasskeyChallenge? = null
+        /** Atomic, so requests sent at the same moment can't get more tries than one after another would. */
+        val attempts = AtomicInteger()
+        private val challenge = AtomicReference<PasskeyChallenge?>()
+        var passkey: PasskeyChallenge?
+            get() = challenge.get()
+            set(value) = challenge.set(value)
+
+        /** The WebAuthn challenge, which works once. */
+        fun takePasskey(): PasskeyChallenge? = challenge.getAndSet(null)
 
         /** True once the password and the second factor were both right. */
         val factorDone: Boolean get() = stage == Stage.MASTER
@@ -61,8 +70,7 @@ class PreAuthStore(private val clock: Clock, private val lifetime: Duration) {
 
     /** Counts a try. Returns false (and forgets the entry) when the tries are used up. */
     fun attempt(token: String, entry: PreAuth): Boolean {
-        entry.attempts++
-        if (entry.attempts > MAX_ATTEMPTS) {
+        if (entry.attempts.incrementAndGet() > MAX_ATTEMPTS) {
             entries.remove(key(token))
             return false
         }

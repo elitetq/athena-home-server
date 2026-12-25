@@ -20,11 +20,12 @@ import java.util.concurrent.TimeUnit
  * Checks the `Cf-Access-Jwt-Assertion` header that Cloudflare Access adds to every request it lets through.
  * Defense in depth: if Access were turned off or misconfigured, tunnel requests would be refused here.
  *
- * Only RS256 is accepted, the issuer and the application's AUD must match, and the token must be unexpired
- * (30 s leeway for the Pi's clock). Signing keys come from the team's certificate URL, built from config, cached
+ * Only RS256 is accepted, the issuer and the application's AUD must match, the token must be an application token
+ * (`type` is `app`), and it must be unexpired (30 s leeway for the Pi's clock). When an email allowlist is set,
+ * the token's email must be on it, which also refuses service tokens (they have no email). Signing keys come from the team's certificate URL, built from config, cached
  * for 10 hours and fetched at most 10 times a minute.
  */
-class CfAccessVerifier(config: CfAccessConfig, provider: JwkProvider? = null) : AccessTokenVerifier {
+class CfAccessVerifier(private val config: CfAccessConfig, provider: JwkProvider? = null) : AccessTokenVerifier {
     private val log = LoggerFactory.getLogger(CfAccessVerifier::class.java)
 
     private val jwks: JwkProvider = provider ?: JwkProviderBuilder(URI(config.certsUrl).toURL())
@@ -46,13 +47,16 @@ class CfAccessVerifier(config: CfAccessConfig, provider: JwkProvider? = null) : 
     )
         .withIssuer(config.issuer)
         .withAudience(config.audience)
+        .withClaim("type", "app")
         .acceptLeeway(30)
         .build()
 
     override suspend fun verify(token: String): Boolean = withContext(Dispatchers.IO) {
         try {
-            verifier.verify(token)
-            true
+            val email = verifier.verify(token).getClaim("email").asString()?.lowercase()
+            val allowed = config.allowedEmails.isEmpty() || email in config.allowedEmails
+            if (!allowed) log.warn("A Cloudflare Access token was valid but its email isn't on the allowlist")
+            allowed
         } catch (e: JWTVerificationException) {
             log.debug("Cloudflare Access token refused: {}", e.javaClass.simpleName)
             false

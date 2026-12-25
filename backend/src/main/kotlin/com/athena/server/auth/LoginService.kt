@@ -24,10 +24,14 @@ import com.athena.server.services.VaultKeyHolder
 import com.athena.server.util.IpAddresses
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.slf4j.LoggerFactory
 import java.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 
 /** A WebAuthn challenge in progress. [state] is the library's request object, opaque to everyone else. */
 class PasskeyChallenge(val rpId: String, val optionsJson: String, val state: Any)
@@ -69,6 +73,8 @@ class LoginService(
     private val alerts: AlertSink,
     private val notifier: Notifier,
     private val background: CoroutineScope,
+    /** Every failed second step answers after at least this long, whatever went wrong. */
+    private val failureTime: Duration = 750.milliseconds,
 ) {
     private val log = LoggerFactory.getLogger(LoginService::class.java)
 
@@ -87,7 +93,10 @@ class LoginService(
         val user = username.trim().takeIf { it.length in 1..64 }?.let { users.byUsername(it) }
         val check = hasher.verify(password, user?.passwordHash, client.ingress)
         val ok = user != null && check.ok
-        if (!ok) audit.record(AuditType.SIGN_IN_FAILED, Actor(user?.id, null, client.ip, client.ingress), mapOf("step" to "password"))
+        if (!ok) {
+            // Written after the answer: waiting for the disk only on a wrong password would tell the two apart.
+            background.launch { audit.record(AuditType.SIGN_IN_FAILED, Actor(user?.id, null, client.ip, client.ingress), mapOf("step" to "password")) }
+        }
         val rpId = passkeys?.rpIdFor(client.host)
         val factors = if (user != null) factorsFor(user, client, rpId) else defaultFactors(client, rpId)
         val entry = PreAuthStore.PreAuth(user?.id, ok, client.ingress, client.ip, clock.millis())
@@ -103,14 +112,16 @@ class LoginService(
 
     /** Step two: a TOTP code, a recovery code or a passkey response. */
     suspend fun secondFactor(token: String?, factor: Factor, value: String, client: ClientContext): Outcome {
+        val started = TimeSource.Monotonic.markNow()
         val entry = preAuth.get(token, client) ?: throw Errors.signInFailed()
         if (entry.stage != PreAuthStore.Stage.SECOND_FACTOR || factor == Factor.MASTER) throw Errors.signInFailed()
         if (!preAuth.attempt(token!!, entry)) throw Errors.signInFailed()
         val user = entry.userId?.let { users.byId(it) }
         val blocked = user != null && limits.isBlocked(user.id, client.ingress)
         val allowed = user != null && factor in factorsFor(user, client, passkeys?.rpIdFor(client.host))
-        // Check the factor even when the password was wrong, so timing doesn't tell the two apart.
-        val factorOk = user != null && allowed && checkFactor(user, factor, value, entry, client)
+        // Only checked after a right password: checking uses up a recovery code or a TOTP step, and a stranger who
+        // guesses at the password must not be able to do that. The fixed failure time below hides the difference.
+        val factorOk = user != null && entry.passwordOk && !blocked && allowed && checkFactor(user, factor, value, entry, client)
         if (!entry.passwordOk || user == null || blocked || !factorOk) {
             val actor = Actor(user?.id, null, client.ip, client.ingress)
             audit.record(AuditType.SIGN_IN_FAILED, actor, mapOf("step" to factor.wire))
@@ -121,6 +132,7 @@ class LoginService(
                     "Someone signed in with your password but got the second step wrong. Change your password.",
                 )
             }
+            delay(failureTime - started.elapsedNow())
             throw Errors.signInFailed()
         }
         if (factor == Factor.RECOVERY) {
@@ -129,7 +141,7 @@ class LoginService(
         }
         if (lockdown.isOn()) {
             entry.stage = PreAuthStore.Stage.MASTER
-            entry.attempts = 0
+            entry.attempts.set(0)
             return Outcome.NeedsMaster
         }
         preAuth.remove(token)
@@ -199,8 +211,7 @@ class LoginService(
             }
             Factor.RECOVERY -> recovery.consume(user.id, value.take(64))
             Factor.PASSKEY -> {
-                val challenge = entry?.passkey
-                entry?.passkey = null // single use
+                val challenge = entry?.takePasskey()
                 challenge != null && passkeys != null && value.length <= MAX_PASSKEY_JSON &&
                     passkeys.finishLogin(challenge, value) == user.id
             }

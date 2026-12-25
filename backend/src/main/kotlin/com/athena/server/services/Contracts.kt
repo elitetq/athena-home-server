@@ -221,3 +221,49 @@ data class ConnectorStatus(
 interface ConnectorStatusSource {
     fun statuses(): List<ConnectorStatus>
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// More readings and states that Watchdog, the state endpoint and /metrics share
+
+data class PiholeSnapshot(
+    /** DNS blocking is on. Null when Pi-hole can't be read. */
+    val blocking: Boolean?,
+    /** When a timed pause ends (epoch ms), or null. */
+    val resumesAt: Long?,
+    val queries24h: Long?,
+    val blocked24h: Long?,
+    /** Last 24 h in equal steps, oldest first: start time (epoch ms), all queries, blocked queries. */
+    val series: List<PiholePoint>,
+    val checkedAt: Long,
+)
+
+data class PiholePoint(val at: Long, val total: Long, val blocked: Long)
+
+interface PiholeMonitor {
+    val configured: Boolean
+
+    /** The latest reading, or null before the first one. */
+    fun current(): PiholeSnapshot?
+}
+
+/** One of the units in ATHENA_SERVICES. [active] is null when systemctl couldn't say. */
+data class ServiceState(val id: String, val label: String, val active: Boolean?, val checkedAt: Long)
+
+interface ServiceMonitor {
+    fun current(): List<ServiceState>
+}
+
+interface BackupStatus {
+    /** A recipient key and a backup directory are set. */
+    val configured: Boolean
+
+    /** When the newest finished backup was made (epoch ms), or null if there is none. */
+    suspend fun newestAt(): Long?
+}
+
+interface KillSwitchStatus {
+    val engaged: Boolean
+
+    /** Engaged, but a tunnel unit was still up at the last check. */
+    val tunnelStillUp: Boolean
+}
