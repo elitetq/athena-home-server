@@ -71,7 +71,8 @@ object Hkdf {
  * `"totp:user:7"`), so a ciphertext copied to another row will not decrypt.
  */
 class SecretBox(key: ByteArray) {
-    private val keySpec = SecretKeySpec(key.copyOf().also { require(it.size == 32) { "SecretBox needs a 256-bit key" } }, "AES")
+    /** Its own copy of the key, so the caller can zero theirs. */
+    private val keySpec = SecretKeySpec(key.also { require(it.size == 32) { "SecretBox needs a 256-bit key" } }, "AES")
 
     fun seal(plaintext: ByteArray, aad: String): ByteArray {
         val nonce = Rand.bytes(NONCE)

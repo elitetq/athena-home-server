@@ -8,6 +8,7 @@ import com.athena.server.auth.SessionService
 import com.athena.server.auth.StepUpService
 import com.athena.server.auth.UserRepository
 import com.athena.server.models.OkResponse
+import com.athena.server.models.UserPrincipal
 import com.athena.server.plugins.ApiJson
 import com.athena.server.plugins.Errors
 import com.athena.server.plugins.PRE_AUTH_COOKIE
@@ -24,7 +25,6 @@ import com.athena.server.services.KillSwitchFlag
 import com.athena.server.services.LockdownService
 import com.athena.server.services.MasterPasswordCheck
 import io.ktor.http.Cookie
-import io.ktor.util.date.GMTDate
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.plugins.ratelimit.rateLimit
 import io.ktor.server.request.receive
@@ -33,6 +33,7 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.route
+import io.ktor.util.date.GMTDate
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 
@@ -71,7 +72,8 @@ data class SessionResponse(
     val killSwitch: Boolean,
     val siteName: String?,
     val theme: String?,
-    val remoteEnabled: Boolean,
+    /** Hidden (null) while Lockdown is on. */
+    val remoteEnabled: Boolean?,
 )
 
 @Serializable
@@ -126,7 +128,7 @@ fun Route.authPublicRoutes(d: AuthRouteDeps) {
 
 /** Signed-in auth routes. Mounted under `/api` inside `authenticate(AUTH_SESSION)` with the CSRF check. */
 fun Route.authSessionRoutes(d: AuthRouteDeps) {
-    get("/session") { call.respond(call.sessionResponse(d)) }
+    get("/session") { call.respond(call.sessionResponse(d, call.user)) }
 
     // Allowed in Lockdown: signing this device out must always work.
     post("/auth/logout") {
@@ -135,6 +137,13 @@ fun Route.authSessionRoutes(d: AuthRouteDeps) {
         d.audit.record(AuditType.SIGN_OUT, call.actor())
         call.expireCookie(SESSION_COOKIE)
         call.respond(OkResponse())
+    }
+
+    // Turning Lockdown on needs nothing, and has no limit that sign-in attempts could have used up. Turning it off needs
+    // the master password.
+    post("/lockdown") {
+        d.lockdown.turnOn(call.actor(), "button")
+        call.respond(LockdownResponse(true))
     }
 
     rateLimit(RateLimits.SECOND_FACTOR) {
@@ -157,11 +166,6 @@ fun Route.authSessionRoutes(d: AuthRouteDeps) {
             call.respond(ElevatedResponse(elevated.until))
         }
 
-        // Turning Lockdown on needs nothing; turning it off needs the master password.
-        post("/lockdown") {
-            d.lockdown.turnOn(call.actor(), "button")
-            call.respond(LockdownResponse(true))
-        }
         post("/lockdown/off") {
             val body = call.receive<MasterRequest>()
             if (!d.master.check(call.user, call.client, body.masterPassword)) throw Errors.signInFailed()
@@ -182,39 +186,22 @@ private suspend fun ApplicationCall.factorStep(d: AuthRouteDeps, factor: Factor,
 private suspend fun ApplicationCall.signedIn(d: AuthRouteDeps, outcome: LoginService.Outcome.SignedIn) {
     expireCookie(PRE_AUTH_COOKIE)
     setSessionCookie(outcome.session.token)
-    val p = outcome.session.principal
-    respond(
-        SignInResult(
-            status = "signed_in",
-            session = SessionResponse(
-                user = SessionUser(p.username, p.displayName),
-                csrfToken = p.csrfToken,
-                elevatedUntil = p.elevatedUntil,
-                ingress = client.ingress.name,
-                place = client.place.label,
-                lockdown = d.lockdown.isOn(),
-                killSwitch = d.killSwitch.engaged,
-                siteName = d.settings.get(SettingKeys.SITE_NAME),
-                theme = d.settings.get(SettingKeys.THEME),
-                remoteEnabled = d.remoteEnabled,
-            ),
-        ),
-    )
+    respond(SignInResult(status = "signed_in", session = sessionResponse(d, outcome.session.principal)))
 }
 
-private suspend fun ApplicationCall.sessionResponse(d: AuthRouteDeps): SessionResponse {
-    val p = user
+private suspend fun ApplicationCall.sessionResponse(d: AuthRouteDeps, p: UserPrincipal): SessionResponse {
+    val lockdown = d.lockdown.isOn()
     return SessionResponse(
         user = SessionUser(p.username, p.displayName),
         csrfToken = p.csrfToken,
         elevatedUntil = p.elevatedUntil,
         ingress = client.ingress.name,
         place = client.place.label,
-        lockdown = d.lockdown.isOn(),
+        lockdown = lockdown,
         killSwitch = d.killSwitch.engaged,
         siteName = d.settings.get(SettingKeys.SITE_NAME),
         theme = d.settings.get(SettingKeys.THEME),
-        remoteEnabled = d.remoteEnabled,
+        remoteEnabled = d.remoteEnabled.takeUnless { lockdown },
     )
 }
 

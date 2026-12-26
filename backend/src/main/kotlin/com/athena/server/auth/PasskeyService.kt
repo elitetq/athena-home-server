@@ -66,9 +66,13 @@ class PasskeyService(
         }
     }
 
-    suspend fun countFor(userId: Long, rpId: String): Int = db.read { c ->
-        c.queryOne("SELECT count(*) AS n FROM passkeys WHERE user_id = ? AND rp_id = ?", userId, rpId) { it.getInt("n") } ?: 0
-    }
+    /** Deletes one of [userId]'s passkeys unless it is the last one for [rpId]. One statement, so two at once can't delete both. */
+    suspend fun deleteUnlessLast(userId: Long, rpId: String, id: Long): Boolean = db.read { c ->
+        c.update(
+            "DELETE FROM passkeys WHERE id = ? AND user_id = ? AND (SELECT count(*) FROM passkeys WHERE user_id = ? AND rp_id = ?) > 1",
+            id, userId, userId, rpId,
+        )
+    } == 1
 
     /** Deletes one of [userId]'s passkeys. False if it isn't theirs. */
     suspend fun delete(userId: Long, id: Long): Boolean =

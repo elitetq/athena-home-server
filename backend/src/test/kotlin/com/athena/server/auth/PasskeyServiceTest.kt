@@ -7,6 +7,9 @@ import com.athena.server.repository.queryOne
 import com.athena.server.testing.MutableClock
 import com.athena.server.testing.TestHosts
 import com.athena.server.testing.testConfig
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -228,7 +231,7 @@ class PasskeyServiceTest {
         assertNull(attempt { k, o -> k.register(o, rpId = "evil.test") })
         assertNull(attempt { k, o -> k.register(o, userVerified = false) })
         assertNull(attempt { _, _ -> "not json" })
-        assertEquals(0, service.countFor(owner.id, TestHosts.PUBLIC))
+        assertEquals(0, service.list(owner.id).count { it.rpId == TestHosts.PUBLIC })
     }
 
     @Test
@@ -246,7 +249,16 @@ class PasskeyServiceTest {
         val good = answer()
         assertNotNull(service.finishRegistration("s", owner.id, good, "x"))
         assertNull(service.finishRegistration("s", owner.id, good, "x"))
-        assertEquals(1, service.countFor(owner.id, TestHosts.PUBLIC))
+        assertEquals(1, service.list(owner.id).count { it.rpId == TestHosts.PUBLIC })
+    }
+
+    @Test
+    fun `two removals at the same moment leave one passkey`(): Unit = runBlocking {
+        val owner = user()
+        val ids = List(2) { enrol(owner, SoftAuthenticator()) }
+        val gone = ids.map { id -> async(Dispatchers.Default) { service.deleteUnlessLast(owner.id, TestHosts.PUBLIC, id) } }.awaitAll()
+        assertEquals(1, gone.count { it })
+        assertEquals(1, service.list(owner.id).size)
     }
 
     @Test

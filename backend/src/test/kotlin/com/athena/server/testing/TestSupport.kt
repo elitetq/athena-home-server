@@ -97,12 +97,12 @@ fun HttpRequestBuilder.viaTailscale(clientIp: String = "100.100.1.2") {
 }
 
 /** A request as cloudflared would send it from the internet, with a valid Access token. */
-fun HttpRequestBuilder.viaTunnel(clientIp: String = "203.0.113.7", country: String = "CA") {
+fun HttpRequestBuilder.viaTunnel(clientIp: String = "203.0.113.7", country: String? = "CA") {
     header("Host", TestHosts.PUBLIC)
     header(TestResolver.LOCAL_PORT_HEADER, TestHosts.TUNNEL_PORT.toString())
     header(TestResolver.PEER_HEADER, "127.0.0.1")
     header("CF-Connecting-IP", clientIp)
-    header("CF-IPCountry", country)
+    if (country != null) header("CF-IPCountry", country)
     header("Cf-Access-Jwt-Assertion", TestHosts.VALID_ACCESS_TOKEN)
     header("Origin", "https://${TestHosts.PUBLIC}")
 }

@@ -3,7 +3,6 @@ package com.athena.server.auth
 import com.athena.server.config.AuthConfig
 import com.athena.server.config.MfaPolicy
 import com.athena.server.crypto.Hashes
-import com.athena.server.crypto.MasterKey
 import com.athena.server.crypto.PasswordHasher
 import com.athena.server.crypto.Rand
 import com.athena.server.models.Actor
@@ -22,7 +21,6 @@ import com.athena.server.services.LockdownService
 import com.athena.server.services.Notification
 import com.athena.server.services.Notifier
 import com.athena.server.services.Priority
-import com.athena.server.services.VaultKeyHolder
 import com.athena.server.util.IpAddresses
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -63,7 +61,7 @@ class LoginService(
     private val config: AuthConfig,
     private val users: UserRepository,
     private val hasher: PasswordHasher,
-    private val masterKey: MasterKey,
+    private val master: MasterPasswordService,
     private val totp: TotpService,
     private val recovery: RecoveryCodeService,
     private val passkeys: PasskeyLogin?,
@@ -71,7 +69,6 @@ class LoginService(
     private val limits: SignInLimits,
     private val preAuth: PreAuthStore,
     private val lockdown: LockdownService,
-    private val vaultKeys: VaultKeyHolder,
     private val audit: AuditLog,
     private val alerts: AlertSink,
     private val notifier: Notifier,
@@ -125,16 +122,18 @@ class LoginService(
         if (entry.stage != PreAuthStore.Stage.SECOND_FACTOR || factor == Factor.MASTER) throw Errors.signInFailed()
         if (!preAuth.attempt(token!!, entry)) throw Errors.signInFailed()
         val user = entry.userId?.let { users.byId(it) }
-        val blocked = user != null && limits.isBlocked(user.id, client.ingress)
         val allowed = user != null && factor in factorsFor(user, client, passkeys?.rpIdFor(client.host))
         // Only checked after a right password: checking uses up a recovery code or a TOTP step, and a stranger who
         // guesses at the password must not be able to do that. The fixed failure time below hides the difference.
-        val factorOk = user != null && entry.passwordOk && !blocked && allowed && checkFactor(user, factor, value, entry, client)
-        if (!entry.passwordOk || user == null || blocked || !factorOk) {
+        val tried = if (user == null || !entry.passwordOk) null else {
+            limits.attempt(user.id, client, FailureKind.SECOND_FACTOR) {
+                Unit.takeIf { allowed && checkFactor(user, factor, value, entry, client) }
+            }
+        }
+        if (user == null || tried?.value == null) {
             val actor = Actor(user?.id, null, client.ip, client.ingress)
             audit.record(AuditType.SIGN_IN_FAILED, actor, mapOf("step" to factor.wire))
-            if (entry.passwordOk && user != null && !blocked) {
-                limits.recordFailure(user.id, client, FailureKind.SECOND_FACTOR)
+            if (user != null && tried?.refused == false) {
                 alerts.raise(
                     "password_wrong_factor", "${user.id}", AlertLevel.CRIT, "Someone has your password",
                     "Someone signed in with your password but got the second step wrong. Change your password.",
@@ -162,20 +161,9 @@ class LoginService(
         if (entry.stage != PreAuthStore.Stage.MASTER || !entry.passwordOk) throw Errors.signInFailed()
         if (!preAuth.attempt(token!!, entry)) throw Errors.signInFailed()
         val user = entry.userId?.let { users.byId(it) } ?: throw Errors.signInFailed()
-        if (limits.isBlocked(user.id, client.ingress)) throw Errors.signInFailed()
-        val key = masterKey.unlock(user.id, masterPassword, user.masterWrap, client.ingress)
-        val actor = Actor(user.id, null, client.ip, client.ingress)
-        if (key == null) {
-            audit.record(AuditType.MASTER_FAILED, actor, mapOf("step" to "sign-in"))
-            limits.recordFailure(user.id, client, FailureKind.MASTER)
-            throw Errors.signInFailed()
-        }
-        try {
-            vaultKeys.put(user.id, key)
-        } finally {
-            key.fill(0)
-        }
-        lockdown.turnOffVerified(actor)
+        val principal = Actor(user.id, null, client.ip, client.ingress)
+        if (!master.check(user, principal, client, masterPassword, "sign-in")) throw Errors.signInFailed()
+        lockdown.turnOffVerified(principal)
         preAuth.remove(token)
         return Outcome.SignedIn(finish(user, entry, client), user)
     }

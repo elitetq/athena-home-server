@@ -21,20 +21,20 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class SessionItem(
-    val id: String,
     val name: String,
     val place: String,
-    /** Hidden (null) while Lockdown is on. */
-    val ip: String?,
-    val country: String?,
-    val createdAt: Long,
-    val lastSeenAt: Long,
     val current: Boolean,
-    val flagged: Boolean,
+    /** The rest is hidden (null) while Lockdown is on. */
+    val id: String? = null,
+    val ip: String? = null,
+    val country: String? = null,
+    val createdAt: Long? = null,
+    val lastSeenAt: Long? = null,
+    val flagged: Boolean? = null,
 )
 
 @Serializable
-data class SessionList(val sessions: List<SessionItem>)
+data class SessionList(val lockdown: Boolean, val sessions: List<SessionItem>)
 
 @Serializable
 data class SignedOutCount(val signedOut: Int)
@@ -45,19 +45,17 @@ fun Route.sessionRoutes(sessions: SessionService, lockdown: LockdownService, aud
         val me = call.user
         val hide = lockdown.isOn()
         val items = sessions.list(me.userId).map { s ->
-            SessionItem(
+            val shown = SessionItem(name = s.deviceLabel, place = s.place.label, current = s.publicId == me.sessionId)
+            if (hide) shown else shown.copy(
                 id = s.publicId,
-                name = s.deviceLabel,
-                place = s.place.label,
-                ip = if (hide) null else s.ip,
-                country = if (hide) null else s.country,
+                ip = s.ip,
+                country = s.country,
                 createdAt = s.createdAt,
                 lastSeenAt = s.lastSeenAt,
-                current = s.publicId == me.sessionId,
                 flagged = s.flagged,
             )
         }
-        call.respond(SessionList(items))
+        call.respond(SessionList(hide, items))
     }
 
     lockdownGuarded(lockdown) {

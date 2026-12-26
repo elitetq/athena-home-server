@@ -156,8 +156,8 @@ class AppComponents(val core: Core) {
     private val lockdown = core.lockdown
 
     val login = LoginService(
-        db, clock, config.auth, core.users, core.hasher, core.masterKey, core.totp, core.recovery, core.passkeys, core.sessions,
-        core.limits, PreAuthStore(clock, config.auth.preAuthLifetime), lockdown, core.vaultKeys, audit, alerts, notifier, scope,
+        db, clock, config.auth, core.users, core.hasher, core.master, core.totp, core.recovery, core.passkeys, core.sessions,
+        core.limits, PreAuthStore(clock, config.auth.preAuthLifetime), lockdown, audit, alerts, notifier, scope,
         core.decoyKey,
     )
     val stepUp = StepUpService(clock, config.auth, core.users, login, core.sessions, core.passkeys, audit)

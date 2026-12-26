@@ -15,19 +15,23 @@ import com.athena.server.services.AuditType
 import com.athena.server.util.IpAddresses
 import java.time.Clock
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 
 /** PASSWORD is a wrong current password from someone already signed in (a password change), never from sign-in. */
-enum class FailureKind { SECOND_FACTOR, MASTER, STEP_UP, PASSWORD }
+enum class FailureKind { SECOND_FACTOR, MASTER, PASSWORD }
+
+/** How a try that counts toward the block went. [refused]: it wasn't even checked, because of a block. */
+class Attempt<T : Any>(val value: T?, val refused: Boolean = false)
 
 /**
  * Sign-in limits, built so nobody can lock the owner out by only knowing the username:
  *
  * - Wrong passwords only cost the client's IP (IPv6 by /64) and, on the tunnel, a shared budget. In memory.
- * - Failures after the right password (wrong second factor, wrong master password, failed step-up) count toward a
- *   block of the account **on that ingress only**, kept in the database. A block from the internet never stops a
- *   sign-in over Tailscale. `athena-admin user unblock` clears it.
+ * - Failures after the right password (wrong second factor, wrong master password) count toward a block of the account
+ *   **on that ingress only**, kept in the database. A block from the internet never stops a sign-in over Tailscale.
+ *   `athena-admin user unblock` clears it. Failed step-ups count per session instead (see SessionService).
  */
 class SignInLimits(
     private val db: Database,
@@ -40,24 +44,63 @@ class SignInLimits(
 
     private val perIp = ConcurrentHashMap<String, Bucket>()
     private val tunnelWide = Bucket(0, 0)
+    private val secretChanges = ConcurrentHashMap<Long, Bucket>()
+
+    /** Tries that are being checked right now, per account and ingress. */
+    private val inFlight = ConcurrentHashMap<String, AtomicInteger>()
 
     /** Takes one sign-in start from the client's budget. False when it is used up (answer with the generic 429). */
     fun takeStart(client: ClientContext): Boolean {
         val now = clock.millis()
         if (perIp.size > MAX_TRACKED) perIp.entries.removeIf { now - it.value.windowStart > WINDOW_MS }
         if (perIp.size > MAX_TRACKED) perIp.clear() // A flood of addresses: start over rather than grow without bound.
-        val ipOk = take(perIp.computeIfAbsent(ipKey(client.ip)) { Bucket(now, 0) }, now, PER_IP_LIMIT)
-        val globalOk = client.ingress != Ingress.TUNNEL || take(tunnelWide, now, TUNNEL_LIMIT)
-        return ipOk && globalOk
+        // The shared budget comes second: an address that is over its own limit must not use up everyone else's.
+        return take(perIp.computeIfAbsent(ipKey(client.ip)) { Bucket(now, 0) }, now, PER_IP_LIMIT, WINDOW_MS) &&
+            (client.ingress != Ingress.TUNNEL || take(tunnelWide, now, TUNNEL_LIMIT, WINDOW_MS))
     }
 
-    private fun take(bucket: Bucket, now: Long, limit: Int): Boolean = synchronized(bucket) {
-        if (now - bucket.windowStart >= WINDOW_MS) {
+    /**
+     * Takes one password or master password change from [userId]'s budget. Both must differ from each other, and saying
+     * that they don't confirms a guess. So changes are as limited as the tries that count toward a block.
+     */
+    fun takeSecretChange(userId: Long): Boolean {
+        val now = clock.millis()
+        return take(secretChanges.computeIfAbsent(userId) { Bucket(now, 0) }, now, config.maxFailures, 1.hours.inWholeMilliseconds)
+    }
+
+    private fun take(bucket: Bucket, now: Long, limit: Int, window: Long): Boolean = synchronized(bucket) {
+        if (now - bucket.windowStart !in 0..<window) {
             bucket.windowStart = now
             bucket.count = 0
         }
         bucket.count++
         bucket.count <= limit
+    }
+
+    /**
+     * Runs [check] unless the account is blocked on this ingress, and counts a null answer as a failure of [kind].
+     * Always go through here: a check that is separate from the count would let many tries sent at the same moment all
+     * pass before the first failure is saved. Tries that are still running count as failed ones until they are done.
+     */
+    suspend fun <T : Any> attempt(userId: Long, client: ClientContext, kind: FailureKind, check: suspend () -> T?): Attempt<T> {
+        val running = inFlight.computeIfAbsent("$userId:${client.ingress}") { AtomicInteger() }
+        val together = running.incrementAndGet()
+        try {
+            if (isBlocked(userId, client.ingress)) return Attempt(null, refused = true)
+            if (together > 1 && recentFailures(userId, client.ingress) + together > config.maxFailures) return Attempt(null, refused = true)
+            val value = check()
+            if (value == null) recordFailure(userId, client, kind)
+            return Attempt(value)
+        } finally {
+            running.decrementAndGet()
+        }
+    }
+
+    private suspend fun recentFailures(userId: Long, ingress: Ingress): Int = db.read { c ->
+        c.queryOne(
+            "SELECT count(*) AS n FROM login_failures WHERE user_id = ? AND ingress = ? AND at > ?",
+            userId, ingress, clock.millis() - 1.hours.inWholeMilliseconds,
+        ) { it.getInt("n") } ?: 0
     }
 
     suspend fun isBlocked(userId: Long, ingress: Ingress): Boolean = db.read { c ->
@@ -127,10 +170,13 @@ class SignInLimits(
         private const val MAX_TRACKED = 10_000
         private val WINDOW_MS = 15.minutes.inWholeMilliseconds
 
-        /** IPv4 as is; IPv6 by its /64, since one device can use a whole /64. */
+        /** Tailscale gives each device one address out of this range, and many of them share a /64. */
+        private val TAILNET_V6 = IpAddresses.parseCidr("fd7a:115c:a1e0::/48")!!
+
+        /** IPv4 and Tailscale addresses as they are; other IPv6 by its /64, since one device can use a whole /64. */
         fun ipKey(ip: String): String {
             val b = IpAddresses.parse(ip) ?: return ip
-            return if (b.size == 4) ip else IpAddresses.format(b.copyOf(8) + ByteArray(8)) + "/64"
+            return if (b.size == 4 || TAILNET_V6.contains(b)) ip else IpAddresses.format(b.copyOf(8) + ByteArray(8)) + "/64"
         }
     }
 }

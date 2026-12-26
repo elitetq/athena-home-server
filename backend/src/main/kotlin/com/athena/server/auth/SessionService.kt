@@ -114,7 +114,8 @@ class SessionService(
         val mismatch = when {
             row.ingress != client.ingress -> "ingress"
             row.uaFamily != UserAgents.family(client.userAgent) -> "browser"
-            row.ingress == Ingress.TUNNEL && row.country != null && client.country != null && row.country != client.country -> "country"
+            // A missing country counts as a different one: Cloudflare sends none only when something is off.
+            row.ingress == Ingress.TUNNEL && row.country != null && row.country != client.country -> "country"
             else -> null
         }
         if (mismatch != null) {
@@ -158,10 +159,17 @@ class SessionService(
         return token.takeIf { changed == 1 }
     }
 
-    /** Counts a failed step-up. At [AuthConfig.maxFailures] the session is revoked; returns true then. */
-    suspend fun stepUpFailed(publicId: String): Boolean {
-        val failures = db.tx { c ->
-            c.update("UPDATE sessions SET step_up_failures = step_up_failures + 1 WHERE public_id = ?", publicId)
+    /** Counts one step-up try as failed until [elevate] says otherwise. False when the session has none left. */
+    suspend fun takeStepUp(publicId: String): Boolean = db.read { c ->
+        c.update(
+            "UPDATE sessions SET step_up_failures = step_up_failures + 1 WHERE public_id = ? AND step_up_failures < ?",
+            publicId, config.maxFailures,
+        )
+    } == 1
+
+    /** After a failed step-up: at [AuthConfig.maxFailures] the session is revoked. Returns true then. */
+    suspend fun endAfterFailedStepUps(publicId: String): Boolean {
+        val failures = db.read { c ->
             c.queryOne("SELECT step_up_failures AS n FROM sessions WHERE public_id = ?", publicId) { it.getInt("n") }
         } ?: return true
         if (failures >= config.maxFailures) {

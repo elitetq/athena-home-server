@@ -51,6 +51,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.contentType
+import io.ktor.http.encodedPath
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.RouteSelector
 import io.ktor.server.routing.RouteSelectorEvaluation
@@ -61,12 +62,16 @@ import io.ktor.server.testing.testApplication
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -106,6 +111,7 @@ internal class AuthStack(env: Map<String, String?> = emptyMap()) : AutoCloseable
     /** Hashes as an installation with older settings did. */
     fun hasherWith(params: Argon2Params) = PasswordHasher(runner, params, keys.pepper)
     val masterKey = MasterKey(runner, config.auth.vaultArgon2, keys.masterPepper)
+    fun masterKeyWith(params: Argon2Params) = MasterKey(runner, params, keys.masterPepper)
     val audit = RecordingAudit()
     val alerts = RecordingAlerts()
     val notifier = RecordingNotifier()
@@ -119,18 +125,19 @@ internal class AuthStack(env: Map<String, String?> = emptyMap()) : AutoCloseable
     val vaultKeys = VaultKeyHolder().also { v -> lockdown.onLock { v.wipeAll() } }
     val passkeys = config.auth.webAuthn?.let { PasskeyService(db, clock, it, users) }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val master = MasterPasswordService(users, masterKey, limits, vaultKeys, audit)
     private val login = LoginService(
-        db, clock, config.auth, users, hasher, masterKey, totp, recovery, passkeys, sessions, limits,
-        PreAuthStore(clock, config.auth.preAuthLifetime), lockdown, vaultKeys, audit, alerts, notifier, scope, failureTime = Duration.ZERO,
+        db, clock, config.auth, users, hasher, master, totp, recovery, passkeys, sessions, limits,
+        PreAuthStore(clock, config.auth.preAuthLifetime), lockdown, audit, alerts, notifier, scope, failureTime = Duration.ZERO,
     )
     private val markerDir = Files.createTempDirectory("athena-auth")
     val killSwitch = KillSwitchFlag(settings, markerDir.resolve("killswitch"))
     private val authDeps = AuthRouteDeps(
         login, StepUpService(clock, config.auth, users, login, sessions, passkeys, audit), sessions, users, passkeys, recovery,
-        MasterPasswordService(users, masterKey, limits, vaultKeys, audit), lockdown, killSwitch, settings, audit, remoteEnabled = false,
+        master, lockdown, killSwitch, settings, audit, remoteEnabled = false,
     )
     private val accountDeps = AccountRouteDeps(
-        clock, users, sessions, hasher, masterKey, totp, recovery, passkeys, vaultKeys, lockdown, audit, notifier, config.auth.mfaPolicy, limits,
+        clock, users, sessions, hasher, masterKey, totp, recovery, passkeys, master, lockdown, audit, notifier, config.auth.mfaPolicy, limits,
     )
 
     class Owner(val user: User, val secret: ByteArray)
@@ -442,9 +449,89 @@ class AuthRoutesTest {
         assertEquals("bad_origin", send("POST", "/lockdown") { headers.remove(HttpHeaders.Origin) }.error)
         assertEquals("bad_origin", send("POST", "/lockdown") { headers[HttpHeaders.Origin] = "null" }.error)
         assertEquals("bad_origin", send("POST", "/lockdown") { header("Sec-Fetch-Site", "cross-site") }.error)
+        // Other spellings of the path reach the same routes, so they must meet the same check.
+        listOf("//api/lockdown", "/%61pi/lockdown", "/api//lockdown").forEach { path ->
+            val reply = send("POST", "/lockdown") {
+                url { encodedPath = path }
+                headers[HttpHeaders.Origin] = "https://evil.test"
+            }
+            assertEquals("bad_origin", reply.error, path)
+        }
         assertFalse(stack.lockdown.isOn())
         assertEquals("bad_origin", another().send("POST", "/auth/login", """{"username":"owner","password":"x"}""") { headers.remove(HttpHeaders.Origin) }.error)
         assertEquals(200, post("/lockdown").status)
+    }
+
+    @Test
+    fun `step-up codes sent at the same moment count one by one`() = stack.run {
+        val owner = stack.createUser()
+        stack.unlock()
+        signIn(owner)
+        val id = stack.sessions.list(owner.user.id).single().publicId
+        val taken = coroutineScope { List(30) { async(Dispatchers.Default) { stack.sessions.takeStepUp(id) } }.awaitAll() }
+        assertEquals(stack.config.auth.maxFailures, taken.count { it })
+        assertEquals(401, stepUp(owner).status, "nothing is left, even for a right code")
+        assertEquals(401, get("/session").status)
+    }
+
+    @Test
+    fun `a session from the internet ends when its country changes or goes missing`() = stack.run {
+        val owner = stack.createUser()
+        stack.unlock()
+        listOf("T1", null).forEach { country ->
+            val outside = another(tunnel).signIn(owner)
+            assertEquals(200, outside.get("/session").status)
+            val moved = another { viaTunnel(country = country) }
+            moved.session = outside.session
+            assertEquals(401, moved.get("/session").status, "$country")
+            assertEquals(401, outside.get("/session").status, "$country")
+        }
+    }
+
+    @Test
+    fun `Lockdown can be turned on when the sign-in limit is used up`() = stack.run {
+        val owner = stack.createUser()
+        stack.unlock()
+        signIn(owner)
+        val last = List(15) { post("/auth/step-up", "{}").status }.last()
+        assertEquals(429, last)
+        assertEquals(200, post("/lockdown").status)
+        assertTrue(stack.lockdown.isOn())
+        assertNull(get("/session").json["remoteEnabled"]?.jsonPrimitive?.booleanOrNull)
+    }
+
+    @Test
+    fun `the request limit counts a whole IPv6 network as one visitor and each session by itself`() = stack.run {
+        val owner = stack.createUser()
+        stack.unlock()
+        signIn(owner)
+        val statuses = List(11) { n ->
+            another { viaTunnel(clientIp = "2001:db8:1:2::${n + 1}") }.post("/auth/login/totp", """{"code":"000000"}""").status
+        }
+        assertEquals(listOf(401, 429), listOf(statuses.first(), statuses.last()))
+        assertEquals(200, stepUp(owner).status)
+
+        val second = another().signIn(owner)
+        repeat(12) { second.post("/auth/step-up", "{}") }
+        assertEquals(429, second.post("/auth/step-up", "{}").status)
+        assertEquals(200, stepUp(owner).status, "another device at the same address has its own limit")
+    }
+
+    @Test
+    fun `the vault key's wrap is strengthened with the right master password`() = stack.run {
+        val owner = stack.createUser()
+        val before = stack.users.byId(owner.user.id)!!.masterWrap
+        val weak = stack.masterKeyWith(Argon2Params.FLOOR)
+        val key = stack.masterKey.unlock(owner.user.id, AuthStack.MASTER, before, null)!!
+        stack.users.setMasterWrap(owner.user.id, weak.rewrap(owner.user.id, key, AuthStack.MASTER, null))
+        assertTrue(stack.masterKey.needsRewrap(stack.users.byId(owner.user.id)!!.masterWrap))
+
+        start()
+        post("/auth/login/totp", """{"code":"${stack.code(owner)}"}""")
+        assertEquals(200, post("/auth/login/master", """{"masterPassword":"${AuthStack.MASTER}"}""").status)
+        val now = stack.users.byId(owner.user.id)!!.masterWrap
+        assertFalse(stack.masterKey.needsRewrap(now))
+        assertTrue(key.contentEquals(stack.masterKey.unlock(owner.user.id, AuthStack.MASTER, now, null)))
     }
 
     @Test

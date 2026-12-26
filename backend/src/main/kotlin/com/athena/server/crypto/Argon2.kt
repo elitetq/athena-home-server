@@ -41,7 +41,14 @@ class Argon2Runner(private val maxWaiting: Int, private val queueTimeout: Durati
             throw Errors.busy()
         }
         try {
-            withTimeoutOrNull(queueTimeout) { lane.permit.acquire() } ?: throw Errors.busy()
+            // Remembered in a variable: the time limit can pass in the instant after the permit was given, and a permit
+            // that nobody gives back would close this lane until a restart.
+            var permitted = false
+            withTimeoutOrNull(queueTimeout) {
+                lane.permit.acquire()
+                permitted = true
+            }
+            if (!permitted) throw Errors.busy()
             try {
                 return withContext(dispatcher) { block() }
             } finally {

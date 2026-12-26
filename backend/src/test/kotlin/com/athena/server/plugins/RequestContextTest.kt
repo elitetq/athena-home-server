@@ -132,8 +132,9 @@ class RequestContextTest {
     }
 
     @Test
-    fun `a country is two letters or nothing`() = app {
+    fun `a country is one of Cloudflare's codes or nothing`() = app {
         assertTrue(who { viaTunnel(country = "<b>") }.second.contains(" null "))
         assertTrue(who { viaTunnel(country = "ca") }.second.contains(" CA "))
+        assertTrue(who { viaTunnel(country = "T1") }.second.contains(" T1 "), "Cloudflare's name for Tor")
     }
 }

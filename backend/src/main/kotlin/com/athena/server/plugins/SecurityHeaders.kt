@@ -3,7 +3,6 @@ package com.athena.server.plugins
 import io.ktor.server.application.Application
 import io.ktor.server.application.createApplicationPlugin
 import io.ktor.server.application.install
-import io.ktor.server.request.path
 
 /**
  * Headers on every response. The page's inline scripts are allowed by their SHA-256 hash (computed when the
@@ -55,10 +54,11 @@ fun Application.configureSecurityHeaders(config: SecurityHeadersConfig) {
                     safeOnly = false,
                 )
                 if (config.hsts) h.append("Strict-Transport-Security", "max-age=31536000; includeSubDomains", safeOnly = false)
-                val path = call.request.path()
-                if (path.startsWith("/api/") || path == "/healthz" || path == "/readyz") {
-                    h.append("Cache-Control", "no-store", safeOnly = false)
-                }
+            }
+            onCallRespond { call, _ ->
+                // Everything but the dashboard's own files, which say how long they may be kept.
+                val h = call.response.headers
+                if (h["Cache-Control"] == null) h.append("Cache-Control", "no-store", safeOnly = false)
             }
         },
     )

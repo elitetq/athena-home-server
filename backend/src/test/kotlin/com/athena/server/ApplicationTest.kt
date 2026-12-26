@@ -16,6 +16,7 @@ import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
+import io.ktor.http.encodedPath
 import io.ktor.http.setCookie
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
@@ -103,7 +104,16 @@ class ApplicationTest {
         READS.forEach { assertEquals(401, read(it).status.value, it) }
         signIn()
         val range = "?from=${clock.millis() - 86_400_000}&to=${clock.millis()}"
-        READS.forEach { assertEquals(200, read(if ("history" in it) it + range else it).status.value, it) }
+        (READS - "/api/account").forEach { assertEquals(200, read(if ("history" in it) it + range else it).status.value, it) }
+        assertEquals(403, read("/api/account").status.value, "this one needs a fresh second factor as well")
+        listOf("/api/state" to 200, "//api/state" to 200, "/%61pi/state" to 200, "/healthz" to 200, "/nothing" to 404).forEach { (path, status) ->
+            val answer = client.get("/") {
+                mine()
+                url { encodedPath = path }
+            }
+            assertEquals(status, answer.status.value, path)
+            assertEquals("no-store", answer.headers["Cache-Control"], path)
+        }
         val missing = read("/api/nothing")
         assertEquals(404, missing.status.value)
         // The id in the answer is the one in the log.

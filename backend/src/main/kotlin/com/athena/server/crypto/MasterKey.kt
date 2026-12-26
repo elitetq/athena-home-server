@@ -45,6 +45,9 @@ class MasterKey(
         }
     }
 
+    /** True if [encoded] was made with weaker settings than today's. */
+    fun needsRewrap(encoded: String): Boolean = paramsOf(encoded)?.atLeast(params) == false
+
     /** Re-wraps the same vault key under [newMaster] (after [unlock] succeeded with the old one). */
     suspend fun rewrap(userId: Long, vaultKey: ByteArray, newMaster: String, ingress: Ingress?): String {
         requireValid(newMaster)
@@ -66,29 +69,32 @@ class MasterKey(
         }
     }
 
-    private class Parsed(val params: Argon2Params, val salt: ByteArray, val box: ByteArray)
-
-    private fun parse(encoded: String): Parsed? {
-        val parts = encoded.split('$')
-        if (parts.size != 6 || parts[0] != "v1") return null
-        val p = Argon2Params(
-            parts[1].toIntOrNull() ?: return null,
-            parts[2].toIntOrNull() ?: return null,
-            parts[3].toIntOrNull() ?: return null,
-        )
-        // Never derive with parameters weaker than the floor, whatever the stored string says.
-        if (!p.atLeast(Argon2Params.FLOOR) || p.memoryKiB > 1024 * 1024 || p.iterations > 20 || p.parallelism > 8) return null
-        val dec = Base64.getDecoder()
-        val salt = runCatching { dec.decode(parts[4]) }.getOrNull() ?: return null
-        val box = runCatching { dec.decode(parts[5]) }.getOrNull() ?: return null
-        return Parsed(p, salt, box)
-    }
-
     private fun aad(userId: Long) = "athena/vault-key/v1/user:$userId"
 
     companion object {
         const val MIN_LENGTH = 14
         const val MAX_LENGTH = 256
+
+        /** The settings [encoded] was really made with, or null if it is damaged. */
+        fun paramsOf(encoded: String): Argon2Params? = parse(encoded)?.params
+
+        private class Parsed(val params: Argon2Params, val salt: ByteArray, val box: ByteArray)
+
+        private fun parse(encoded: String): Parsed? {
+            val parts = encoded.split('$')
+            if (parts.size != 6 || parts[0] != "v1") return null
+            val p = Argon2Params(
+                parts[1].toIntOrNull() ?: return null,
+                parts[2].toIntOrNull() ?: return null,
+                parts[3].toIntOrNull() ?: return null,
+            )
+            // Never derive with parameters weaker than the floor, whatever the stored string says.
+            if (!p.atLeast(Argon2Params.FLOOR) || p.memoryKiB > 1024 * 1024 || p.iterations > 20 || p.parallelism > 8) return null
+            val dec = Base64.getDecoder()
+            val salt = runCatching { dec.decode(parts[4]) }.getOrNull() ?: return null
+            val box = runCatching { dec.decode(parts[5]) }.getOrNull() ?: return null
+            return Parsed(p, salt, box)
+        }
 
         fun requireValid(master: String) {
             require(master.length in MIN_LENGTH..MAX_LENGTH) { "The master password must be $MIN_LENGTH to $MAX_LENGTH characters" }

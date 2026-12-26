@@ -1,6 +1,9 @@
 package com.athena.server.plugins
 
+import com.athena.server.auth.SignInLimits
+import com.athena.server.crypto.Hashes
 import com.athena.server.crypto.Rand
+import com.athena.server.models.UserPrincipal
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
@@ -8,11 +11,13 @@ import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.ApplicationCallPipeline
 import io.ktor.server.application.call
 import io.ktor.server.application.install
+import io.ktor.server.auth.principal
 import io.ktor.server.plugins.callid.CallId
 import io.ktor.server.plugins.callid.callId
 import io.ktor.server.plugins.calllogging.CallLogging
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.ratelimit.RateLimit
+import io.ktor.server.plugins.ratelimit.RateLimitConfig
 import io.ktor.server.plugins.ratelimit.RateLimitName
 import io.ktor.server.request.httpMethod
 import io.ktor.server.request.path
@@ -20,6 +25,8 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import org.slf4j.event.Level
+import java.nio.ByteBuffer
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 
 /**
@@ -65,32 +72,36 @@ object RateLimits {
     val ACTION = RateLimitName("action")
     val WAKE = RateLimitName("wake")
     val READ = RateLimitName("read")
+
+    /** Its own limit, because anyone can ask for that page and must not use up the dashboard's. */
+    val METRICS = RateLimitName("metrics")
+
+    private const val SLOTS = 8192L
+    private val slotKey = Rand.bytes(32)
+
+    /**
+     * Who a request counts for: the session once signed in, before that the client's IP that RequestContext worked out
+     * (IPv6 by /64). Ktor remembers every key until its limit refills, so there is a fixed number of them: a flood of
+     * addresses can't fill the memory. Nobody outside can tell which addresses share one.
+     */
+    internal fun slot(who: String): Long =
+        ByteBuffer.wrap(Hashes.hmacSha256(slotKey, who.toByteArray(Charsets.UTF_8))).getLong().mod(SLOTS)
 }
 
 fun Application.configureRateLimits() {
     install(RateLimit) {
-        // Keyed by the client IP that RequestContext worked out (the real one, not the proxy's).
-        register(RateLimits.LOGIN) {
-            rateLimiter(limit = 10, refillPeriod = 15.minutes)
-            requestKey { call -> call.client.ip }
-        }
-        register(RateLimits.SECOND_FACTOR) {
-            rateLimiter(limit = 10, refillPeriod = 5.minutes)
-            requestKey { call -> call.client.ip }
-        }
-        register(RateLimits.ACTION) {
-            rateLimiter(limit = 30, refillPeriod = 1.minutes)
-            requestKey { call -> call.client.ip }
-        }
-        register(RateLimits.WAKE) {
-            rateLimiter(limit = 3, refillPeriod = 1.minutes)
-            requestKey { call -> call.client.ip }
-        }
-        register(RateLimits.READ) {
-            rateLimiter(limit = 240, refillPeriod = 1.minutes)
-            requestKey { call -> call.client.ip }
-        }
+        limit(RateLimits.LOGIN, 10, 15.minutes)
+        limit(RateLimits.SECOND_FACTOR, 10, 5.minutes)
+        limit(RateLimits.ACTION, 30, 1.minutes)
+        limit(RateLimits.WAKE, 3, 1.minutes)
+        limit(RateLimits.READ, 240, 1.minutes)
+        limit(RateLimits.METRICS, 60, 1.minutes)
     }
+}
+
+private fun RateLimitConfig.limit(name: RateLimitName, requests: Int, per: Duration) = register(name) {
+    rateLimiter(limit = requests, refillPeriod = per)
+    requestKey { call -> RateLimits.slot(call.principal<UserPrincipal>()?.let { "session:${it.sessionId}" } ?: SignInLimits.ipKey(call.client.ip)) }
 }
 
 /**

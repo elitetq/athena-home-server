@@ -24,7 +24,7 @@ import io.ktor.server.routing.get
  * scraper has no session, it has the token. Without a token set, and on the tunnel, the page doesn't exist.
  */
 fun Route.metricsRoutes(exporter: MetricsExporter, token: SecretString?) {
-    rateLimit(RateLimits.READ) {
+    rateLimit(RateLimits.METRICS) {
         get("/metrics") {
             if (token == null || call.client.ingress != Ingress.PRIVATE) throw Errors.notFound()
             if (!call.hasToken(token)) {

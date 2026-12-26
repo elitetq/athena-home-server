@@ -1,6 +1,7 @@
 package com.athena.server.routes
 
 import com.athena.server.auth.FailureKind
+import com.athena.server.auth.MasterPasswordService
 import com.athena.server.auth.PasskeyInfo
 import com.athena.server.auth.PasskeyService
 import com.athena.server.auth.RecoveryCodeService
@@ -26,7 +27,6 @@ import com.athena.server.services.LockdownService
 import com.athena.server.services.Notification
 import com.athena.server.services.Notifier
 import com.athena.server.services.Priority
-import com.athena.server.services.VaultKeyHolder
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.plugins.ratelimit.rateLimit
 import io.ktor.server.request.receive
@@ -74,7 +74,7 @@ class AccountRouteDeps(
     val totp: TotpService,
     val recovery: RecoveryCodeService,
     val passkeys: PasskeyService?,
-    val vaultKeys: VaultKeyHolder,
+    val master: MasterPasswordService,
     val lockdown: LockdownService,
     val audit: AuditLog,
     val notifier: Notifier,
@@ -92,6 +92,9 @@ fun Route.accountRoutes(d: AccountRouteDeps) {
     val pendingTotp = ConcurrentHashMap<String, Pair<ByteArray, Long>>()
 
     get("/account") {
+        // It tells which ways in there are, so it needs the same as changing them.
+        call.requireElevated(d.clock)
+        if (d.lockdown.isOn()) throw Errors.lockdown()
         val me = call.user
         val user = d.users.byId(me.userId) ?: throw Errors.unauthorized()
         call.respond(
@@ -132,10 +135,11 @@ fun Route.accountRoutes(d: AccountRouteDeps) {
                     val me = call.user
                     val id = call.parameters["id"]?.toLongOrNull() ?: throw Errors.notFound()
                     val rpId = passkeys.rpIdOf(me.userId, id) ?: throw Errors.notFound()
-                    if (d.mfaPolicy != MfaPolicy.ANY && passkeys.countFor(me.userId, rpId) <= 1) {
+                    if (d.mfaPolicy == MfaPolicy.ANY) {
+                        if (!passkeys.delete(me.userId, id)) throw Errors.notFound()
+                    } else if (!passkeys.deleteUnlessLast(me.userId, rpId, id)) {
                         throw Errors.conflict("That is your last passkey for this address. Add another one first.", "last_passkey")
                     }
-                    if (!passkeys.delete(me.userId, id)) throw Errors.notFound()
                     d.audit.record(AuditType.PASSKEY_REMOVED, call.actor(), mapOf("id" to "$id"))
                     call.changed(d, "A passkey was removed from your Athena account.")
                     call.respond(OkResponse())
@@ -146,11 +150,10 @@ fun Route.accountRoutes(d: AccountRouteDeps) {
                     val me = call.user
                     val user = d.users.byId(me.userId) ?: throw Errors.unauthorized()
                     if (body.newPassword.length !in 12..PasswordHasher.MAX_LENGTH) throw Errors.badRequest("Use 12 to 256 characters.")
-                    if (d.limits.isBlocked(me.userId, call.client.ingress)) throw Errors.signInFailed()
-                    if (!d.hasher.verify(body.currentPassword, user.passwordHash, call.client.ingress).ok) {
-                        d.limits.recordFailure(me.userId, call.client, FailureKind.PASSWORD)
-                        throw Errors.signInFailed()
-                    }
+                    d.limits.attempt(me.userId, call.client, FailureKind.PASSWORD) {
+                        Unit.takeIf { d.hasher.verify(body.currentPassword, user.passwordHash, call.client.ingress).ok }
+                    }.value ?: throw Errors.signInFailed()
+                    if (!d.limits.takeSecretChange(me.userId)) throw Errors.tooManyRequests()
                     // The only way to compare with the master password is to try it as one.
                     d.masterKey.unlock(me.userId, body.newPassword, user.masterWrap, call.client.ingress)?.let { key ->
                         key.fill(0)
@@ -170,19 +173,13 @@ fun Route.accountRoutes(d: AccountRouteDeps) {
                         throw Errors.badRequest("Use ${MasterKey.MIN_LENGTH} to ${MasterKey.MAX_LENGTH} characters.")
                     }
                     if (body.newMasterPassword == body.currentMasterPassword) throw Errors.badRequest("Choose a different master password.")
-                    if (d.limits.isBlocked(me.userId, call.client.ingress)) throw Errors.signInFailed()
-                    val key = d.masterKey.unlock(me.userId, body.currentMasterPassword, user.masterWrap, call.client.ingress)
-                    if (key == null) {
-                        d.audit.record(AuditType.MASTER_FAILED, call.actor(), mapOf("step" to "change"))
-                        d.limits.recordFailure(me.userId, call.client, FailureKind.MASTER)
-                        throw Errors.signInFailed()
-                    }
+                    val key = d.master.unlock(user, call.actor(), call.client, body.currentMasterPassword, "change") ?: throw Errors.signInFailed()
                     try {
+                        if (!d.limits.takeSecretChange(me.userId)) throw Errors.tooManyRequests()
                         if (d.hasher.verify(body.newMasterPassword, user.passwordHash, call.client.ingress).ok) {
                             throw Errors.badRequest("The master password must be different from the password.")
                         }
                         d.users.setMasterWrap(me.userId, d.masterKey.rewrap(me.userId, key, body.newMasterPassword, call.client.ingress))
-                        d.vaultKeys.put(me.userId, key)
                     } finally {
                         key.fill(0)
                     }
@@ -211,10 +208,12 @@ fun Route.accountRoutes(d: AccountRouteDeps) {
                     val me = call.user
                     val code = call.receive<CodeRequest>().code
                     val (secret, at) = pendingTotp.remove(me.sessionId) ?: throw Errors.badRequest("Start again.")
-                    if (d.clock.millis() - at !in 0..TOTP_SETUP_MS || d.totp.matchStep(secret, code) == null) {
+                    val step = d.totp.matchStep(secret, code)
+                    if (d.clock.millis() - at !in 0..TOTP_SETUP_MS || step == null) {
                         throw Errors.badRequest("That code didn't match. Start again.")
                     }
                     d.users.setTotp(me.userId, d.totp.seal(me.userId, secret))
+                    d.users.claimTotpStep(me.userId, step, d.totp.currentStep()) // The code is used up now.
                     secret.fill(0)
                     d.audit.record(AuditType.TOTP_ENROLLED, call.actor())
                     call.changed(d, "The authenticator app for your Athena account was changed.")

@@ -167,7 +167,7 @@ private fun Route.signedInRoutes(app: AppComponents) {
     accountRoutes(
         AccountRouteDeps(
             core.clock, core.users, core.sessions, core.hasher, core.masterKey, core.totp, core.recovery, core.passkeys,
-            core.vaultKeys, lockdown, audit, core.notifier, config.auth.mfaPolicy, core.limits,
+            core.master, lockdown, audit, core.notifier, config.auth.mfaPolicy, core.limits,
         ),
     )
     killSwitchRoutes(core.killSwitch, lockdown, core.master, core.clock)

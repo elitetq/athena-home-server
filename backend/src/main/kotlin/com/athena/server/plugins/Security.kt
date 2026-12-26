@@ -17,7 +17,6 @@ import io.ktor.server.auth.AuthenticationChecked
 import io.ktor.server.auth.AuthenticationFailedCause
 import io.ktor.server.auth.principal
 import io.ktor.server.request.httpMethod
-import io.ktor.server.request.path
 import java.time.Clock
 
 const val SESSION_COOKIE = "__Host-athena_sid"
@@ -79,7 +78,8 @@ fun Application.configureAuthentication(sessions: SessionAuthenticator) {
 }
 
 /**
- * Cross-site request checks for every unsafe request under `/api/`, signed in or not:
+ * Cross-site request checks for every unsafe request, signed in or not and whatever its path. The router also accepts
+ * other spellings of a path (`//api/...`, `/%61pi/...`), so a check that looked at the path could be walked around:
  * the `Origin` must be one of ours, and the browser must not label it cross-site.
  * The session cookie is also `SameSite=Strict`, so this is the second of three layers (the CSRF token is the third).
  */
@@ -87,7 +87,7 @@ fun Application.configureOriginCheck(allowedOrigins: Set<String>) {
     install(
         createApplicationPlugin("OriginCheck") {
             onCall { call ->
-                if (!call.isUnsafeMethod() || !call.request.path().startsWith("/api/")) return@onCall
+                if (!call.isUnsafeMethod()) return@onCall
                 val origin = call.request.headers["Origin"]?.lowercase()?.trimEnd('/')
                 if (origin == null || origin !in allowedOrigins) {
                     throw ApiException(HttpStatusCode.Forbidden, "bad_origin", "That isn't allowed.")

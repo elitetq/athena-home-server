@@ -63,6 +63,27 @@ class AccountRoutesTest {
     }
 
     @Test
+    fun `the ways to sign in are shown only after a fresh second factor and never in Lockdown`() = stack.run {
+        val owner = stack.createUser()
+        stack.unlock()
+        signIn(owner)
+        assertEquals("step_up_required", get("/account").error)
+        stepUp(owner)
+        assertEquals(200, get("/account").status)
+        post("/lockdown")
+        assertEquals("lockdown", get("/account").error)
+    }
+
+    @Test
+    fun `password changes can't be used to guess the master password`() = stack.run {
+        ready()
+        suspend fun change(to: String) = post("/account/password", """{"currentPassword":"${AuthStack.PASSWORD}","newPassword":"$to"}""")
+        repeat(stack.config.auth.maxFailures) { assertEquals(400, change(AuthStack.MASTER).status) }
+        assertEquals(429, change(AuthStack.MASTER).status)
+        assertEquals(429, change("a brand new password").status, "a wrong guess gets the same answer")
+    }
+
+    @Test
     fun `a new password needs the old one and signs the other devices out`() = stack.run {
         val (owner, other) = ready()
         assertEquals("sign_in_failed", post("/account/password", """{"currentPassword":"not the password","newPassword":"a brand new password"}""").error)
@@ -125,7 +146,9 @@ class AccountRoutesTest {
 
         val secret = base32(post("/account/totp/start").json.getValue("secret").jsonPrimitive.content)
         stack.clock.advance(30.seconds)
-        assertEquals(200, post("/account/totp/confirm", """{"code":"${stack.totp.codeAt(secret, stack.totp.currentStep())}"}""").status)
+        val code = stack.totp.codeAt(secret, stack.totp.currentStep())
+        assertEquals(200, post("/account/totp/confirm", """{"code":"$code"}""").status)
+        assertEquals(401, post("/auth/step-up", """{"factor":"totp","code":"$code"}""").status, "the code that confirmed it is used up")
         assertEquals(401, stepUp(owner).status, "the old app no longer works")
         assertEquals(200, stepUp(AuthStack.Owner(owner.user, secret)).status)
         assertEquals(401, other.get("/session").status)

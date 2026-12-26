@@ -59,8 +59,8 @@ class AuthTest {
     private val vault = VaultKeyHolder()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val login = LoginService(
-        db, clock, config.auth, users, hasher, masterKey, totp, recovery, null, sessions, limits, preAuth,
-        lockdown, vault, audit, alerts, notifier, scope, failureTime = Duration.ZERO,
+        db, clock, config.auth, users, hasher, MasterPasswordService(users, masterKey, limits, vault, audit), totp, recovery, null,
+        sessions, limits, preAuth, lockdown, audit, alerts, notifier, scope, failureTime = Duration.ZERO,
     )
 
     private val tailnet = ClientContext("100.100.1.2", Ingress.PRIVATE, Place.TAILNET, UA, null, TestHosts.TAILNET)

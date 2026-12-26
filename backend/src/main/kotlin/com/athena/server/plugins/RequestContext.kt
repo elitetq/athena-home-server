@@ -15,7 +15,8 @@ import io.ktor.util.AttributeKey
 import org.slf4j.LoggerFactory
 
 private val ClientContextKey = AttributeKey<ClientContext>("athena.client")
-private val COUNTRY = Regex("^[A-Z]{2}$")
+/** Two letters, or one of Cloudflare's own codes such as T1 for Tor. */
+private val COUNTRY = Regex("^[A-Z][A-Z0-9]$")
 private val MISDIRECTED = HttpStatusCode(421, "Misdirected Request")
 
 /** The client of this call. Always set: a call without it never reaches a route. */

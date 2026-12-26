@@ -90,6 +90,7 @@ class SessionRoutesTest {
             assertNull(it.text("ip"))
             assertNull(it.text("country"))
             assertEquals("Tailscale", it.text("place"))
+            assertEquals(setOf("name", "place", "current"), it.filterValues { v -> v != JsonNull }.keys)
         }
         assertEquals("lockdown", send("DELETE", "/sessions/$id").error)
         assertEquals("lockdown", post("/sessions/sign-out-others").error)

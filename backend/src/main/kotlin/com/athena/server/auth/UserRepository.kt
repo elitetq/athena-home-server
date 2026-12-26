@@ -82,6 +82,11 @@ class UserRepository(private val db: Database, private val clock: Clock) {
     suspend fun setMasterWrap(userId: Long, wrap: String) =
         db.read { c -> c.update("UPDATE users SET master_wrap = ? WHERE id = ?", wrap, userId) }
 
+    /** Swaps the vault key's wrap only if it is still [expected], so it never undoes a master password change. */
+    suspend fun replaceMasterWrap(userId: Long, expected: String, wrap: String) = db.read { c ->
+        c.update("UPDATE users SET master_wrap = ? WHERE id = ? AND master_wrap = ?", wrap, userId, expected)
+    }
+
     suspend fun setTotp(userId: Long, secretEnc: ByteArray?) =
         db.read { c -> c.update("UPDATE users SET totp_secret_enc = ?, totp_last_step = NULL WHERE id = ?", secretEnc, userId) }
 
