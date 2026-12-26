@@ -7,8 +7,9 @@ grace-period: 5s
 
 ingress:
   - hostname: stream.example.com
-    # moonlight-web-stream on the PC. A Windows firewall rule must allow this port only from the Pi and the tailnet.
-    service: http://192.168.1.10:8080
+    # moonlight-web-stream on the PC, at its Tailscale address: this is plain http, so the home network could watch.
+    # A Windows firewall rule must allow this port only from the tailnet.
+    service: http://100.64.0.10:8080
     originRequest:
       access:
         required: true

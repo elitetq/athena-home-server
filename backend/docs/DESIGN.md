@@ -1,8 +1,9 @@
 # Athena back end: design
 
 Status: reference implementation, written 2026-12-24 and revised after three independent reviews (security,
-completeness, operations). It follows `docs/athena-remote-access-bible.md` (the bible) and issues 6, 8, 9, 10, 11,
-13, 14 and 25. Nothing here has run on the real Pi yet. Items marked UNVERIFIED need testing on the hardware.
+completeness, operations) and a security review of the finished code (2026-12-26). It follows
+`docs/athena-remote-access-bible.md` (the bible) and issues 6, 8, 9, 10, 11, 13, 14 and 25. Nothing here has run on
+the real Pi yet. Items marked UNVERIFIED need testing on the hardware.
 
 ## 1. Shape
 
@@ -25,7 +26,8 @@ Memory: `-Xmx512m`. One Argon2id hash holds 128 MiB, and at most one runs per in
 refuses settings where `2 × argon2 memory + 160 MiB` exceeds the heap.
 
 SD card wear: metrics are written once per 15 minutes, a session's last-seen time at most every 5 minutes and only
-for user actions, failed logins only when they happen. Successful GETs are not logged. `synchronous=FULL` costs an
+for user actions, failed logins only when they happen. The log gets changes and refusals, never successful GETs, and
+a warning about refused requests at most once a minute. `synchronous=FULL` costs an
 fsync per commit, which is fine because commits are rare, and it means an acknowledged sign-out, block, kill switch
 or used code survives a power cut.
 
@@ -35,8 +37,13 @@ The bible forbids port forwarding. Both listeners bind to loopback only (start-u
 
 | Ingress | Listener | Who connects | Client IP | Extra checks |
 |---|---|---|---|---|
-| `TUNNEL` | `127.0.0.1:8080` | `cloudflared` (Athena's own tunnel unit) | `CF-Connecting-IP` | Valid Cloudflare Access JWT: RS256, exact issuer, our AUD, unexpired, `type=app`, email on the allowlist if one is set. Refused entirely while the kill switch is engaged |
-| `PRIVATE` | `127.0.0.1:8081` | `tailscale serve` (HTTPS) and processes on the Pi | Rightmost `X-Forwarded-For` entry when the socket is loopback, else the socket | Client IP must be in the allowed CIDRs. Requests carrying `CF-Connecting-IP`, `CF-Ray` or `Cf-Access-*` headers are refused (that means cloudflared was pointed at the wrong port). Optional: `Tailscale-User-Login` must equal `ATHENA_TAILSCALE_OWNER` |
+| `TUNNEL` | `127.0.0.1:880` | `cloudflared` (Athena's own tunnel unit) | `CF-Connecting-IP` | Valid Cloudflare Access JWT: RS256, exact issuer, our AUD, unexpired, `type=app`, email on the allowlist if one is set. Refused entirely while the kill switch is engaged |
+| `PRIVATE` | `127.0.0.1:881` | `tailscale serve` (HTTPS) and processes on the Pi | Rightmost `X-Forwarded-For` entry when the socket is loopback, else the socket | Client IP must be in the allowed CIDRs. Requests carrying `CF-Connecting-IP`, `CF-Ray` or `Cf-Access-*` headers are refused (that means cloudflared was pointed at the wrong port). Optional: `Tailscale-User-Login` must equal `ATHENA_TAILSCALE_OWNER` |
+
+Both ports are below 1024, and start-up refuses higher ones: any program on the Pi could take those while Athena is
+down and collect passwords there. Athena believes what comes in on the ports, so `deploy/nftables/athena.nft` decides
+who may connect at all: root and the cloudflared user to the tunnel port, root (which `tailscaled` runs as) to the
+private one. `athena.service` doesn't start without these rules.
 
 The ingress comes from the local port, never from a header. Every request's `Host` must be in
 `ATHENA_ALLOWED_HOSTS` (blocks DNS rebinding). The result is `ClientContext(ip, ingress, place, userAgent, country)`.
@@ -84,12 +91,16 @@ Host. A passkey made on one hostname does not work on the other, so enrol one on
 
 ### Limits (no lock-out-the-owner bug)
 
-- Wrong-password attempts only throttle by client IP (IPv6 by /64): 10 starts per 15 minutes per IP, and a global
-  cap of 60 per 15 minutes on the TUNNEL ingress. These buckets are in memory.
+- Every try is counted before it is checked, so many at the same moment get no more tries than one after the other.
+- Wrong-password attempts only throttle by client IP (IPv6 by /64, tailnet addresses one by one): 10 starts per 15
+  minutes per IP, and a global cap of 60 per 15 minutes on the TUNNEL ingress. These buckets are in memory.
 - Right password, wrong factor: counts toward the account block, and the phone gets "someone has your password".
   5 of them in an hour block sign-in for 1 hour **on that ingress only**, so an attacker on the internet can't lock the
   owner out over Tailscale. While blocked, answers stay the generic 401 (no oracle); the phone alert says how to clear
   it (`athena-admin user unblock`). Blocks are stored in SQLite.
+- Changing the password or the master password asks for the old one, and gets 5 tries an hour as well.
+- The request limits in front of the routes count per session, or per IP (as above) before sign-in, in a table of fixed
+  size, so made-up addresses can't fill the memory.
 - Argon2id: one permit per ingress, at most 4 waiting, 10 s wait, then `503 busy`. A flood on the tunnel can't stop
   a sign-in over Tailscale.
 
@@ -97,17 +108,17 @@ Host. A passkey made on one hostname does not work on the other, so enrol one on
 
 - Token: 32 random bytes in `__Host-athena_sid` (`HttpOnly; Secure; SameSite=Strict; Path=/`). Only its SHA-256 is
   stored. A session is bound to the ingress it was made on and the browser family (for example "Chrome on Windows")
-  and, on the tunnel, the country (`CF-IPCountry`). A request that doesn't match revokes the session, raises a
-  critical alert and notifies the phone (a stolen cookie replayed elsewhere).
+  and, on the tunnel, the country (`CF-IPCountry`; a missing one doesn't match either). A request that doesn't match
+  revokes the session, raises a critical alert and notifies the phone (a stolen cookie replayed elsewhere).
 - Lifetimes: TUNNEL 1 h idle and 12 h absolute; PRIVATE 12 h idle and 7 days absolute. Only user actions count as
   activity: unsafe methods, and reads sent with `X-Athena-Interactive: 1`. Background polling does not keep a
   session alive.
-- CSRF: three layers. `SameSite=Strict`; every unsafe `/api/` request needs an allowed `Origin` and must not be
-  `Sec-Fetch-Site: cross-site`; signed-in unsafe requests need `X-CSRF-Token` equal to the session's token
+- CSRF: three layers. `SameSite=Strict`; every unsafe request, whatever its path, needs an allowed `Origin` and must
+  not be `Sec-Fetch-Site: cross-site`; signed-in unsafe requests need `X-CSRF-Token` equal to the session's token
   (constant-time). `GET /api/session` returns the token, so it survives a page reload.
 - Step-up: `POST /api/auth/step-up {totp | passkey}` marks the session elevated for 5 minutes. The master password is
   never enough on its own. Under the passkey policies, step-up on the tunnel needs a passkey. 5 failed step-ups revoke
-  the session. Each TOTP time step is usable once across sign-in and step-up.
+  the session, and each is counted before it is checked. Each TOTP time step is usable once across sign-in and step-up.
 - Changing the password, a factor or recovery codes signs out every other session and notifies the phone.
 - A new place (country plus /24 or /48 not seen in 90 days) marks the session flagged and raises the critical
   "Unfamiliar sign-in" alert. Every OUTSIDE sign-in notifies the phone.
@@ -117,32 +128,44 @@ Host. A passkey made on one hostname does not work on the other, so enrol one on
 Lockdown is a server-side switch. A fresh install starts locked.
 
 - On: any session (`POST /api/lockdown`). Off: `POST /api/lockdown/off {masterPassword}`, or the master step at sign-in.
-  5 wrong master passwords count like factor failures.
-- While on: every action answers `423 lockdown`, except Lockdown off, sign out this device, and the kill switch.
-  Reads go through one redactor with an allowlist of fields that stay visible (PC state, Mail MCP state, Pi-hole
-  on/off, SD writable, alert titles, device names and places, site name, theme); every other field is `null` and the
-  response says `lockdown: true`. History answers `423`. The vault key is wiped from memory.
+  5 wrong master passwords count like factor failures. Asking for the master password elsewhere (the kill switch, the
+  crypto settings) checks it without opening the vault.
+- While on: every action answers `423 lockdown`, except Lockdown off, sign out this device, and the kill switch. Reads
+  go through one redactor with an allowlist of fields that stay visible (PC state, Mail MCP state, Pi-hole on/off, SD
+  writable, alert titles, the names and places of signed-in devices, site name, theme); every other field is `null`
+  and the response says `lockdown: true`. History answers `423`. The vault key is wiped from memory.
 
 Kill switch (bible rule 8): `POST /api/killswitch` (allowed in Lockdown) or `athena-admin kill`.
 
-1. A persisted flag (database and a marker file) is set first. While it is set the TUNNEL listener refuses every
-   request, whatever systemd says, and Athena keeps stopping the tunnel unit at start-up and every Watchdog tick.
-2. The tunnel unit and the stream tunnel unit are stopped, then checked with `systemctl is-active`. If one is still
-   up, the response and a critical alert say so.
-3. Lockdown turns on, every TUNNEL session is revoked, the vault key is wiped, the phone is told.
+1. In memory, at once: the TUNNEL listener refuses every request, whatever systemd says, the vault key is wiped, and
+   systemd is told to stop the tunnel unit and the stream tunnel unit.
+2. The flag is saved (database and a marker file). Athena keeps stopping the units at start-up and every few seconds
+   while it is set.
+3. Lockdown turns on, every TUNNEL session is revoked, the phone is told. The units are checked with `systemctl show`.
+   If one is still up, or systemd doesn't know it, the response and a critical alert say so.
 
-Each step runs even if an earlier one failed. Release: `POST /api/killswitch/release {masterPassword}` from an
+Each step runs even if an earlier one failed, and storage gets a few seconds, so a hanging SD card can't hold it up. A
+release counts only once it is saved: one that ran out of time leaves the switch on.
+
+`athena-admin kill` works with wrong settings, another secret key or a broken database: it leaves the marker file,
+which is enough, and stops the units. `athena-ctl kill` tells systemd to stop them before the tool even starts, and
+leaves the file itself if the tool couldn't.
+
+Release: `POST /api/killswitch/release {masterPassword}` from an
 elevated session on the PRIVATE ingress only, or `athena-admin unkill`. The Gmail MCP keeps its own tunnel unit, so
 the kill switch doesn't take mail down. The deploy files also add `ConditionPathExists=!/var/lib/athena/killswitch`
-to the tunnel unit so it stays down across reboots.
+to both tunnel units so they stay down across reboots, and `ConditionPathExists=/var/lib/athena/athena.db`, so that a
+data drive that isn't mounted yet can't hide the marker file.
 
 ## 6. The vault (very sensitive data)
 
 Data the owner keeps here is encrypted with a random 256-bit vault key, which is itself wrapped by a key derived from
-the master password (Argon2id with the login's memory and at least one more pass, its own salt). The vault key exists only in memory: it is unwrapped when
-Lockdown is turned off with the master password, and wiped when Lockdown turns on, on the kill switch and at every
-restart. So a stolen SD card (with the env file) still can't open the vault, and neither can a stolen session while
-Lockdown is on. Items are AES-256-GCM, bound to their row id.
+the master password (Argon2id with the login's memory and at least one more pass, its own salt). The vault key exists
+only in memory: it is unwrapped when Lockdown is turned off with the master password, and wiped when Lockdown turns
+on, on the kill switch and at every restart. It is kept only if Lockdown is surely off. When the Argon2id settings get
+stronger, the key is wrapped again the next time the master password opens it. So a stolen SD card (with the env file)
+still can't open the vault, and neither can a stolen session while Lockdown is on. Items are AES-256-GCM, bound to
+their row id.
 
 `GET /api/vault` (titles), `GET /api/vault/{id}`, `POST /api/vault`, `PUT /api/vault/{id}`, `DELETE /api/vault/{id}`.
 All need an elevated session, are refused in Lockdown, and are audited without their contents. Changing the master
@@ -185,10 +208,13 @@ after their timeout.
 | `sunshine` | Sunshine `serverinfo` (port 47989, XML) and a TCP probe | PC up (Sunshine runs at the login screen as a service), and whether a stream is running (UNVERIFIED unpaired) |
 | `moonlight-web` | moonlight-web-stream page | Whether the browser stream answers |
 | `pihole` | Pi-hole v6 REST API | Blocking on/off (with a timer), 24 h of queries and blocked lookups. One session id reused behind a mutex, re-login only on 401 with backoff (10 s limit), logout on shutdown, results cached 30 s |
-| `ntfy` | ntfy (self-hosted or ntfy.sh with a token) | Phone alerts, with a small in-memory queue that retries for about 10 minutes. Bodies are generic (no IPs or usernames) |
+| `ntfy` | ntfy (self-hosted or ntfy.sh with a token) | Phone alerts, with a small in-memory queue that retries for about 10 minutes. Important alerts go first and are dropped last. A wake is told at most once in 10 minutes. Bodies are generic (no IPs or usernames) |
 | `services` | `systemctl` (polkit rule allows exactly these units and verbs) | Mail MCP start/stop/restart; tunnel units for the kill switch and the stream |
 | `system` | `/proc`, `/sys`, `vcgencmd`, `journalctl -k` | Pi CPU temperature and load, memory, disk, throttling and under-voltage, power estimate, SD writes, SD errors, clock sync |
 | `heartbeat` | Optional dead-man URL (for example healthchecks.io) | A ping every 5 minutes, so the owner hears when the Pi itself is down |
+
+LibreHardwareMonitor and Sunshine only speak plain HTTP, so anyone on the home network could read that password or fake
+the answers. Use the PC's Tailscale address. `check-config` and the start-up log point out any other.
 
 PC state machine (issue 10): `asleep → waking` on wake; `waking → awake` when Sunshine or LHM answers; `waking →
 asleep` plus the alert "The PC didn't wake" after 180 s; `awake → asleep` after 3 failed probes 30 s apart. Watts:
@@ -218,11 +244,12 @@ Router traffic (the "Coming in" line) needs the router, and the bible's no-UPnP 
 Rules run every 30 s, each in its own try with a timeout. A live condition must hold for 2 ticks before it alerts.
 Live alerts (Pi-hole paused or down, Mail MCP stopped, Pi hot or throttled or under-voltage, disk 85 % full, SD worn
 or read-only, LHM down while the PC is up, clock not synced, a connector down, no backup for 48 h when backups are set
-up, the kill switch engaged but the tunnel still up) resolve themselves and can't be dismissed. Event alerts
-(unfamiliar sign-in, password used with a wrong factor, sign-in blocked, session replay, crypto downgraded, the PC
-didn't wake, a stream started without a launch) stay until dismissed (at most 500, the oldest go first). Closed alerts are deleted after 90 days. New critical alerts, wakes, OUTSIDE sign-ins
-and stream starts go to the phone. Disk and database failures are checked in memory and sent to the phone directly,
-so they still arrive when the database can't be written.
+up, the kill switch engaged but the tunnel still up, the PC not checked for 5 minutes) resolve themselves and can't be
+dismissed. Event alerts (unfamiliar sign-in, password used with a wrong factor, sign-in blocked, session replay,
+crypto downgraded, the PC didn't wake, a stream started without a launch) stay until dismissed (at most 500, the
+oldest go first). Closed alerts are deleted after 90 days. New critical alerts, wakes, OUTSIDE sign-ins and stream
+starts go to the phone. Disk and database failures are checked in memory and sent to the phone directly, so they still
+arrive when the database can't be written.
 
 ## 11. Remote desktop (issue 25 gate)
 
@@ -240,12 +267,13 @@ and opens nothing unless Access answers with the redirect to the owner's team si
 4. The session is elevated with a second factor (not the master password), and Lockdown and the kill switch are off.
 5. The phone notifier is set up and accepted the "remote desktop started" alert (a 2xx) before the URL is returned.
 
-Launch wakes the PC if needed, starts the stream tunnel unit, records the start and returns the stream URL.
-`POST /api/remote/stop`, Lockdown on, the kill switch and 10 minutes without a running stream stop the tunnel unit.
-Watchdog polls Sunshine: every detected stream start notifies the phone, and a start with no launch in the 2 minutes
-before is a critical alert. Over Tailscale the stream is reachable without Athena (Tailscale ACLs decide), and the
-status endpoint says so. Athena does not proxy the video. moonlight-web-stream keeps its own login, and a Windows
-firewall rule allows its port only from the Pi and the tailnet.
+Launch wakes the PC if needed, starts the stream tunnel unit, records the start and returns the stream URL. `POST
+/api/remote/stop`, Lockdown on, the kill switch and 10 minutes without a running stream stop the tunnel unit, and so
+does the end of its 4 hours (`ATHENA_REMOTE_MAX_HOURS`), whatever the PC says about a stream. Watchdog polls Sunshine:
+every detected stream start notifies the phone, and a start with no launch in the 2 minutes before is a critical
+alert. Over Tailscale the stream is reachable without Athena (Tailscale ACLs decide), and the status endpoint says so.
+Athena does not proxy the video. moonlight-web-stream keeps its own login, and a Windows firewall rule allows its port
+only from the Pi and the tailnet.
 
 ## 12. Audit log
 
@@ -269,16 +297,23 @@ Format v1: a header (magic, version, KEM id, recipient key id, ephemeral X25519 
 anchor) used as AAD; key = HKDF-SHA-256 over both shared secrets, the ciphertexts and both public keys (the X-Wing
 style combiner); body = AES-256-GCM in 64 KiB chunks with counter nonces and a final-chunk flag (so truncation and
 reordering are caught); trailer = the Pi's hybrid signature over the header and the ciphertext digest.
+**A backup alone is not enough to restore Athena.** `ATHENA_SECRET_KEY` isn't in it, and without that key nobody can
+sign in and the vault can't be opened. Keep a copy of the key file off the Pi. The database holds a check value of the
+key, and Athena refuses to run with another one. After restoring an older backup, sign everyone out
+(`athena-admin user sign-out`) and make new recovery codes: sign-outs and used codes since then are undone.
+
 `athena-admin backup decrypt` checks the signature and the floor before writing anything, and gives the
 file its real name only after every chunk was authentic. Only `--signer` proves who made it. The signer changes with
-`crypto.signature`. Watchdog warns
-when the newest backup is older than 48 hours.
+`crypto.signature`. Watchdog warns when the newest backup is older than 48 hours. A lock file in the data directory
+keeps two backups apart.
 
 ## 14. HTTP hardening
 
-- Headers on every response: CSP (scripts by SHA-256 hash, computed at start-up from the served HTML; `frame-src`
-  only lists the stream origin when remote desktop is on), `frame-ancestors 'none'`, `nosniff`, `no-referrer`,
-  `Permissions-Policy`, COOP and CORP `same-origin`, HSTS. `Cache-Control: no-store` on the API.
+- Headers on every response: CSP (scripts by SHA-256 hash, computed at start-up from the served HTML; `frame-src` only
+  lists the stream origin when remote desktop is on), `frame-ancestors 'none'`, `nosniff`, `no-referrer`,
+  `Permissions-Policy`, COOP and CORP `same-origin`, HSTS. `Cache-Control: no-store` on everything that isn't a public
+  file.
+- A request that isn't complete after 3 minutes is ended.
 - Bodies over 16 KiB are refused; chunked unsafe requests too. JSON is strict (unknown fields refused).
 - Errors are `{"error": {"code", "message", "requestId"}}`. A database that can't be written gives
   `503 storage_unavailable` (fail closed). Stack traces stay in the log.
@@ -288,8 +323,10 @@ when the newest backup is older than 48 hours.
 
 ## 15. Secrets and the database file
 
-Secrets come from systemd credentials (`LoadCredential=`, read from `$CREDENTIALS_DIRECTORY`) or the environment.
-The repository holds only `deploy/athena.env.example` with placeholders, and start-up refuses the placeholder values,
+Secrets come from systemd credentials (the whole folder `/etc/athena/credentials` with one `LoadCredential=`, read
+from `$CREDENTIALS_DIRECTORY`) or the environment. The services and `athena-ctl` load the same folder, and
+`athena-admin` does without the connectors' passwords. None of them may be swapped out (`MemorySwapMax=0`). The
+repository holds only `deploy/athena.env.example` with placeholders, and start-up refuses the placeholder values,
 short keys and non-random keys. `ATHENA_SECRET_KEY` is the root key: HKDF derives the peppers and the at-rest key.
 Child processes never inherit the environment. The data directory is 0700 and files are created 0600.
 
@@ -322,7 +359,8 @@ is on; "Elevated" needs a fresh step-up.
 | `GET /api/session` | session | user, csrfToken, siteName, theme, lockdown, killSwitch, factors, elevatedUntil, remoteEnabled |
 | `POST /api/auth/step-up` | session | TOTP or passkey; `POST /api/auth/step-up/passkey/options` first for a passkey |
 | `GET /api/state` | session | the polled dashboard state (redacted in Lockdown) |
-| `GET /api/sessions` | session | device list |
+| `GET /api/sessions` | session | device list (names and places only in Lockdown) |
+| `GET /api/account` | session, elevated, not in Lockdown | factors and recovery codes left |
 | `DELETE /api/sessions/{id}`, `POST /api/sessions/sign-out-others` | session, CSRF, not in Lockdown | own sessions only |
 | `POST /api/lockdown` | session, CSRF | turn on |
 | `POST /api/lockdown/off` | session, CSRF | `{masterPassword}`, unlocks the vault key |

@@ -1,6 +1,7 @@
 <!-- The server logs to standard output, which systemd puts in the journal. Line breaks are replaced, also in stack traces, so nothing can fake a log line. -->
 <configuration>
     <appender name="OUT" class="ch.qos.logback.core.ConsoleAppender">
+        <filter class="com.athena.server.util.QuietTimeouts"/>
         <encoder>
             <pattern>%d{HH:mm:ss.SSS} %-5level %logger{0} [%X{requestId:-}] %replace(%msg %ex){'[\r\n]+\s*', ' | '}%nopex%n</pattern>
         </encoder>
