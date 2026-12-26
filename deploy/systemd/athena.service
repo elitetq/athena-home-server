@@ -2,10 +2,8 @@
 [Unit]
 Description=Athena home server
 Documentation=file:/opt/athena/docs/DESIGN.md
-After=network-online.target time-sync.target athena-firewall.service
+After=network-online.target time-sync.target nftables.service
 Wants=network-online.target
-# Without these rules other programs on the Pi could pose as the owner's own device, so Athena doesn't start.
-Requires=athena-firewall.service
 StartLimitIntervalSec=300
 StartLimitBurst=5
 
@@ -19,6 +17,9 @@ EnvironmentFile=/etc/athena/athena.env
 # Secrets are files only root can read. systemd hands copies of the whole folder to this service in memory that is never
 # swapped out, so they are never in the process environment.
 LoadCredential=athena:/etc/athena/credentials
+# Who may connect to Athena's ports. Loaded as root at every start. Without these rules other programs on the Pi could pose
+# as the owner's own device, so Athena doesn't start if this fails.
+ExecStartPre=+/usr/sbin/nft -f /etc/athena/athena.nft
 ExecStart=/opt/athena/bin/athena
 # The JVM exits with 143 on a normal stop.
 SuccessExitStatus=143
@@ -36,7 +37,9 @@ UMask=0077
 
 # Memory: 512 MB heap plus the JVM's own use. The kernel kills Athena before it can starve the Pi.
 MemoryMax=900M
-# The vault key and passwords must never reach swap on the SD card.
+# The vault key and passwords must never reach swap on the SD card. Raspberry Pi OS turns the kernel's memory controller
+# off, and then neither line does anything: add cgroup_enable=memory to the end of the one line in
+# /boot/firmware/cmdline.txt and restart the Pi. Watchdog says so if it is still needed.
 MemorySwapMax=0
 TasksMax=200
 OOMPolicy=stop

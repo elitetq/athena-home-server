@@ -1,5 +1,6 @@
 package com.athena.server.metrics
 
+import com.athena.server.connectors.HostProtection
 import com.athena.server.models.Actor
 import com.athena.server.repository.Database
 import com.athena.server.repository.update
@@ -90,6 +91,8 @@ class FakeWorld(clock: Clock) {
     var failBackup = false
     var killSwitch = false
     var tunnelUp = false
+    var portsOpen: Boolean? = false
+    var swaps: Boolean? = false
 
     val monitors = Monitors(
         pc, pi, pihole,
@@ -106,6 +109,10 @@ class FakeWorld(clock: Clock) {
         killSwitch = object : KillSwitchStatus {
             override val engaged get() = killSwitch
             override val tunnelStillUp get() = tunnelUp
+        },
+        host = object : HostProtection {
+            override suspend fun portsOpen() = portsOpen
+            override suspend fun swapsToDisk() = swaps
         },
     )
 

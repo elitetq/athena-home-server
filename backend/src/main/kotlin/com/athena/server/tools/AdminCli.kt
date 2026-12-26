@@ -28,8 +28,10 @@ import com.athena.server.services.Notification
 import com.athena.server.services.Notifier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import java.nio.file.Files
@@ -37,8 +39,14 @@ import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermissions
 import java.time.Clock
 import java.time.Instant
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+import kotlin.concurrent.thread
 import kotlin.system.exitProcess
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 fun main(args: Array<String>) {
@@ -82,6 +90,8 @@ class AdminCli(
     private val terminal: Terminal,
     private val clock: Clock = Clock.systemUTC(),
     private val emergencyConfig: () -> EmergencyConfig = ConfigLoader::emergency,
+    /** Longest `kill` waits for the settings and the database, which can hang with a dying SD card. */
+    private val killWait: Duration = 10.seconds,
     /** Given true for everything but `check-config`, which must see what the server would see. */
     private val loadConfig: (forAdmin: Boolean) -> AppConfig = ConfigLoader::fromEnvironment,
 ) {
@@ -257,9 +267,11 @@ class AdminCli(
 
     private suspend fun kill(): Int {
         val core = try {
-            val config = loadConfig(true)
-            checkOwner(config)
-            Core(config, Database.open(config.databasePath, create = false), clock, ::WaitingNotifier)
+            within(killWait) {
+                val config = loadConfig(true)
+                checkOwner(config)
+                Core(config, Database.open(config.databasePath, create = false), clock, ::WaitingNotifier)
+            }
         } catch (e: Exception) {
             return killWithoutDatabase(e)
         }
@@ -272,23 +284,50 @@ class AdminCli(
     }
 
     /** Wrong settings or a broken database must not keep the tunnel open. The file alone keeps it down, also after a restart. */
-    private suspend fun killWithoutDatabase(reason: Exception): Int {
+    private suspend fun killWithoutDatabase(reason: Exception): Int = coroutineScope {
         val config = emergencyConfig()
-        val file = config.dataDir.resolve(Core.KILL_SWITCH_FILE)
-        val saved = Files.exists(file) || runCatching {
-            Files.createFile(file, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))
-        }.isSuccess
         val systemd = Systemctl(config.systemctl, ProcessRunner())
-        val up = config.tunnelUnits.filter {
-            systemd.stop(it)
-            systemd.stateOf(it) != UnitState.STOPPED
+        // At the same time: the file can hang with the SD card, and stopping a tunnel can take 30 s.
+        val stops = config.tunnelUnits.map { unit ->
+            async(Dispatchers.IO) {
+                systemd.stop(unit)
+                unit.takeIf { systemd.stateOf(it) != UnitState.STOPPED }
+            }
         }
-        terminal.complain(if (reason is ConfigException) reason.message.orEmpty() else "The database can't be opened.")
+        val file = config.dataDir.resolve(Core.KILL_SWITCH_FILE)
+        val saved = runCatching {
+            within(killWait) {
+                if (!Files.exists(file)) Files.createFile(file, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))
+            }
+        }.isSuccess
+        val up = stops.awaitAll().filterNotNull()
+        terminal.complain(when (reason) {
+            is ConfigException -> reason.message.orEmpty()
+            is TimeoutException -> "The SD card doesn't answer."
+            else -> "The database can't be opened."
+        })
         terminal.complain("So only the tunnel was closed. Lockdown and the sessions weren't touched.")
         if (config.tunnelUnits.isEmpty()) terminal.complain("ATHENA_TUNNEL_UNIT isn't set, so no tunnel was stopped. Stop it with systemctl.")
         if (!saved) terminal.complain("The kill switch couldn't be saved. A restart would open the tunnel again.")
         up.forEach { terminal.complain("$it may still be running. Stop it with systemctl.") }
-        return 1
+        1
+    }
+
+    /** Runs [work] on a thread of its own, which is left behind if it takes too long: a read that hangs can't be stopped. */
+    private fun <T> within(limit: Duration, work: () -> T): T {
+        val result = CompletableFuture<T>()
+        thread(isDaemon = true, name = "kill") {
+            try {
+                result.complete(work())
+            } catch (e: Throwable) {
+                result.completeExceptionally(e)
+            }
+        }
+        return try {
+            result.get(limit.inWholeMilliseconds, TimeUnit.MILLISECONDS)
+        } catch (e: ExecutionException) {
+            throw e.cause as? Exception ?: e
+        }
     }
 
     private suspend fun unkill(core: Core): Int {

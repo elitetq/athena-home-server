@@ -3,6 +3,7 @@ package com.athena.server.plugins
 import com.athena.server.auth.SignInLimits
 import com.athena.server.crypto.Hashes
 import com.athena.server.crypto.Rand
+import com.athena.server.models.ClientContext
 import com.athena.server.models.UserPrincipal
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
@@ -86,10 +87,14 @@ object RateLimits {
     /**
      * Who a request counts for: the session once signed in, before that the client's IP that RequestContext worked out
      * (IPv6 by /64). Ktor remembers every key until its limit refills, so there is a fixed number of them: a flood of
-     * addresses can't fill the memory. Nobody outside can tell which addresses share one.
+     * addresses can't fill the memory. Nobody outside can tell which addresses share one. Sessions and each way in have
+     * their own, so nobody on the internet can use up the owner's limit over Tailscale.
      */
-    internal fun slot(who: String): Long =
-        ByteBuffer.wrap(Hashes.hmacSha256(slotKey, who.toByteArray(Charsets.UTF_8))).getLong().mod(SLOTS)
+    internal fun slot(session: String?, client: ClientContext): Long {
+        val kind = if (session != null) 0 else 1 + client.ingress.ordinal
+        val who = session ?: SignInLimits.ipKey(client.ip)
+        return kind * SLOTS + ByteBuffer.wrap(Hashes.hmacSha256(slotKey, who.toByteArray(Charsets.UTF_8))).getLong().mod(SLOTS)
+    }
 }
 
 fun Application.configureRateLimits() {
@@ -105,7 +110,7 @@ fun Application.configureRateLimits() {
 
 private fun RateLimitConfig.limit(name: RateLimitName, requests: Int, per: Duration) = register(name) {
     rateLimiter(limit = requests, refillPeriod = per)
-    requestKey { call -> RateLimits.slot(call.principal<UserPrincipal>()?.let { "session:${it.sessionId}" } ?: SignInLimits.ipKey(call.client.ip)) }
+    requestKey { call -> RateLimits.slot(call.principal<UserPrincipal>()?.sessionId, call.client) }
 }
 
 /**

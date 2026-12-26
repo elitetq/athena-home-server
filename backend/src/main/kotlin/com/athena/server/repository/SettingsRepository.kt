@@ -63,6 +63,17 @@ class SettingsRepository(private val db: Database, private val clock: Clock) {
         }
     }
 
+    /** Writes [value] unless there is one already, also from another process, and returns what is stored now. */
+    suspend fun putIfMissing(key: String, value: String): String = withContext(NonCancellable) {
+        changing.withLock {
+            val stored = db.tx { c ->
+                c.update("INSERT INTO settings(key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO NOTHING", key, value, clock.millis())
+                c.queryOne("SELECT value FROM settings WHERE key = ?", key) { it.getString(1) }!!
+            }
+            stored.also { cache[key] = it }
+        }
+    }
+
     /** Reads every setting from the database again, for changes made by another process. Settings are never deleted. */
     suspend fun refresh() = changing.withLock { load() }
 

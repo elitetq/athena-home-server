@@ -68,6 +68,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -125,7 +126,9 @@ internal class AuthStack(env: Map<String, String?> = emptyMap()) : AutoCloseable
     val vaultKeys = VaultKeyHolder().also { v -> lockdown.onLock { v.wipeAll() } }
     val passkeys = config.auth.webAuthn?.let { PasskeyService(db, clock, it, users) }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val master = MasterPasswordService(users, masterKey, limits, lockdown, vaultKeys, audit)
+    /** Runs after the master password was checked, before anything opens. True means the kill switch is on. */
+    var duringMasterCheck: () -> Boolean = { false }
+    private val master = MasterPasswordService(users, masterKey, limits, lockdown, vaultKeys, audit) { duringMasterCheck() }
     private val login = LoginService(
         db, clock, config.auth, users, hasher, master, totp, recovery, passkeys, sessions, limits,
         PreAuthStore(clock, config.auth.preAuthLifetime), lockdown, audit, alerts, notifier, scope, failureTime = Duration.ZERO,
@@ -418,6 +421,24 @@ class AuthRoutesTest {
         assertTrue(AuditType.MASTER_FAILED in stack.audit.types())
         assertEquals(200, post("/lockdown/off", """{"masterPassword":"${AuthStack.MASTER}"}""").status)
         assertFalse(stack.lockdown.isOn())
+        assertTrue(stack.vaultKeys.isUnlocked(owner.user.id))
+    }
+
+    @Test
+    fun `Lockdown or the kill switch pressed during a master password check wins`() = stack.run {
+        val owner = stack.createUser()
+        stack.unlock()
+        val outside = another(tunnel).signIn(owner)
+        outside.post("/lockdown")
+        val right = """{"masterPassword":"${AuthStack.MASTER}"}"""
+        stack.duringMasterCheck = { runBlocking { stack.lockdown.turnOn(Actor.SYSTEM, "button") }; false }
+        assertEquals("lockdown", outside.post("/lockdown/off", right).error)
+        stack.duringMasterCheck = { true }
+        assertEquals("lockdown", outside.post("/lockdown/off", right).error)
+        assertTrue(stack.lockdown.isOn())
+        assertFalse(stack.vaultKeys.isUnlocked(owner.user.id))
+        stack.duringMasterCheck = { false }
+        assertEquals(200, outside.post("/lockdown/off", right).status)
         assertTrue(stack.vaultKeys.isUnlocked(owner.user.id))
     }
 

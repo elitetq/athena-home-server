@@ -203,6 +203,17 @@ class WatchdogTest {
     }
 
     @Test
+    fun `protection that is missing around Athena is reported, not knowing isn't`() = runBlocking<Unit> {
+        world.portsOpen = null
+        world.swaps = null
+        assertEquals(emptySet(), settled())
+        world.portsOpen = true
+        world.swaps = true
+        assertEquals(setOf("ports_open", "keys_in_swap"), settled())
+        assertEquals("Athena's firewall rules are gone", notifier.sent.single().title)
+    }
+
+    @Test
     fun `a check of the PC that hangs is reported`() = runBlocking<Unit> {
         world.pc.stale = true
         assertEquals(emptySet(), settled(), "just started")

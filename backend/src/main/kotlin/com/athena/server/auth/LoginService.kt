@@ -103,7 +103,7 @@ class LoginService(
         // Looked up for real names too, so both take the same steps.
         val decoy = decoyFor(username)
         val factors = (user ?: decoy)?.let { factorsFor(it, client, rpId) } ?: listOf(Factor.TOTP)
-        val entry = PreAuthStore.PreAuth(user?.id, ok, client.ingress, client.ip, clock.millis())
+        val entry = PreAuthStore.PreAuth(user?.id, user?.passwordHash?.takeIf { ok }, client.ingress, client.ip, clock.millis())
         if (ok && check.needsRehash) {
             // Only a new hash is kept until the sign-in finishes, never the password itself.
             // It waits in this visitor's lane: the start-up check only leaves room in memory for one hash per lane.
@@ -125,7 +125,7 @@ class LoginService(
         val allowed = user != null && factor in factorsFor(user, client, passkeys?.rpIdFor(client.host))
         // Only checked after a right password: checking uses up a recovery code or a TOTP step, and a stranger who
         // guesses at the password must not be able to do that. The fixed failure time below hides the difference.
-        val tried = if (user == null || !entry.passwordOk) null else {
+        val tried = if (user == null || !entry.isFor(user)) null else {
             limits.attempt(user.id, client, FailureKind.SECOND_FACTOR) {
                 Unit.takeIf { allowed && checkFactor(user, factor, value, entry, client) }
             }
@@ -160,7 +160,7 @@ class LoginService(
         val entry = preAuth.get(token, client) ?: throw Errors.signInFailed()
         if (entry.stage != PreAuthStore.Stage.MASTER || !entry.passwordOk) throw Errors.signInFailed()
         if (!preAuth.attempt(token!!, entry)) throw Errors.signInFailed()
-        val user = entry.userId?.let { users.byId(it) } ?: throw Errors.signInFailed()
+        val user = entry.userId?.let { users.byId(it) }?.takeIf { entry.isFor(it) } ?: throw Errors.signInFailed()
         val principal = Actor(user.id, null, client.ip, client.ingress)
         if (!master.liftLockdown(user, principal, client, masterPassword, "sign-in")) throw Errors.signInFailed()
         preAuth.remove(token)
@@ -213,7 +213,12 @@ class LoginService(
             Factor.MASTER -> false
         }
 
+    /** False if the password was wrong, or was changed since: a sign-in that began with the old one must not finish. */
+    private fun PreAuthStore.PreAuth.isFor(user: User) = passwordOk && user.passwordHash == verifiedHash
+
     private suspend fun finish(user: User, entry: PreAuthStore.PreAuth, client: ClientContext): SessionService.Created {
+        // Again, because checking the master password takes a while.
+        if (users.byId(user.id)?.let { entry.isFor(it) } != true) throw Errors.signInFailed()
         limits.clearFailures(user.id, client.ingress)
         val unfamiliar = client.place == Place.OUTSIDE && isNewPlace(user.id, client)
         val created = sessions.create(user, client, flagged = unfamiliar)

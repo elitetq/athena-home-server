@@ -43,7 +43,7 @@ The bible forbids port forwarding. Both listeners bind to loopback only (start-u
 Both ports are below 1024, and start-up refuses higher ones: any program on the Pi could take those while Athena is
 down and collect passwords there. Athena believes what comes in on the ports, so `deploy/nftables/athena.nft` decides
 who may connect at all: root and the cloudflared user to the tunnel port, root (which `tailscaled` runs as) to the
-private one. `athena.service` doesn't start without these rules.
+private one. `athena.service` loads these rules at every start and doesn't start without them. Watchdog keeps trying the ports itself, because reloading other firewall rules can take these away.
 
 The ingress comes from the local port, never from a header. Every request's `Host` must be in
 `ATHENA_ALLOWED_HOSTS` (blocks DNS rebinding). The result is `ClientContext(ip, ingress, place, userAgent, country)`.
@@ -99,8 +99,7 @@ Host. A passkey made on one hostname does not work on the other, so enrol one on
   owner out over Tailscale. While blocked, answers stay the generic 401 (no oracle); the phone alert says how to clear
   it (`athena-admin user unblock`). Blocks are stored in SQLite.
 - Changing the password or the master password asks for the old one, and gets 5 tries an hour as well.
-- The request limits in front of the routes count per session, or per IP (as above) before sign-in, in a table of fixed
-  size, so made-up addresses can't fill the memory.
+- The request limits in front of the routes count per session, or per IP (as above) before sign-in, in a table of fixed size, so made-up addresses can't fill the memory. Sessions and the two ways in have their own parts of it.
 - Argon2id: one permit per ingress, at most 4 waiting, 10 s wait, then `503 busy`. A flood on the tunnel can't stop
   a sign-in over Tailscale.
 
@@ -145,7 +144,7 @@ Kill switch (bible rule 8): `POST /api/killswitch` (allowed in Lockdown) or `ath
    If one is still up, or systemd doesn't know it, the response and a critical alert say so.
 
 Each step runs even if an earlier one failed, and storage gets a few seconds, so a hanging SD card can't hold it up. A
-release counts only once it is saved: one that ran out of time leaves the switch on.
+release counts only once it is saved: one that ran out of time, or during which the switch is pressed again, leaves the switch on.
 
 `athena-admin kill` works with wrong settings, another secret key or a broken database: it leaves the marker file,
 which is enough, and stops the units. `athena-ctl kill` tells systemd to stop them before the tool even starts, and
@@ -162,7 +161,7 @@ data drive that isn't mounted yet can't hide the marker file.
 Data the owner keeps here is encrypted with a random 256-bit vault key, which is itself wrapped by a key derived from
 the master password (Argon2id with the login's memory and at least one more pass, its own salt). The vault key exists
 only in memory: it is unwrapped when Lockdown is turned off with the master password, and wiped when Lockdown turns
-on, on the kill switch and at every restart. It is kept only if Lockdown is surely off. When the Argon2id settings get
+on, on the kill switch and at every restart. It is kept only if Lockdown is surely off, and a password check that was still running when Lockdown was turned on can't undo it. When the Argon2id settings get
 stronger, the key is wrapped again the next time the master password opens it. So a stolen SD card (with the env file)
 still can't open the vault, and neither can a stolen session while Lockdown is on. Items are AES-256-GCM, bound to
 their row id.
@@ -244,7 +243,7 @@ Router traffic (the "Coming in" line) needs the router, and the bible's no-UPnP 
 Rules run every 30 s, each in its own try with a timeout. A live condition must hold for 2 ticks before it alerts.
 Live alerts (Pi-hole paused or down, Mail MCP stopped, Pi hot or throttled or under-voltage, disk 85 % full, SD worn
 or read-only, LHM down while the PC is up, clock not synced, a connector down, no backup for 48 h when backups are set
-up, the kill switch engaged but the tunnel still up, the PC not checked for 5 minutes) resolve themselves and can't be
+up, the kill switch engaged but the tunnel still up, the PC not checked for 5 minutes, the firewall rules gone, keys that could be swapped out) resolve themselves and can't be
 dismissed. Event alerts (unfamiliar sign-in, password used with a wrong factor, sign-in blocked, session replay,
 crypto downgraded, the PC didn't wake, a stream started without a launch) stay until dismissed (at most 500, the
 oldest go first). Closed alerts are deleted after 90 days. New critical alerts, wakes, OUTSIDE sign-ins and stream
@@ -325,7 +324,7 @@ keeps two backups apart.
 
 Secrets come from systemd credentials (the whole folder `/etc/athena/credentials` with one `LoadCredential=`, read
 from `$CREDENTIALS_DIRECTORY`) or the environment. The services and `athena-ctl` load the same folder, and
-`athena-admin` does without the connectors' passwords. None of them may be swapped out (`MemorySwapMax=0`). The
+`athena-admin` does without the connectors' passwords. None of them may be swapped out (`MemorySwapMax=0`, which needs the kernel's memory controller; Watchdog says so if memory can still reach a disk). The
 repository holds only `deploy/athena.env.example` with placeholders, and start-up refuses the placeholder values,
 short keys and non-random keys. `ATHENA_SECRET_KEY` is the root key: HKDF derives the peppers and the at-rest key.
 Child processes never inherit the environment. The data directory is 0700 and files are created 0600.

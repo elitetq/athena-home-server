@@ -21,12 +21,14 @@ class PreAuthStore(private val clock: Clock, private val lifetime: Duration) {
     class PreAuth(
         /** Null when the username doesn't exist. */
         val userId: Long?,
-        /** False when the password was wrong. The client is never told. */
-        val passwordOk: Boolean,
+        /** The stored hash that the password was right for, or null when it was wrong. The client is never told. */
+        val verifiedHash: String?,
         val ingress: Ingress,
         val ip: String,
         val createdAt: Long,
     ) {
+        val passwordOk: Boolean get() = verifiedHash != null
+
         /** A stronger hash of the right password, made when the stored one is weaker than today's settings. */
         @Volatile var pendingHash: kotlinx.coroutines.Deferred<String>? = null
         @Volatile var stage: Stage = Stage.SECOND_FACTOR

@@ -132,6 +132,24 @@ class AuthTest {
     }
 
     @Test
+    fun `a sign-in from before a password change doesn't finish after it`(): Unit = runBlocking {
+        val (user, secret) = owner()
+        val waiting = login.start("owner", PASSWORD, tailnet)
+        login.secondFactor(waiting.preAuthToken, Factor.TOTP, code(secret), tailnet)
+        lockdown.turnOffVerified(com.athena.server.models.Actor.SYSTEM)
+        val started = login.start("owner", PASSWORD, tailnet)
+        val new = hasher.hash("a brand new password", null)
+        assertEquals(1, users.replaceHash(user.id, users.byId(user.id)!!.passwordHash, new))
+        clock.advance(kotlin.time.Duration.parse("30s"))
+        assertEquals("sign_in_failed", assertFailsWith<ApiException> { login.secondFactor(started.preAuthToken, Factor.TOTP, code(secret), tailnet) }.code)
+        assertEquals("sign_in_failed", assertFailsWith<ApiException> { login.master(waiting.preAuthToken, MASTER, tailnet) }.code)
+        assertFalse(vault.isUnlocked(user.id))
+        val again = login.start("owner", "a brand new password", tailnet)
+        assertIs<LoginService.Outcome.SignedIn>(login.secondFactor(again.preAuthToken, Factor.TOTP, code(secret), tailnet))
+        assertEquals(new, users.byId(user.id)!!.passwordHash)
+    }
+
+    @Test
     fun `a TOTP code can't be used twice`(): Unit = runBlocking {
         val (_, secret) = owner()
         lockdown.turnOffVerified(com.athena.server.models.Actor.SYSTEM)

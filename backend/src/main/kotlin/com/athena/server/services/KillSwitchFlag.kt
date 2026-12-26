@@ -28,9 +28,27 @@ class KillSwitchFlag(private val settings: SettingsRepository, private val marke
     @Synchronized
     fun close(): Boolean = !engaged.also { engaged = true }
 
-    /** Forgets the switch in memory. Only for when the file and the row are both known to be gone. */
-    fun forget() {
+    /** Someone presses the switch: [close], and a release that is on its way must notice. */
+    @Synchronized
+    fun press(): Boolean {
+        presses++
+        return close()
+    }
+
+    /** How often it was pressed. See [forget]. */
+    @Volatile
+    var presses: Long = 0
+        private set
+
+    /**
+     * Forgets the switch in memory. Only for when the file and the row are both known to be gone. False, and nothing is
+     * forgotten, if it was pressed again since [asOf].
+     */
+    @Synchronized
+    fun forget(asOf: Long): Boolean {
+        if (presses != asOf) return false
         engaged = false
+        return true
     }
 
     /** Writes the marker file, then the database row. Either half alone survives a restart, so one failing doesn't stop the other. */

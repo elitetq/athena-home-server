@@ -52,6 +52,20 @@ class LockdownServiceTest {
     }
 
     @Test
+    fun `a password check from before Lockdown was turned on can't turn it off`(): Unit = runBlocking {
+        val server = process()
+        val before = server.timesTurnedOn
+        server.turnOn(Actor.SYSTEM, "button")
+        var kept = 0
+        assertEquals("lockdown", assertFailsWith<ApiException> { server.turnOffVerified(Actor.SYSTEM, before) { kept++ } }.code)
+        assertTrue(server.isOn())
+        assertEquals(0, kept)
+        server.turnOffVerified(Actor.SYSTEM, server.timesTurnedOn) { kept++ }
+        assertFalse(server.isOn())
+        assertEquals(1, kept)
+    }
+
+    @Test
     fun `a hanging SD card doesn't keep the memory from being wiped`(): Unit = runBlocking {
         val server = process()
         server.turnOffVerified(Actor.SYSTEM)

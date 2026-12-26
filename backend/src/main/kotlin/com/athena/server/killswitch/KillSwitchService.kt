@@ -110,7 +110,7 @@ class KillSwitchService(
      */
     suspend fun engage(actor: Actor, source: String): Engaged = withContext(NonCancellable) {
         // From memory and before waiting for anything: the listener closes, the vault key goes, the tunnels are told to stop.
-        closeFlag()
+        if (flag.press()) news.set(true)
         vaultKeys.wipeAll()
         val shared = !running.tryLock()
         val stopping = if (shared) emptyList() else stopUnits()
@@ -134,18 +134,26 @@ class KillSwitchService(
 
     /** True if it could be saved. */
     private suspend fun turnOn(): Boolean = flagLock.withLock {
+        // Released by another process, and not noticed yet: then this is a new press, not the old one once more.
+        val gone = stored("looking whether it was released") { releasedElsewhere(rowState(), fileState()) }
+        if (gone == true) {
+            news.set(true)
+            last = null
+        }
         closeFlag()
         save()
     }
 
     /**
      * Turns the kill switch off and starts the tunnel again. Lockdown stays on. Call only after the master password
-     * was checked for [actor] on the private listener, or from the admin CLI. Throws if it could not be turned off.
+     * was checked for [actor] on the private listener, or from the admin CLI. Throws if it could not be turned off, or
+     * if it is pressed again meanwhile: then it never opens.
      */
     suspend fun release(actor: Actor): Released = withContext(NonCancellable) {
+        val asOf = flag.presses
         running.withLock {
             if (!flag.engaged) throw Errors.conflict("The kill switch isn't on.", "not_engaged")
-            unitsLock.withLock { open(actor) }
+            unitsLock.withLock { open(actor, asOf) }
             notifier.send(
                 Notification("The kill switch is off", "Athena can be reached from the internet again. Lockdown stays as it was.", Priority.HIGH, listOf("unlock")),
             )
@@ -153,14 +161,15 @@ class KillSwitchService(
         }
     }
 
-    private suspend fun open(actor: Actor) {
+    private suspend fun open(actor: Actor, asOf: Long) {
         last = null
         flagLock.withLock {
+            if (flag.presses != asOf) throw pressedAgain()
             // A session from before the kill switch must not come back to life, whatever failed back then.
             inTime("signing out sessions from the internet") { sessions.revokeAllOnIngress(Ingress.TUNNEL, "kill switch") }
             // Audited first: if that can't be written, the switch stays on.
             inTime("auditing the release") { audit.record(AuditType.KILL_SWITCH_OFF, actor) }
-            clearFlag()
+            clearFlag(asOf)
         }
         unitUp = false
         signOutFailed = false
@@ -258,7 +267,7 @@ class KillSwitchService(
         return saved
     }
 
-    private suspend fun clearFlag() {
+    private suspend fun clearFlag(asOf: Long) {
         // If this fails half-way, the gone half must be put back and not be taken for a release.
         seenSaved = false
         try {
@@ -267,14 +276,22 @@ class KillSwitchService(
             log.error("Could not remove the kill switch file", e)
             throw Errors.unavailable("The kill switch couldn't be turned off. Try again, or run athena-admin unkill on the Pi.")
         }
-        forgetFlag()
+        if (!forgetFlag(asOf)) {
+            // The release is in the security log already, so this press has to be too.
+            news.set(true)
+            save()
+            throw pressedAgain()
+        }
     }
 
-    private fun forgetFlag() {
-        flag.forget()
+    private fun forgetFlag(asOf: Long): Boolean {
+        if (!flag.forget(asOf)) return false
         seenSaved = false
         halfSaved = 0
+        return true
     }
+
+    private fun pressedAgain() = Errors.conflict("The kill switch was pressed again, so it stays on.", "pressed_again")
 
     // ---- time limits for storage
 
@@ -297,6 +314,7 @@ class KillSwitchService(
         val starting = firstLook
         var noticed = false
         flagLock.withLock {
+            val asOf = flag.presses
             val file = fileState()
             val row = rowState()
             firstLook = false
@@ -311,7 +329,7 @@ class KillSwitchService(
                 releasedElsewhere(row, file) -> {
                     log.warn("The kill switch was released from another process")
                     // Memory only: both halves are gone already, and writing here could undo a new `athena-admin kill`.
-                    forgetFlag()
+                    forgetFlag(asOf)
                     last = null
                 }
                 row == true && file == true -> {

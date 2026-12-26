@@ -52,6 +52,10 @@ class SigningKeyStore(private val db: Database, private val clock: Clock, privat
         }
     }
 
+    /** Whether this process's key opens the newest row. Null while there is none. */
+    suspend fun opens(): Boolean? =
+        db.read { c -> c.queryOne("SELECT id FROM signing_keys ORDER BY created_at DESC, id") { it.getString(1) } }?.let { publicKey(it) != null }
+
     private fun retire(c: Connection, id: String) {
         // secure_delete is on, so the old private key is overwritten on the card and not only unlinked.
         c.update(

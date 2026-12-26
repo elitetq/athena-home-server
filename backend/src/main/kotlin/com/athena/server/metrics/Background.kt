@@ -1,5 +1,6 @@
 package com.athena.server.metrics
 
+import com.athena.server.connectors.HostProtection
 import com.athena.server.services.BackupStatus
 import com.athena.server.services.ConnectorStatusSource
 import com.athena.server.services.KillSwitchStatus
@@ -30,6 +31,7 @@ class Monitors(
     val connectors: ConnectorStatusSource,
     val backup: BackupStatus,
     val killSwitch: KillSwitchStatus,
+    val host: HostProtection? = null,
 )
 
 /**

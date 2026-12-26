@@ -20,6 +20,7 @@ import com.athena.server.backup.BackupService
 import com.athena.server.config.AppConfig
 import com.athena.server.connectors.ConnectorRegistry
 import com.athena.server.connectors.Heartbeat
+import com.athena.server.connectors.HostChecks
 import com.athena.server.connectors.HttpFetcher
 import com.athena.server.connectors.LhmClient
 import com.athena.server.connectors.NtfyNotifier
@@ -113,7 +114,7 @@ class Core(
     /** Lazy: making it runs one full hash, which most admin commands don't need. */
     val hasher by lazy { PasswordHasher(argon2, auth.argon2, keyRing.pepper) }
     val masterKey = MasterKey(argon2, auth.vaultArgon2, keyRing.masterPepper)
-    val master = MasterPasswordService(users, masterKey, limits, lockdown, vaultKeys, audit)
+    val master = MasterPasswordService(users, masterKey, limits, lockdown, vaultKeys, audit) { killSwitchFlag.engaged }
     val accounts by lazy { AccountAdmin(db, users, hasher, masterKey, totp, recovery, passkeys, sessions, limits, audit, notifier) }
 
     /** Keeps the second factors shown for unknown user names the same across restarts. */
@@ -138,13 +139,20 @@ class Core(
      * password would just be wrong, and new secrets would be saved under the new key.
      */
     suspend fun checkSecretKey() {
-        when (settings.get(SettingKeys.KEY_CHECK)) {
-            keyRing.checkValue -> Unit
-            null -> settings.put(SettingKeys.KEY_CHECK, keyRing.checkValue)
-            else -> throw StorageException(
-                "athena-secret-key isn't the key this database was made with. Put the old key back. Without it nobody can sign in, and the vault can't be opened.",
-            )
-        }
+        // A database from before the check has no value yet. Then the key must open what is there, or a wrong one would
+        // be written down as the right one.
+        val expected = settings.get(SettingKeys.KEY_CHECK)
+            ?: if (opensStored() == false) null else settings.putIfMissing(SettingKeys.KEY_CHECK, keyRing.checkValue)
+        if (expected != keyRing.checkValue) throw StorageException(
+            "athena-secret-key isn't the key this database was made with. Put the old key back. Without it nobody can sign in, and the vault can't be opened.",
+        )
+    }
+
+    /** Whether the secret key opens something that was stored with it. Null if there is nothing yet. */
+    private suspend fun opensStored(): Boolean? {
+        val user = users.ids().firstOrNull()?.let { users.byId(it) }
+        val sealed = user?.totpSecretEnc ?: return signingKeys.opens()
+        return runCatching { totp.open(user.id, sealed).fill(0) }.isSuccess
     }
 
     override fun close() {
@@ -194,7 +202,9 @@ class AppComponents(val core: Core) {
         core.killSwitch, notifier, audit, alerts, scope,
     )
 
-    private val monitors = Monitors(pc, pi, pihole, services, connectors, core.backups, core.killSwitch)
+    /** Not on a developer's machine, where none of that is set up. */
+    private val host = HostChecks(config.system, listOfNotNull(config.listeners.tunnel, config.listeners.private)).takeUnless { config.dev }
+    private val monitors = Monitors(pc, pi, pihole, services, connectors, core.backups, core.killSwitch, host)
     private val metrics = MetricsRepository(db)
     private val sampler = MetricsSampler(metrics, pc, pi, clock, core.storage)
     val siteSettings = SettingsService(core.settings)

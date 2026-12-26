@@ -10,6 +10,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.slf4j.LoggerFactory
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Lockdown, kept on the server so the page can't skip it. A fresh install starts locked (the safe side), so the
@@ -33,6 +34,11 @@ class LockdownService(
     /** On, but not saved. It counts as on, so an SD card that can't be written doesn't keep Lockdown from working. */
     @Volatile private var unsaved = false
 
+    private val turnedOn = AtomicLong()
+
+    /** How often Lockdown was turned on here. Read it before checking the password for [turnOffVerified]. */
+    val timesTurnedOn: Long get() = turnedOn.get()
+
     /** Registers work that must happen every time Lockdown turns on. Hooks must not throw; failures are logged. */
     fun onLock(hook: suspend () -> Unit) {
         lockHooks += hook
@@ -45,6 +51,7 @@ class LockdownService(
      * on all the same, until Athena restarts, and [sync] keeps trying to save it.
      */
     suspend fun turnOn(actor: Actor, reason: String) = withContext(NonCancellable) {
+        turnedOn.incrementAndGet()
         val wasUnsaved = unsaved
         unsaved = true
         if (!changing.tryLock()) {
@@ -70,10 +77,12 @@ class LockdownService(
 
     /**
      * Call only after the master password was verified for [actor]. [opened] runs once Lockdown is surely off, also when
-     * it already was. It is the place to keep the vault key: Lockdown can't turn on in between and miss it.
+     * it already was. With [asOf], the [timesTurnedOn] from before that check, nothing happens if Lockdown was turned on
+     * since: whoever did that didn't mean it to end a second later. [opened] is the place to keep the vault key: Lockdown can't turn on in between and miss it.
      */
-    suspend fun turnOffVerified(actor: Actor, opened: () -> Unit = {}) = withContext(NonCancellable) {
+    suspend fun turnOffVerified(actor: Actor, asOf: Long? = null, opened: () -> Unit = {}) = withContext(NonCancellable) {
         changing.withLock {
+            if (asOf != null && asOf != timesTurnedOn) throw Errors.lockdown()
             val wasOn = isOn()
             if (wasOn) settings.put(SettingKeys.LOCKDOWN, "false")
             opened()

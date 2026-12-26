@@ -49,6 +49,8 @@ internal class WatchRules(
     val all: List<WatchRule> = listOf(
         rule("storage") { storage() },
         rule("kill_switch") { killSwitch() },
+        rule("ports_open") { portsOpen() },
+        rule("keys_in_swap") { keysInSwap() },
         rule("sd_read_only") { sdReadOnly() },
         rule("disk_full") { open -> diskFull(open) },
         rule("sd_worn") { sdWorn() },
@@ -89,6 +91,24 @@ internal class WatchRules(
         else -> bad(
             AlertLevel.CRIT, "The tunnel is still up",
             "The kill switch is on, but the tunnel didn't stop. Athena refuses everything that comes through it. Stop cloudflared on the Pi.",
+        )
+    }
+
+    private suspend fun portsOpen(): Finding = when (monitors.host.let { if (it == null) false else it.portsOpen() }) {
+        null -> Finding.Unknown
+        false -> Finding.Fine
+        true -> bad(
+            AlertLevel.CRIT, "Athena's firewall rules are gone",
+            "Any program on the Pi can pose as one of your devices now, but it still needs your passwords. Restart Athena on the Pi to load the rules again.",
+        )
+    }
+
+    private suspend fun keysInSwap(): Finding = when (monitors.host.let { if (it == null) false else it.swapsToDisk() }) {
+        null -> Finding.Unknown
+        false -> Finding.Fine
+        true -> bad(
+            AlertLevel.WARN, "Keys could be written to the SD card",
+            "The Pi may move Athena's memory to swap. Add cgroup_enable=memory to the end of the line in /boot/firmware/cmdline.txt and restart the Pi, or turn swap off.", SD,
         )
     }
 

@@ -45,20 +45,35 @@ fi
 
 # The kill switch must work whatever else is broken. The tunnels are told to stop before the tool even starts, and if
 # the tool can't leave the file behind that keeps them down, this does.
+units=
 for unit in $(setting ATHENA_TUNNEL_UNIT) $(setting ATHENA_STREAM_TUNNEL_UNIT) cloudflared-athena.service; do
     case "$unit" in
-        [A-Za-z0-9]*.service) systemctl stop --no-block -- "$unit" 2>/dev/null || true ;;
+        [A-Za-z0-9]*.service) units="$units $unit" ;;
     esac
 done
+for unit in $units; do systemctl stop --no-block -- "$unit" 2>/dev/null || true; done
+
+leave_file() {
+    [ ! -e "$data/killswitch" ] || return 0
+    # noclobber: never through a link that someone else put there.
+    (umask 077 && set -C && : > "$data/killswitch") 2>/dev/null || return 1
+    chown -h athena:athena "$data/killswitch" 2>/dev/null || true
+}
+
+# With a dying SD card the tool may never come back.
+(sleep "${ATHENA_CTL_WAIT:-20}" && leave_file) < /dev/null > /dev/null 2>&1 &
+waiter=$!
 result=0
 admin "$@" || result=$?
-if [ ! -e "$data/killswitch" ]; then
-    # noclobber: never through a link that someone else put there.
-    if (umask 077 && set -C && : > "$data/killswitch") 2>/dev/null; then
-        chown -h athena:athena "$data/killswitch" 2>/dev/null || true
+kill "$waiter" 2>/dev/null || true
+if [ ! -e "$data/killswitch" ] || [ ! -e "$data/athena.db" ]; then
+    if leave_file && [ -e "$data/athena.db" ]; then
         echo "The admin tool didn't finish. The tunnels were told to stop and stay down, but check them with systemctl." >&2
     else
-        echo "The kill switch couldn't be saved. Stop the tunnels with systemctl, now and after every restart." >&2
+        # A drive that isn't mounted, for example. A file here would vanish under it, and the tunnels would come back.
+        for unit in $units; do timeout 20 systemctl disable -- "$unit" 2>/dev/null || true; done
+        echo "The kill switch couldn't be saved in $data. The tunnels were told to stop, and won't start with the Pi any more." >&2
+        echo "Check them with systemctl. When $data is back, run this again. To use them later: systemctl enable$units" >&2
     fi
     [ "$result" -ne 0 ] || result=1
 fi

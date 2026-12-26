@@ -29,6 +29,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 class AdminCliTest {
@@ -62,8 +64,8 @@ class AdminCliTest {
 
     /** Never the real settings of this machine. */
     private fun emergency() = EmergencyConfig(dir, dir.resolve("no-systemctl"), listOf("cloudflared-athena.service"))
-    private fun run(person: Person, command: String, load: (Boolean) -> AppConfig = { config }) =
-        AdminCli(person, clock, ::emergency, load).run(command.split(' '))
+    private fun run(person: Person, command: String, wait: Duration = 10.seconds, load: (Boolean) -> AppConfig = { config }) =
+        AdminCli(person, clock, ::emergency, wait, load).run(command.split(' '))
     private fun run(command: String, vararg answers: String): Pair<Int, String> = Person(*answers).let { run(it, command) to it.seen.joinToString("\n") }
 
     @OptIn(kotlin.io.path.ExperimentalPathApi::class)
@@ -116,6 +118,31 @@ class AdminCliTest {
         assertTrue("isn't the key this database was made with" in person.seen.last(), "${person.seen}")
         run(Person(), "kill") { otherKey }
         assertTrue("Kill switch:  ON" in run("status").second)
+    }
+
+    @Test
+    fun `the kill switch doesn't wait for an SD card that hangs`() {
+        run("init")
+        val person = Person()
+        val started = System.nanoTime()
+        assertEquals(1, run(person, "kill", 300.milliseconds) { Thread.sleep(60_000); config })
+        assertTrue(System.nanoTime() - started < 10_000_000_000)
+        assertTrue(dir.resolve("killswitch").exists())
+        assertTrue(person.seen.any { "doesn't answer" in it }, "${person.seen}")
+    }
+
+    @Test
+    fun `a wrong key isn't taken for the right one in a database from before the check`() {
+        addOwner()
+        fun forget() = Database.open(config.databasePath, create = false).use { db ->
+            runBlocking { db.read { c -> c.createStatement().use { it.execute("DELETE FROM settings WHERE key = 'crypto.key_check'") } } }
+        }
+        val otherKey = testConfig(mapOf("ATHENA_DATA_DIR" to dir.toString(), "ATHENA_RUNTIME_DIR" to "$dir/run"))
+        forget()
+        assertEquals(1, run(Person(), "status") { otherKey })
+        assertEquals(0, run("status").first)
+        assertEquals(1, run(Person(), "status") { otherKey })
+        assertEquals(0, run("status").first)
     }
 
     @Test
@@ -200,7 +227,7 @@ class AdminCliTest {
     @Test
     fun `backup keys are made without settings, and wrong commands do nothing`() {
         val person = Person()
-        val cli = AdminCli(person, clock, ::emergency) { error("the settings aren't needed") }
+        val cli = AdminCli(person, clock, ::emergency, 10.seconds) { error("the settings aren't needed") }
         assertEquals(0, cli.run(listOf("backup", "keygen", "$dir/pub", "$dir/priv")))
         assertEquals(1, cli.run(listOf("backup", "keygen", "$dir/pub", "$dir/priv")), "never overwritten")
         for (wrong in listOf("nothing", "user", "user unblock", "backup decrypt a b", "backup keygen a b --what", "audit verify nonsense", "kill now")) {

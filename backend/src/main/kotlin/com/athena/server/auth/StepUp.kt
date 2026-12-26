@@ -4,6 +4,7 @@ import com.athena.server.config.AuthConfig
 import com.athena.server.crypto.MasterKey
 import com.athena.server.models.Actor
 import com.athena.server.models.ClientContext
+import com.athena.server.models.Ingress
 import com.athena.server.models.UserPrincipal
 import com.athena.server.plugins.Errors
 import com.athena.server.services.AuditLog
@@ -56,7 +57,7 @@ class StepUpService(
         val pending = if (factor == Factor.PASSKEY) challenges.remove(principal.sessionId) else null
         val entry = pending?.takeIf { clock.millis() - it.at <= CHALLENGE_MS }?.let { p ->
             // checkFactor reads the challenge from a pre-auth shaped holder; reuse it rather than a second code path.
-            PreAuthStore.PreAuth(user.id, true, client.ingress, client.ip, clock.millis()).also { it.passkey = p.challenge }
+            PreAuthStore.PreAuth(user.id, user.passwordHash, client.ingress, client.ip, clock.millis()).also { it.passkey = p.challenge }
         }
         val ok = factor in allowed && login.checkFactor(user, factor, value, entry, client)
         val actor = Actor(user.id, principal.sessionId, client.ip, client.ingress)
@@ -88,6 +89,8 @@ class MasterPasswordService(
     private val lockdown: LockdownService,
     private val vaultKeys: VaultKeyHolder,
     private val audit: AuditLog,
+    /** The kill switch is on. Requests from the internet that were let in before it must not open anything after it. */
+    private val tunnelClosed: () -> Boolean = { false },
 ) : MasterPasswordCheck {
     override suspend fun check(user: UserPrincipal, client: ClientContext, password: String): Boolean {
         val stored = users.byId(user.userId) ?: return false
@@ -101,9 +104,11 @@ class MasterPasswordService(
      * happened. The key is kept only once Lockdown is off, so a failure in between leaves the vault shut.
      */
     suspend fun liftLockdown(user: User, actor: Actor, client: ClientContext, password: String, step: String? = null): Boolean {
+        val asOf = lockdown.timesTurnedOn
         val key = unlock(user, actor, client, password, step) ?: return false
         try {
-            lockdown.turnOffVerified(actor) { vaultKeys.put(user.id, key) }
+            if (client.ingress == Ingress.TUNNEL && tunnelClosed()) throw Errors.lockdown()
+            lockdown.turnOffVerified(actor, asOf) { vaultKeys.put(user.id, key) }
             upgradeWrap(user, client, password, key)
         } finally {
             key.fill(0)

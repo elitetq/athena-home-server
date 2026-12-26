@@ -28,6 +28,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -35,6 +36,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermissions
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.io.path.exists
@@ -327,17 +329,64 @@ class KillSwitchServiceTest {
         val goOn = CompletableDeferred<Unit>().also(gate::set)
         val watch = launch(Dispatchers.Default) { server.service.holdUnitsDown() }
         withTimeout(5.seconds) { checking.await() }
-        val release = launch(Dispatchers.Default) { server.service.release(OWNER) }
+        val release = async(Dispatchers.Default) { runCatching { server.service.release(OWNER) } }
         delay(20.milliseconds)
         val press = launch(Dispatchers.Default) { server.service.engage(OWNER, "button") }
-        delay(20.milliseconds)
+        until { server.flag.presses == 2L }
+        val opened = AtomicBoolean()
+        val look = launch(Dispatchers.Default) { while (isActive) if (!server.flag.engaged) opened.set(true) }
         goOn.complete(Unit)
         withTimeout(5.seconds) { listOf(watch, release, press).forEach { it.join() } }
-        assertTrue(AuditType.KILL_SWITCH_OFF in audit.types(), "the release did run")
+        look.cancel()
+        assertEquals("pressed_again", (release.await().exceptionOrNull() as? ApiException)?.code)
+        assertFalse(opened.get(), "it never opened after the press")
+        assertFalse(control.calls.any { it == "start $TUNNEL" }, "${control.calls}")
         assertTrue(server.flag.engaged)
         assertTrue(marker.exists())
         assertFalse(TUNNEL in control.active)
     }
+
+    @Test
+    fun `a press at the last moment of a release still wins, and is in the log after it`(): Unit = runBlocking {
+        var server: Process? = null
+        var press: kotlinx.coroutines.Job? = null
+        val pressing = object : AuditLog by audit {
+            override suspend fun record(type: AuditType, actor: Actor, detail: Map<String, String>) {
+                audit.record(type, actor, detail)
+                if (type != AuditType.KILL_SWITCH_OFF || press != null) return
+                press = scope.launch { server!!.service.engage(OWNER, "button") }
+                until { server!!.flag.presses == 2L }
+            }
+        }
+        server = Process(audit = pressing)
+        server.service.engage(OWNER, "button")
+        assertEquals("pressed_again", assertFailsWith<ApiException> { server.service.release(OWNER) }.code)
+        withTimeout(5.seconds) { press!!.join() }
+        assertTrue(server.flag.engaged && marker.exists())
+        assertEquals("true", row())
+        val log = audit.types().filter { it == AuditType.KILL_SWITCH_ON || it == AuditType.KILL_SWITCH_OFF }
+        assertEquals(listOf(AuditType.KILL_SWITCH_ON, AuditType.KILL_SWITCH_OFF, AuditType.KILL_SWITCH_ON), log)
+    }
+
+    @Test
+    fun `a press right after a release on the Pi is a new one`(): Unit = runBlocking {
+        val server = Process()
+        server.service.engage(OWNER, "button")
+        Process().run {
+            flag.load()
+            service.release(Actor.SYSTEM)
+        }
+        notifier.sent.clear()
+        // The running server hasn't noticed the release yet.
+        assertTrue(server.flag.engaged)
+        server.service.engage(OWNER, "button")
+        assertEquals(AuditType.KILL_SWITCH_ON, audit.types().last { it == AuditType.KILL_SWITCH_ON || it == AuditType.KILL_SWITCH_OFF })
+        assertTrue(notifier.sent.any { it.title == "The kill switch is on" })
+        assertTrue(marker.exists())
+        assertFalse(TUNNEL in control.active)
+    }
+
+    private suspend fun until(what: () -> Boolean) = withTimeout(5.seconds) { while (!what()) delay(1.milliseconds) }
 
     @Test
     fun `a switch that could not be saved is not mistaken for a release`(): Unit = runBlocking {
