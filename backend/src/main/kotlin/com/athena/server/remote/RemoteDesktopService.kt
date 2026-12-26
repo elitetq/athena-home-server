@@ -77,6 +77,10 @@ class RemoteDesktopService(
     private class Launch(val rowId: Long, val startedAt: Long, val wokePc: Boolean) {
         /** When a stream was last seen running, or the start. The idle time counts from here. */
         @Volatile var lastStreamAt: Long = startedAt
+
+        /** How long it has been open, added up at each look, so that a clock set back can't stretch it. */
+        @Volatile var openMs = 0L
+        @Volatile var lookedAt: Long = startedAt
     }
 
     private val streamUnit: String? = config.streamTunnel?.unit
@@ -84,6 +88,7 @@ class RemoteDesktopService(
     /** A stream unit in the settings means the stream goes through Cloudflare, whatever the flag says. */
     private val viaCloudflare = config.streamViaCloudflare || config.streamTunnel != null
     private val idleMs = config.idleMinutes.minutes.inWholeMilliseconds
+    private val maxMs = config.maxHours.hours.inWholeMilliseconds
 
     private val current = AtomicReference<Launch?>()
 
@@ -115,7 +120,7 @@ class RemoteDesktopService(
     /** What systemd last said about the stream's tunnel. */
     val tunnelState: UnitState get() = tunnel
 
-    fun open(): OpenLaunch? = current.get()?.let { OpenLaunch(it.startedAt, it.lastStreamAt + idleMs) }
+    fun open(): OpenLaunch? = current.get()?.let { OpenLaunch(it.startedAt, minOf(it.lastStreamAt + idleMs, it.lookedAt + maxMs - it.openMs)) }
 
     /** Null when Sunshine doesn't say, or the PC wasn't checked lately. */
     fun streaming(): Boolean? = pc.current().let { s ->
@@ -288,7 +293,7 @@ class RemoteDesktopService(
                 launch == null -> keepClosed()
                 // Their own hook closes it at once. This is for when that hook could not run.
                 killSwitch.engaged || lockdown.isOn() -> close(if (killSwitch.engaged) "kill_switch" else "lockdown")
-                else -> closeWhenIdle(launch)
+                else -> closeWhenOver(launch)
             }
             ticks++
         } finally {
@@ -322,14 +327,20 @@ class RemoteDesktopService(
         }
     }
 
-    private suspend fun closeWhenIdle(launch: Launch) {
+    private suspend fun closeWhenOver(launch: Launch) {
         val now = clock.millis()
         // Only a stream that is surely running keeps the tunnel open. "Can't tell" counts as idle, the safe side.
         // The second check is for a clock that was set back.
         if (streaming() == true || now < launch.lastStreamAt) launch.lastStreamAt = now
-        if (now - launch.lastStreamAt < idleMs) return
-        val state = close("idle")
-        audit.record(AuditType.REMOTE_STOP, Actor.SYSTEM, mapOf("reason" to "idle", "tunnel" to state.wire))
+        launch.openMs += (now - launch.lookedAt).coerceAtLeast(0)
+        launch.lookedAt = now
+        val reason = when {
+            launch.openMs >= maxMs -> "time_limit"
+            now - launch.lastStreamAt >= idleMs -> "idle"
+            else -> return
+        }
+        val state = close(reason)
+        audit.record(AuditType.REMOTE_STOP, Actor.SYSTEM, mapOf("reason" to reason, "tunnel" to state.wire))
     }
 
     private suspend fun watchStreams() {

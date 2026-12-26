@@ -5,6 +5,7 @@ import com.athena.server.plugins.Errors
 import com.athena.server.plugins.RateLimits
 import com.athena.server.plugins.actor
 import com.athena.server.plugins.lockdownGuarded
+import com.athena.server.services.AtMostEvery
 import com.athena.server.services.AuditLog
 import com.athena.server.services.AuditType
 import com.athena.server.services.LockdownService
@@ -19,7 +20,9 @@ import io.ktor.server.routing.post
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import java.time.Clock
 import kotlin.math.round
+import kotlin.time.Duration.Companion.minutes
 
 @Serializable
 data class PcView(
@@ -70,7 +73,9 @@ data class PcView(
 private fun Double?.rounded(): Double? = this?.let { round(it * 10) / 10 }
 
 /** The Windows PC. [address] is its LAN address from the configuration, shown for reference only. */
-fun Route.pcRoutes(pc: PcMonitor, address: String?, lockdown: LockdownService, audit: AuditLog, notifier: Notifier) {
+fun Route.pcRoutes(pc: PcMonitor, address: String?, lockdown: LockdownService, audit: AuditLog, notifier: Notifier, clock: Clock) {
+    val wakeNotice = AtMostEvery(10.minutes, clock)
+
     get("/pc") { call.respond(PcView.of(pc, address, lockdown.isOn())) }
 
     lockdownGuarded(lockdown) {
@@ -86,7 +91,10 @@ fun Route.pcRoutes(pc: PcMonitor, address: String?, lockdown: LockdownService, a
                         audit.record(AuditType.PC_WAKE, actor, mapOf("result" to e.code))
                         throw e
                     }
-                    notifier.send(Notification("PC wake", "Athena sent a wake packet to your PC.", tags = listOf("computer")))
+                    // Every wake is in the audit log. The phone needs no more than this, or its service would stop taking alerts.
+                    if (wakeNotice.take()) {
+                        notifier.send(Notification("PC wake", "Athena sent a wake packet to your PC.", tags = listOf("computer")))
+                    }
                     audit.record(AuditType.PC_WAKE, actor, mapOf("result" to "sent"))
                 }
                 call.respond(PcView.of(pc, address, hide = false))

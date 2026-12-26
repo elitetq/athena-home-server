@@ -34,6 +34,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 class WatchdogTest {
@@ -199,6 +200,16 @@ class WatchdogTest {
         assertEquals(emptySet(), settled())
         world.pc.awake(120.0)
         assertEquals(setOf("connector_down:sunshine"), settled())
+    }
+
+    @Test
+    fun `a check of the PC that hangs is reported`() = runBlocking<Unit> {
+        world.pc.stale = true
+        assertEquals(emptySet(), settled(), "just started")
+        clock.advance(5.minutes)
+        assertEquals(setOf("pc_unwatched"), settled())
+        world.pc.configured = false
+        assertEquals(emptySet(), settled())
     }
 
     @Test

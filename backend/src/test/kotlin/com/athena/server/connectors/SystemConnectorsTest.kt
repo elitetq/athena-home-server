@@ -204,6 +204,19 @@ class SystemConnectorsTest {
     }
 
     @Test
+    fun `important alerts survive a flood of unimportant ones and go first`() = runBlocking {
+        Loopback { Loopback.Answer(200) }.use { server ->
+            val notifier = ntfy(server)
+            notifier.send(Notification("Wake", "0"))
+            notifier.send(Notification("Stolen", "important", Priority.HIGH))
+            repeat(100) { notifier.send(Notification("Wake", "${it + 1}")) }
+            notifier.start(scope)
+            until { server.requests.size == 64 }
+            assertEquals(listOf("important") + (38..100).map { "$it" }, server.requests.map { it.body })
+        }
+    }
+
+    @Test
     fun `without a server nothing is confirmed`() = runBlocking {
         val off = NtfyNotifier(null, HttpFetcher(), MutableClock())
         off.send(Notification("One", "first"))

@@ -18,6 +18,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
 
 class PcRoutesTest {
     private val setup = ConnectorRouteSetup()
@@ -41,7 +42,7 @@ class PcRoutesTest {
     private val pc = FakePc()
 
     private fun test(pc: PcMonitor = this.pc, block: suspend ApplicationTestBuilder.() -> Unit) =
-        setup.test({ pcRoutes(pc, "192.168.1.20", setup.lockdown, setup.audit, setup.notifier) }, block)
+        setup.test({ pcRoutes(pc, "192.168.1.20", setup.lockdown, setup.audit, setup.notifier, setup.clock) }, block)
 
     @Test
     fun `the PC's readings, rounded`() = test {
@@ -76,6 +77,12 @@ class PcRoutesTest {
             assertEquals(owner.principal.userId, entry.actor.userId)
             assertEquals(1, notifier.sent.size)
             assertFalse("100.100" in notifier.sent.single().run { title + message }, "no address in a phone alert")
+            assertEquals(HttpStatusCode.OK, call(HttpMethod.Post, "/pc/wake").status)
+            assertEquals(1, notifier.sent.size, "the phone is told once in ten minutes")
+            assertEquals(2, audit.entries.size, "every wake is in the audit log")
+            clock.advance(10.minutes)
+            call(HttpMethod.Post, "/pc/wake")
+            assertEquals(2, notifier.sent.size)
         }
     }
 

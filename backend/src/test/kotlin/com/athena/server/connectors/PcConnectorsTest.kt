@@ -10,6 +10,7 @@ import com.athena.server.services.PcPowerState
 import com.athena.server.testing.MutableClock
 import com.athena.server.testing.RecordingAlerts
 import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.assertTimeoutPreemptively
 import java.net.ServerSocket
 import java.net.URI
 import java.util.Base64
@@ -80,6 +81,13 @@ class PcConnectorsTest {
         }
         val absurd = LhmFixtures.INTEL_NVIDIA.replace("65.3 W", "999999.0 W").replace("31.5 W", "-5.0 W").replace("44.0 °C", "1e9 °C")
         assertEquals(LhmReading(null, null, 58.0, 52.0), lhm(absurd), "falls back to the hot spot")
+    }
+
+    @Test
+    fun `an endless name doesn't keep the check busy`() {
+        assertTimeoutPreemptively(java.time.Duration.ofSeconds(3)) {
+            LhmClient.parse(parseUpstreamJson("""{"Children":[{"ImageURL":"a/intel.png","Text":"${"Arc ".repeat(200_000)}"}]}""")!!)
+        }
     }
 
     @Test

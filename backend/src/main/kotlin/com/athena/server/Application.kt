@@ -118,7 +118,7 @@ private fun Listener.connector() = EngineConnectorBuilder().also {
 fun Application.athena(
     app: AppComponents,
     resolver: ClientContextResolver = ClientContextResolver(
-        app.core.config, app.core.config.cfAccess?.let { CfAccessVerifier(it) }, tunnelOpen = { !app.core.killSwitchFlag.engaged },
+        app.core.config, app.core.config.cfAccess?.let { CfAccessVerifier(it) }, tunnelOpen = { !app.core.killSwitchFlag.engaged }, app.core.clock,
     ),
 ) {
     val core = app.core
@@ -178,7 +178,7 @@ private fun Route.signedInRoutes(app: AppComponents) {
     auditRoutes(app.auditReader, lockdown)
     settingsRoutes(app.siteSettings, lockdown, audit)
 
-    pcRoutes(app.pc, config.pc?.displayAddress, lockdown, audit, core.notifier)
+    pcRoutes(app.pc, config.pc?.displayAddress, lockdown, audit, core.notifier, core.clock)
     remoteRoutes(app.remote, lockdown, core.clock)
     networkRoutes(app.pihole, lockdown, audit)
     serviceRoutes(app.services, lockdown, audit)

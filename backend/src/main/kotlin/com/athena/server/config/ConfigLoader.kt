@@ -376,6 +376,7 @@ object ConfigLoader {
                 streamViaCloudflare = bool("ATHENA_STREAM_VIA_CLOUDFLARE", false),
                 streamTunnel = unit("ATHENA_STREAM_TUNNEL_UNIT"),
                 idleMinutes = int("ATHENA_REMOTE_IDLE_MINUTES", 10, 2..240),
+                maxHours = int("ATHENA_REMOTE_MAX_HOURS", 4, 1..8),
             )
 
             val ntfy = url("ATHENA_NTFY_URL", requireHttps = !dev)?.let {

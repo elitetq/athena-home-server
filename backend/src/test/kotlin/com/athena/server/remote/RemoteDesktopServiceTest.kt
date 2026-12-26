@@ -299,6 +299,28 @@ class RemoteDesktopServiceTest {
     }
 
     @Test
+    fun `a launch ends after four hours, whatever the PC says and whatever the clock does`(): Unit = runBlocking {
+        val remote = service()
+        remote.launch(user(), CLIENT)
+        pc.set(streaming = true)
+        repeat(23) {
+            clock.advance(10.minutes)
+            pc.touch()
+            remote.tick()
+        }
+        clock.advance((-60).minutes)
+        pc.touch()
+        remote.tick()
+        assertTrue(UNIT in control.active)
+        assertEquals(clock.millis() + 10.minutes.inWholeMilliseconds, remote.open()?.closesAt)
+        clock.advance(10.minutes)
+        pc.touch()
+        remote.tick()
+        assertFalse(UNIT in control.active)
+        assertEquals("time_limit", rows().last().second)
+    }
+
+    @Test
     fun `not knowing whether a stream runs does not keep the tunnel open`(): Unit = runBlocking {
         val remote = service()
         remote.launch(user(), CLIENT)

@@ -1,5 +1,7 @@
 package com.athena.server
 
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import com.athena.server.plugins.CSRF_HEADER
 import com.athena.server.repository.Database
 import com.athena.server.testing.MutableClock
@@ -26,6 +28,8 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import org.slf4j.Logger
+import org.slf4j.LoggerFactory
 import java.nio.file.Files
 import kotlin.io.path.deleteRecursively
 import kotlin.test.AfterTest
@@ -162,6 +166,35 @@ class ApplicationTest {
             header("Authorization", "Bearer $METRICS_TOKEN")
         }
         assertEquals(200, scrape.status.value)
+    }
+
+    @Test
+    fun `reading isn't logged, changes and refusals are`() = run {
+        signIn()
+        val lines = logged {
+            read("/api/state?from=secret")
+            client.get("/healthz") { viaTailscale() }
+            read("/api/nothing?token=secret")
+            send("/api/pc/nothing")
+            repeat(5) { client.get("/healthz") { viaTunnel(); headers["Cf-Access-Jwt-Assertion"] = "forged" } }
+        }
+        val calls = lines.filter { "id=" in it }
+        assertEquals(listOf("404 GET /api/nothing", "404 POST /api/pc/nothing") + List(5) { "403 GET /healthz" }, calls.map { it.substringBefore(" id=") })
+        assertEquals(1, lines.count { "valid Cloudflare Access token" in it }, "$lines")
+        assertTrue(lines.none { "secret" in it })
+    }
+
+    /** What the server logs while [action] runs. */
+    private suspend fun logged(action: suspend () -> Unit): List<String> {
+        val root = LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME) as ch.qos.logback.classic.Logger
+        val seen = ListAppender<ILoggingEvent>().apply { start() }
+        root.addAppender(seen)
+        try {
+            action()
+        } finally {
+            root.detachAppender(seen)
+        }
+        return seen.list.toList().map { it.formattedMessage }
     }
 
     @Test

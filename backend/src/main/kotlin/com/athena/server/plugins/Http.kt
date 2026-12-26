@@ -4,6 +4,7 @@ import com.athena.server.auth.SignInLimits
 import com.athena.server.crypto.Hashes
 import com.athena.server.crypto.Rand
 import com.athena.server.models.UserPrincipal
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
@@ -45,6 +46,8 @@ fun Application.configureSerialization() {
     install(ContentNegotiation) { json(ApiJson) }
 }
 
+private val READS = setOf(HttpMethod.Get, HttpMethod.Head)
+
 fun Application.configureMonitoring() {
     install(CallId) {
         // Always our own id: a client-sent X-Request-Id would let anyone write into the logs.
@@ -61,7 +64,8 @@ fun Application.configureMonitoring() {
             val status = call.response.status() ?: HttpStatusCode.NotFound
             "${status.value} ${call.request.httpMethod.value} ${call.request.path()} id=${call.callId}"
         }
-        filter { call -> call.request.path() != "/healthz" }
+        // Not the page asking for news all day: that would only wear the SD card.
+        filter { call -> call.request.httpMethod !in READS || (call.response.status()?.value ?: 404) >= 400 }
     }
 }
 

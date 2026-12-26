@@ -220,6 +220,8 @@ data class RemoteConfig(
     val streamTunnel: UnitRef?,
     /** Minutes without a running stream before the stream tunnel is closed again. */
     val idleMinutes: Int,
+    /** Hours after which a launch ends whatever the PC says, because its answers can be faked on the home network. */
+    val maxHours: Int = 4,
 )
 
 data class NtfyConfig(val topicUrl: URI, val token: SecretString?)

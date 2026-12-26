@@ -59,10 +59,13 @@ internal class WatchRules(
         rule("pihole_paused") { piholePaused() },
         rule("pihole_down") { piholeDown() },
         WatchRule("service_stopped") { servicesStopped() },
+        rule("pc_unwatched") { pcUnwatched() },
         rule("lhm_down") { lhmDown() },
         WatchRule("connector_down") { connectorsDown() },
         rule("backup_old") { backupOld() },
     )
+
+    private val startedAt = clock.millis()
 
     private fun rule(id: String, check: suspend (isOpen: Boolean) -> Finding) =
         WatchRule(id) { isOpen -> mapOf("" to check(isOpen(""))) }
@@ -212,6 +215,15 @@ internal class WatchRules(
             s.id == MAIL_MCP -> bad(AlertLevel.WARN, "${s.label} is stopped", "Your mail can't be reached until it runs again.", MCP)
             else -> bad(AlertLevel.WARN, "${s.label} is stopped", "Start it again from the dashboard or on the Pi.")
         }
+    }
+
+    /** The check of the PC itself hangs, so nobody would notice a stream either. A PC that is off is checked all the same. */
+    private fun pcUnwatched(): Finding = when {
+        !monitors.pc.configured || clock.millis() - maxOf(monitors.pc.current().checkedAt, startedAt) < STALE_MS -> Finding.Fine
+        else -> bad(
+            AlertLevel.WARN, "Athena lost track of the PC",
+            "It hasn't been checked for five minutes, so Athena wouldn't notice a remote desktop stream. Restart Athena if this stays.", PC,
+        )
     }
 
     private fun lhmDown(): Finding {

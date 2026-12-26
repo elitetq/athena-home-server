@@ -6,12 +6,12 @@ import com.athena.server.services.ConnectorStatus
 import com.athena.server.services.ConnectorStatusSource
 import com.athena.server.services.Notification
 import com.athena.server.services.Notifier
+import com.athena.server.services.Priority
 import com.athena.server.services.ServiceControl
 import com.athena.server.util.IpAddresses
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -26,8 +26,8 @@ import java.net.InetAddress
 import java.nio.file.Path
 import java.time.Clock
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /** Starts with a letter or digit, so a unit name can never be read as an option by systemctl. */
@@ -96,10 +96,10 @@ object WakeOnLan {
 }
 
 /**
- * Phone alerts through ntfy. [send] queues and returns at once; one worker posts them in order. While the ntfy
+ * Phone alerts through ntfy. [send] queues and returns at once; one worker posts them, important ones first. While the ntfy
  * server can't be reached the alert is retried for about ten minutes, so a short outage doesn't lose it; one the
- * server refuses is dropped at once. The queue is bounded: under a flood the oldest unsent alerts go, never the
- * server's memory.
+ * server refuses is dropped at once. The queue is bounded: under a flood the oldest unsent alerts go, the
+ * unimportant ones before all others.
  */
 class NtfyNotifier(
     private val config: NtfyConfig?,
@@ -109,7 +109,9 @@ class NtfyNotifier(
 ) : Notifier, ConnectorStatusSource {
     private enum class Outcome { SENT, REFUSED, UNREACHABLE }
 
-    private val queue = Channel<Notification>(QUEUE_SIZE, BufferOverflow.DROP_OLDEST)
+    /** Guarded by itself. */
+    private val queue = ArrayDeque<Notification>()
+    private val arrived = Channel<Unit>(Channel.CONFLATED)
 
     @Volatile private var status = if (config == null) {
         ConnectorStatus(ID, LABEL, ConnectorHealth.DISABLED, null, null)
@@ -123,19 +125,33 @@ class NtfyNotifier(
 
     /** Starts the worker. Alerts sent before this wait in the queue. */
     fun start(scope: CoroutineScope): Job = scope.launch {
-        for (n in queue) {
-            try {
-                deliverWithRetries(n)
-            } catch (e: Exception) {
-                currentCoroutineContext().ensureActive()
-                log.warn("Could not deliver a phone alert: {}", e.javaClass.simpleName)
+        for (signal in arrived) {
+            while (true) {
+                val n = next() ?: break
+                try {
+                    deliverWithRetries(n)
+                } catch (e: Exception) {
+                    currentCoroutineContext().ensureActive()
+                    log.warn("Could not deliver a phone alert: {}", e.javaClass.simpleName)
+                }
             }
         }
     }
 
     override fun send(notification: Notification) {
-        if (config != null) queue.trySend(notification)
+        if (config == null) return
+        synchronized(queue) {
+            queue.addLast(notification)
+            if (queue.size > QUEUE_SIZE) queue.removeAt(queue.indexOfFirst { !it.important }.coerceAtLeast(0))
+        }
+        arrived.trySend(Unit)
     }
+
+    private fun next(): Notification? = synchronized(queue) {
+        if (queue.isEmpty()) null else queue.removeAt(queue.indexOfFirst { it.important }.coerceAtLeast(0))
+    }
+
+    private val Notification.important: Boolean get() = priority >= Priority.HIGH
 
     /** Skips the queue, so a backlog can't make this time out. */
     override suspend fun sendAndConfirm(notification: Notification): Boolean {

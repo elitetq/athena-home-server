@@ -4,6 +4,7 @@ import com.athena.server.config.AppConfig
 import com.athena.server.models.ClientContext
 import com.athena.server.models.Ingress
 import com.athena.server.models.Place
+import com.athena.server.services.AtMostEvery
 import com.athena.server.util.IpAddresses
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -13,6 +14,9 @@ import io.ktor.server.application.createApplicationPlugin
 import io.ktor.server.application.install
 import io.ktor.util.AttributeKey
 import org.slf4j.LoggerFactory
+import java.time.Clock
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Duration.Companion.minutes
 
 private val ClientContextKey = AttributeKey<ClientContext>("athena.client")
 /** Two letters, or one of Cloudflare's own codes such as T1 for Tor. */
@@ -37,8 +41,10 @@ open class ClientContextResolver(
     private val accessVerifier: AccessTokenVerifier?,
     /** False while the kill switch is engaged: the tunnel listener then refuses everything (bible rule 8). */
     private val tunnelOpen: () -> Boolean = { true },
+    private val clock: Clock = Clock.systemUTC(),
 ) {
     private val log = LoggerFactory.getLogger(ClientContextResolver::class.java)
+    private val warned = ConcurrentHashMap<String, AtMostEvery>()
 
     data class Socket(val localPort: Int, val remoteAddress: String)
 
@@ -84,7 +90,7 @@ open class ClientContextResolver(
     private suspend fun tunnelClient(call: ApplicationCall, peer: ByteArray): ByteArray {
         if (!IpAddresses.isLoopback(peer)) {
             // The tunnel listener binds to loopback, so only a process on this Pi can get here.
-            log.warn("Refused a non-loopback peer on the tunnel listener")
+            warn("Refused a non-loopback peer on the tunnel listener")
             throw ApiException(HttpStatusCode.Forbidden, "forbidden", "That isn't allowed.")
         }
         val verifier = accessVerifier
@@ -92,7 +98,7 @@ open class ClientContextResolver(
         val token = call.request.headers["Cf-Access-Jwt-Assertion"]
         if (token.isNullOrEmpty() || token.length > 8192 || !verifier.verify(token)) {
             // Cloudflare Access should have stopped this already. Getting here means Access is off or bypassed.
-            log.warn("Refused a tunnel request without a valid Cloudflare Access token")
+            warn("Refused a tunnel request without a valid Cloudflare Access token")
             throw ApiException(HttpStatusCode.Forbidden, "access_required", "That isn't allowed.")
         }
         return call.request.headers["CF-Connecting-IP"]?.let(IpAddresses::parse)
@@ -103,7 +109,7 @@ open class ClientContextResolver(
         // Cloudflare headers on the private listener mean a tunnel was pointed at the wrong port, which would skip
         // the Access check. Refuse rather than guess.
         if (call.request.headers.names().any { n -> n.lowercase().let { it == "cf-connecting-ip" || it == "cf-ray" || it.startsWith("cf-access-") } }) {
-            log.warn("Refused a request with Cloudflare headers on the private listener. Check the cloudflared config.")
+            warn("Refused a request with Cloudflare headers on the private listener. Check the cloudflared config.")
             throw ApiException(HttpStatusCode.Forbidden, "forbidden", "That isn't allowed.")
         }
         val forwarded = IpAddresses.isLoopback(peer) && config.network.trustLoopbackForwardedFor &&
@@ -125,11 +131,16 @@ open class ClientContextResolver(
         if (owner != null && forwarded) {
             val login = call.request.headers["Tailscale-User-Login"]?.lowercase()
             if (login == null || !com.athena.server.crypto.Hashes.equal(login, owner)) {
-                log.warn("Refused a Tailscale request from a tailnet user that isn't the owner")
+                warn("Refused a Tailscale request from a tailnet user that isn't the owner")
                 throw ApiException(HttpStatusCode.Forbidden, "forbidden", "That isn't allowed.")
             }
         }
         return client
+    }
+
+    /** Each message at most once a minute, so that refused requests can't fill the log (and wear the SD card). */
+    private fun warn(message: String) {
+        if (warned.computeIfAbsent(message) { AtMostEvery(1.minutes, clock) }.take()) log.warn(message)
     }
 
     private fun placeOf(ip: ByteArray): Place = when {

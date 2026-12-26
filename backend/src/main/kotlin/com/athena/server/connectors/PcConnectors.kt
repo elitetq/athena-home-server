@@ -67,6 +67,8 @@ class LhmClient(private val config: PcConfig, private val http: HttpFetcher) : L
         /** A real answer is around 100 KB. */
         private const val MAX_BODY = 1024 * 1024
 
+        private const val MAX_NAME = 200
+
         /** More than any PC draws. Anything above it is a broken or hostile answer. */
         private const val MAX_WATTS = 3000.0
 
@@ -94,7 +96,8 @@ class LhmClient(private val config: PcConfig, private val http: HttpFetcher) : L
             val byIdOnly = HashMap<String, Hardware>()
 
             fun walk(node: JsonObject, parent: Hardware) {
-                val name = node.text("Text").orEmpty()
+                // Cut before anything is matched: a name of a megabyte would keep a pattern busy for minutes.
+                val name = node.text("Text").orEmpty().take(MAX_NAME)
                 val byIcon = kindByIcon(node.text("ImageURL").orEmpty(), name)
                 val id = (node.text("SensorId") ?: node.text("HardwareId")).orEmpty().lowercase()
                 val byId = kindById(id)
