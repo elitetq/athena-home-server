@@ -45,8 +45,15 @@ class LockdownService(
      * on all the same, until Athena restarts, and [sync] keeps trying to save it.
      */
     suspend fun turnOn(actor: Actor, reason: String) = withContext(NonCancellable) {
-        changing.withLock {
-            val wasOn = isOn()
+        val wasUnsaved = unsaved
+        unsaved = true
+        if (!changing.tryLock()) {
+            // Something else is changing it, perhaps held up by a dying SD card. What is in memory must not wait for that.
+            runHooks()
+            changing.lock()
+        }
+        try {
+            val wasOn = wasUnsaved || savedOn()
             unsaved = true
             // Hooks run even if Lockdown was already on, so a second press still wipes anything left in memory.
             runHooks()
@@ -56,15 +63,23 @@ class LockdownService(
                 log.error("Lockdown is on, but it couldn't be saved", failure)
                 throw Errors.unavailable("Lockdown is on, but it couldn't be saved. If Athena restarts now, it could be off again.")
             }
+        } finally {
+            changing.unlock()
         }
     }
 
-    /** Call only after the master password was verified for [actor]. */
-    suspend fun turnOffVerified(actor: Actor) = withContext(NonCancellable) {
+    /**
+     * Call only after the master password was verified for [actor]. [opened] runs once Lockdown is surely off, also when
+     * it already was. It is the place to keep the vault key: Lockdown can't turn on in between and miss it.
+     */
+    suspend fun turnOffVerified(actor: Actor, opened: () -> Unit = {}) = withContext(NonCancellable) {
         changing.withLock {
-            if (!isOn()) return@withLock
-            settings.put(SettingKeys.LOCKDOWN, "false")
+            val wasOn = isOn()
+            if (wasOn) settings.put(SettingKeys.LOCKDOWN, "false")
+            opened()
+            // Last: a Lockdown that was turned on meanwhile sees this undone, and wipes what [opened] kept.
             unsaved = false
+            if (!wasOn) return@withLock
             audit.record(AuditType.LOCKDOWN_OFF, actor)
             notifier.send(Notification("Lockdown is off", "The master password was used to unlock Athena.", Priority.HIGH, listOf("unlock")))
         }

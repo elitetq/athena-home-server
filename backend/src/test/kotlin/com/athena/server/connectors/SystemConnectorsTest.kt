@@ -62,10 +62,22 @@ class SystemConnectorsTest {
                 "--no-ask-password start -- gmail-mcp.service",
                 "--no-ask-password stop -- cloudflared@athena.service",
                 "--no-ask-password restart -- gmail-mcp.service",
-                "is-active -- gmail-mcp.service",
+                "show --property=LoadState,ActiveState -- gmail-mcp.service",
             ),
             calls(),
         )
+    }
+
+    @Test
+    fun `a unit that systemd doesn't know is unknown, not stopped`() = runBlocking {
+        suspend fun state(said: String) = systemctl(said).isActive("cloudflared-athena.service")
+        assertEquals(true, state("LoadState=loaded\nActiveState=active"))
+        assertEquals(true, state("ActiveState=deactivating\nLoadState=loaded"), "still up while it stops")
+        assertEquals(false, state("LoadState=loaded\nActiveState=inactive"))
+        assertEquals(false, state("LoadState=loaded\nActiveState=failed"))
+        assertEquals(false, state("LoadState=masked\nActiveState=inactive"))
+        assertEquals(null, state("LoadState=not-found\nActiveState=inactive"))
+        assertEquals(null, state(""))
     }
 
     @Test
@@ -84,12 +96,8 @@ class SystemConnectorsTest {
     }
 
     @Test
-    fun `a failed action is false, and only a definite answer counts as stopped`() = runBlocking {
+    fun `a failed action is false, and no answer is unknown`() = runBlocking {
         assertFalse(systemctl(exit = 1).stop("a.service"))
-        assertEquals(true, systemctl("active").isActive("a.service"))
-        assertEquals(true, systemctl("deactivating", 3).isActive("a.service"), "still up while it stops")
-        assertEquals(false, systemctl("inactive", 3).isActive("a.service"))
-        assertEquals(false, systemctl("failed", 3).isActive("a.service"))
         assertNull(systemctl("", 1).isActive("a.service"))
         assertNull(systemctl("Failed to connect to bus").isActive("a.service"))
         assertNull(Systemctl(dir.resolve("missing"), ProcessRunner()).isActive("a.service"))

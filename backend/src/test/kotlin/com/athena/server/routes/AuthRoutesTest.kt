@@ -125,7 +125,7 @@ internal class AuthStack(env: Map<String, String?> = emptyMap()) : AutoCloseable
     val vaultKeys = VaultKeyHolder().also { v -> lockdown.onLock { v.wipeAll() } }
     val passkeys = config.auth.webAuthn?.let { PasskeyService(db, clock, it, users) }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val master = MasterPasswordService(users, masterKey, limits, vaultKeys, audit)
+    private val master = MasterPasswordService(users, masterKey, limits, lockdown, vaultKeys, audit)
     private val login = LoginService(
         db, clock, config.auth, users, hasher, master, totp, recovery, passkeys, sessions, limits,
         PreAuthStore(clock, config.auth.preAuthLifetime), lockdown, audit, alerts, notifier, scope, failureTime = Duration.ZERO,
@@ -668,7 +668,7 @@ class AuthRoutesTest {
         val owner = stack.createUser()
         stack.unlock()
         val outside = another(tunnel).signIn(owner)
-        stack.killSwitch.set(true)
+        stack.killSwitch.close()
         assertEquals("kill_switch", outside.get("/session").error)
         assertEquals(503, another(tunnel).start().status)
         signIn(owner)

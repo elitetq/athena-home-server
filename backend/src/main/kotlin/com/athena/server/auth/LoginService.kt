@@ -162,8 +162,7 @@ class LoginService(
         if (!preAuth.attempt(token!!, entry)) throw Errors.signInFailed()
         val user = entry.userId?.let { users.byId(it) } ?: throw Errors.signInFailed()
         val principal = Actor(user.id, null, client.ip, client.ingress)
-        if (!master.check(user, principal, client, masterPassword, "sign-in")) throw Errors.signInFailed()
-        lockdown.turnOffVerified(principal)
+        if (!master.liftLockdown(user, principal, client, masterPassword, "sign-in")) throw Errors.signInFailed()
         preAuth.remove(token)
         return Outcome.SignedIn(finish(user, entry, client), user)
     }

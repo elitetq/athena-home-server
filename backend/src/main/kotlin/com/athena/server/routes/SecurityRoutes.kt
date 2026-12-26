@@ -1,11 +1,14 @@
 package com.athena.server.routes
 
 import com.athena.server.audit.AuditReader
+import com.athena.server.auth.UserRepository
 import com.athena.server.config.AppConfig
+import com.athena.server.config.Argon2Params
 import com.athena.server.crypto.CryptoChoice
 import com.athena.server.crypto.CryptoSettingsService
 import com.athena.server.crypto.KemAlgorithm
 import com.athena.server.crypto.MasterKey
+import com.athena.server.crypto.PasswordHasher
 import com.athena.server.crypto.SignatureAlgorithm
 import com.athena.server.crypto.allows
 import com.athena.server.plugins.Errors
@@ -89,13 +92,14 @@ class SecurityRouteDeps(
     val audit: AuditReader,
     val backups: BackupStatus,
     val lockdown: LockdownService,
+    val users: UserRepository,
 )
 
 /** `GET /security/status` and `PUT /security/crypto`. */
 fun Route.securityRoutes(d: SecurityRouteDeps) {
     rateLimit(RateLimits.READ) {
         get("/security/status") {
-            call.respond(if (d.lockdown.isOn()) SecurityStatus(lockdown = true) else status(d))
+            call.respond(if (d.lockdown.isOn()) SecurityStatus(lockdown = true) else status(d, call.user.userId))
         }
     }
 
@@ -114,9 +118,10 @@ fun Route.securityRoutes(d: SecurityRouteDeps) {
     }
 }
 
-private suspend fun status(d: SecurityRouteDeps): SecurityStatus {
+private suspend fun status(d: SecurityRouteDeps, userId: Long): SecurityStatus {
     val choice = d.crypto.current()
     val auth = d.config.auth
+    val user = d.users.byId(userId)
     return SecurityStatus(
         lockdown = false,
         crypto = cryptoStatus(d.crypto, choice),
@@ -128,12 +133,15 @@ private suspend fun status(d: SecurityRouteDeps): SecurityStatus {
         ),
         mfaPolicy = auth.mfaPolicy.name.lowercase().replace('_', '-'),
         cloudflareAccess = d.config.cfAccess != null,
-        passwordHash = auth.argon2.let { Argon2Status(it.memoryKiB / 1024, it.iterations, it.parallelism) },
-        vaultHash = auth.vaultArgon2.let { Argon2Status(it.memoryKiB / 1024, it.iterations, it.parallelism) },
+        // What the stored ones were really made with, not what the settings would give a new one.
+        passwordHash = user?.let { PasswordHasher.paramsOf(it.passwordHash) }?.status(),
+        vaultHash = user?.let { MasterKey.paramsOf(it.masterWrap) }?.status(),
         lastCheckpoint = d.audit.lastCheckpoint()?.let { CheckpointStatus(it.at, it.sequence, it.algorithm) },
         backup = BackupInfo(d.backups.configured, if (d.backups.configured) d.backups.newestAt() else null),
     )
 }
+
+private fun Argon2Params.status() = Argon2Status(memoryKiB / 1024, iterations, parallelism)
 
 private fun cryptoStatus(service: CryptoSettingsService, choice: CryptoChoice) = CryptoStatus(
     kem = choice.kem.id,

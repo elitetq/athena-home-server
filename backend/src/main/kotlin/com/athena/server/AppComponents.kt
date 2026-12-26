@@ -111,7 +111,7 @@ class Core(
     /** Lazy: making it runs one full hash, which most admin commands don't need. */
     val hasher by lazy { PasswordHasher(argon2, auth.argon2, keyRing.pepper) }
     val masterKey = MasterKey(argon2, auth.vaultArgon2, keyRing.masterPepper)
-    val master = MasterPasswordService(users, masterKey, limits, vaultKeys, audit)
+    val master = MasterPasswordService(users, masterKey, limits, lockdown, vaultKeys, audit)
     val accounts by lazy { AccountAdmin(db, users, hasher, masterKey, totp, recovery, passkeys, sessions, limits, audit, notifier) }
 
     /** Keeps the second factors shown for unknown user names the same across restarts. */

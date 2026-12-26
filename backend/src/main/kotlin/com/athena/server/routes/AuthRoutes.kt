@@ -2,6 +2,7 @@ package com.athena.server.routes
 
 import com.athena.server.auth.Factor
 import com.athena.server.auth.LoginService
+import com.athena.server.auth.MasterPasswordService
 import com.athena.server.auth.PasskeyService
 import com.athena.server.auth.RecoveryCodeService
 import com.athena.server.auth.SessionService
@@ -23,7 +24,6 @@ import com.athena.server.services.AuditLog
 import com.athena.server.services.AuditType
 import com.athena.server.services.KillSwitchFlag
 import com.athena.server.services.LockdownService
-import com.athena.server.services.MasterPasswordCheck
 import io.ktor.http.Cookie
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.plugins.ratelimit.rateLimit
@@ -93,7 +93,7 @@ class AuthRouteDeps(
     val users: UserRepository,
     val passkeys: PasskeyService?,
     val recovery: RecoveryCodeService,
-    val master: MasterPasswordCheck,
+    val master: MasterPasswordService,
     val lockdown: LockdownService,
     val killSwitch: KillSwitchFlag,
     val settings: SettingsRepository,
@@ -168,8 +168,8 @@ fun Route.authSessionRoutes(d: AuthRouteDeps) {
 
         post("/lockdown/off") {
             val body = call.receive<MasterRequest>()
-            if (!d.master.check(call.user, call.client, body.masterPassword)) throw Errors.signInFailed()
-            d.lockdown.turnOffVerified(call.actor())
+            val user = d.users.byId(call.user.userId) ?: throw Errors.unauthorized()
+            if (!d.master.liftLockdown(user, call.actor(), call.client, body.masterPassword)) throw Errors.signInFailed()
             call.respond(LockdownResponse(false))
         }
     }

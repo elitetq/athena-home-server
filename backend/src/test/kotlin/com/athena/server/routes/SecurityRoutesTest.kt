@@ -4,6 +4,7 @@ import com.athena.server.audit.AuditCheckpointer
 import com.athena.server.audit.AuditReader
 import com.athena.server.audit.AuditVerifier
 import com.athena.server.audit.ChainedAuditLog
+import com.athena.server.auth.UserRepository
 import com.athena.server.crypto.CryptoSettingsService
 import com.athena.server.crypto.KeyRing
 import com.athena.server.crypto.Rand
@@ -37,6 +38,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 import io.ktor.server.testing.testApplication
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -72,9 +74,15 @@ class SecurityRoutesTest {
         override val configured = true
         override suspend fun newestAt() = 1234L
     }
+    private val users = UserRepository(db, clock)
     private val keys = SigningKeyStore(db, clock, KeyRing(Rand.bytes(32)).box)
     private val checkpointer =
         AuditCheckpointer(db, clock, audit, keys, AuditVerifier(db, keys), { crypto.current().signature }, alerts, notifier)
+
+    init {
+        // Made with settings of their own, which the status must show as they are.
+        runBlocking { users.create("owner", "Owner", "\$argon2id\$v=19\$m=98304,t=4,p=1\$$SALT\$$HASH", null) { "v1\$65536\$5\$1\$$SALT\$$HASH" } }
+    }
 
     @AfterTest
     fun close() = db.close()
@@ -87,7 +95,7 @@ class SecurityRoutesTest {
                     signedIn {
                         // Mounted together, as in production: both use the READ rate limit under one parent.
                         auditRoutes(reader, lockdown)
-                        securityRoutes(SecurityRouteDeps(clock, config, crypto, reader, backups, lockdown))
+                        securityRoutes(SecurityRouteDeps(clock, config, crypto, reader, backups, lockdown, users))
                     }
                 }
             }
@@ -130,7 +138,8 @@ class SecurityRoutesTest {
             uses,
         )
         assertEquals("passkey-outside", body["mfaPolicy"]!!.jsonPrimitive.content)
-        assertEquals("64", body["passwordHash"]!!.jsonObject["memoryMiB"]!!.jsonPrimitive.content)
+        assertEquals("""{"memoryMiB":96,"iterations":4,"parallelism":1}""", body["passwordHash"].toString())
+        assertEquals("""{"memoryMiB":64,"iterations":5,"parallelism":1}""", body["vaultHash"].toString())
         assertEquals("ed25519-mldsa65", body["lastCheckpoint"]!!.jsonObject["algorithm"]!!.jsonPrimitive.content)
         assertEquals("1234", body["backup"]!!.jsonObject["newestAt"]!!.jsonPrimitive.content)
         for (hidden in listOf(config.cfAccess!!.audience, config.cfAccess.teamDomain, config.dataDir.toString())) {
@@ -193,6 +202,8 @@ class SecurityRoutesTest {
     }
 
     private companion object {
+        const val SALT = "AAAAAAAAAAAAAAAAAAAAAA"
+        const val HASH = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
         const val MASTER = "the right master password"
     }
 }

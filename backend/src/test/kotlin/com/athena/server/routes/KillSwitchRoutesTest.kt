@@ -64,11 +64,7 @@ class KillSwitchRoutesTest {
         override suspend fun revokeAllForUser(userId: Long, exceptPublicId: String?, reason: String) = 0
     }
     private val master = object : MasterPasswordCheck {
-        override suspend fun check(user: UserPrincipal, client: ClientContext, password: String): Boolean {
-            if (password != MASTER) return false
-            vault.put(user.userId, ByteArray(32)) // The real check opens the vault too.
-            return true
-        }
+        override suspend fun check(user: UserPrincipal, client: ClientContext, password: String) = password == MASTER
     }
     private val service = KillSwitchService(
         flag, dir.resolve("killswitch"), settings, db, UnitRef(TUNNEL), null, control, lockdown, revoker, vault, audit, notifier, scope,

@@ -59,7 +59,7 @@ class AuthTest {
     private val vault = VaultKeyHolder()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val login = LoginService(
-        db, clock, config.auth, users, hasher, MasterPasswordService(users, masterKey, limits, vault, audit), totp, recovery, null,
+        db, clock, config.auth, users, hasher, MasterPasswordService(users, masterKey, limits, lockdown, vault, audit), totp, recovery, null,
         sessions, limits, preAuth, lockdown, audit, alerts, notifier, scope, failureTime = Duration.ZERO,
     )
 

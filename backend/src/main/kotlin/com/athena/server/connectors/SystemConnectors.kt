@@ -52,8 +52,11 @@ class Systemctl(private val systemctl: Path, private val runner: ProcessRunner) 
 
     override suspend fun isActive(unit: String): Boolean? {
         if (!valid(unit)) return null
-        val r = runner.run(listOf(systemctl.toString(), "is-active", "--", unit), 10.seconds) ?: return null
-        return when (r.stdout.trim()) {
+        // Not `is-active`: that says "inactive" for a unit that doesn't exist, so a mistyped name would count as stopped.
+        val r = runner.run(listOf(systemctl.toString(), "show", "--property=LoadState,ActiveState", "--", unit), 10.seconds) ?: return null
+        val said = r.stdout.lines().associate { it.substringBefore('=') to it.substringAfter('=').trim() }
+        if (said["LoadState"] !in LOADED) return null
+        return when (said["ActiveState"]) {
             // Still running in some form. For the kill switch, anything short of stopped counts as up.
             "active", "reloading", "refreshing", "activating", "deactivating" -> true
             "inactive", "failed" -> false
@@ -64,6 +67,8 @@ class Systemctl(private val systemctl: Path, private val runner: ProcessRunner) 
     private fun valid(unit: String): Boolean = UNIT.matches(unit).also { if (!it) log.error("Refused a bad systemd unit name") }
 
     private companion object {
+        /** A masked unit can't be started, but one that was masked while it ran is still up. */
+        val LOADED = setOf("loaded", "masked")
         val log = LoggerFactory.getLogger(Systemctl::class.java)
     }
 }

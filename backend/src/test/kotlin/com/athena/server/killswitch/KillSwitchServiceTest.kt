@@ -7,6 +7,7 @@ import com.athena.server.plugins.ApiException
 import com.athena.server.repository.Database
 import com.athena.server.repository.SettingKeys
 import com.athena.server.repository.SettingsRepository
+import com.athena.server.repository.queryOne
 import com.athena.server.services.AuditLog
 import com.athena.server.services.AuditType
 import com.athena.server.services.KillSwitchFlag
@@ -23,6 +24,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
@@ -32,6 +34,7 @@ import kotlinx.coroutines.withTimeout
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermissions
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.io.path.exists
@@ -360,6 +363,55 @@ class KillSwitchServiceTest {
     }
 
     @Test
+    fun `a hanging SD card holds up nothing that closes`(): Unit = runBlocking {
+        val server = Process()
+        unlock(server)
+        server.service.sync()
+        val hang = CountDownLatch(1)
+        val stuck = launch(Dispatchers.Default) { db.read { hang.await() } }
+        delay(50.milliseconds)
+        // The watch loop is caught by it first, and holds its lock.
+        val watch = launch(Dispatchers.Default) { server.service.sync() }
+        delay(50.milliseconds)
+        val press = async(Dispatchers.Default) { server.service.engage(OWNER, "button") }
+        try {
+            withTimeout(1.seconds) {
+                while (!server.flag.engaged || vault.isUnlocked(1) || control.active.isNotEmpty()) delay(10.milliseconds)
+            }
+            val result = withTimeout(30.seconds) { press.await() }
+            assertTrue(result.lockdown, "from memory")
+            assertTrue(result.problems.any { "may not last through a restart" in it }, "${result.problems}")
+            assertTrue(marker.exists(), "the file could be written, so it lasts through a restart")
+            val refused = assertFailsWith<ApiException> { withTimeout(10.seconds) { server.service.release(OWNER) } }
+            assertEquals(503, refused.status.value)
+            assertTrue(server.flag.engaged)
+        } finally {
+            hang.countDown()
+        }
+        stuck.join()
+        watch.join()
+        repeat(3) { server.service.sync() }
+        server.lockdown.sync()
+        assertTrue(server.flag.engaged)
+        assertEquals("true", row())
+        assertTrue(Process().lockdown.isOn())
+        assertTrue(sessions.calls.get() > 0)
+    }
+
+    @Test
+    fun `noticing a release writes nothing, so it can't undo a new kill`(): Unit = runBlocking {
+        val server = Process()
+        server.service.engage(OWNER, "button")
+        server.service.sync()
+        Process().apply { flag.load() }.service.release(Actor.SYSTEM)
+        val writtenAt = clock.millis()
+        clock.advance(5.seconds)
+        server.service.sync()
+        assertFalse(server.flag.engaged)
+        assertEquals(writtenAt, db.read { c -> c.queryOne("SELECT updated_at FROM settings WHERE key = ?", SettingKeys.KILL_SWITCH) { it.getLong(1) } })
+    }
+
+    @Test
     fun `one missing half is put back, but not at the first look`(): Unit = runBlocking {
         val server = Process()
         server.service.engage(OWNER, "button")
@@ -391,7 +443,6 @@ class KillSwitchServiceTest {
     fun `releasing starts only Athena's tunnel, keeps Lockdown and drops the vault key`(): Unit = runBlocking {
         val server = Process()
         server.service.engage(OWNER, "button")
-        vault.put(1, ByteArray(32)) // As the master password check does.
         val released = server.service.release(OWNER)
         assertEquals(UnitState.RUNNING, released.tunnel)
         assertEquals(setOf(TUNNEL), control.active.toSet())
@@ -407,11 +458,9 @@ class KillSwitchServiceTest {
     fun `it stays on when releasing fails`(): Unit = runBlocking {
         val server = Process()
         server.service.engage(OWNER, "button")
-        vault.put(1, ByteArray(32))
         readOnly(dir)
         assertFailsWith<ApiException> { server.service.release(OWNER) }
         assertTrue(server.flag.engaged)
-        assertFalse(vault.isUnlocked(1))
         assertFalse(TUNNEL in control.active)
 
         writable(dir)

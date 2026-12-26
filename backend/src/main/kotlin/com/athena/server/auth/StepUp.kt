@@ -8,6 +8,7 @@ import com.athena.server.models.UserPrincipal
 import com.athena.server.plugins.Errors
 import com.athena.server.services.AuditLog
 import com.athena.server.services.AuditType
+import com.athena.server.services.LockdownService
 import com.athena.server.services.MasterPasswordCheck
 import com.athena.server.services.VaultKeyHolder
 import org.slf4j.Logger
@@ -76,26 +77,33 @@ class StepUpService(
 }
 
 /**
- * The master password check for signed-in actions (Lockdown off, kill switch release, crypto changes). A wrong
- * password counts toward the sign-in block like a wrong second factor; a right one opens the vault for this run.
+ * The master password: checked for signed-in actions (kill switch release, crypto changes), and used to turn Lockdown
+ * off, which is the only thing that opens the vault. A wrong one counts toward the sign-in block like a wrong second
+ * factor.
  */
 class MasterPasswordService(
     private val users: UserRepository,
     private val masterKey: MasterKey,
     private val limits: SignInLimits,
+    private val lockdown: LockdownService,
     private val vaultKeys: VaultKeyHolder,
     private val audit: AuditLog,
 ) : MasterPasswordCheck {
     override suspend fun check(user: UserPrincipal, client: ClientContext, password: String): Boolean {
         val stored = users.byId(user.userId) ?: return false
-        return check(stored, Actor(stored.id, user.sessionId, client.ip, client.ingress), client, password, step = null)
+        val key = unlock(stored, Actor(stored.id, user.sessionId, client.ip, client.ingress), client, password, step = null) ?: return false
+        key.fill(0)
+        return true
     }
 
-    /** The same for a sign-in that isn't finished yet. [step] says in the security log where it happened. */
-    suspend fun check(user: User, actor: Actor, client: ClientContext, password: String, step: String?): Boolean {
+    /**
+     * Turns Lockdown off and opens the vault, if [password] is right. [step] says in the security log where it
+     * happened. The key is kept only once Lockdown is off, so a failure in between leaves the vault shut.
+     */
+    suspend fun liftLockdown(user: User, actor: Actor, client: ClientContext, password: String, step: String? = null): Boolean {
         val key = unlock(user, actor, client, password, step) ?: return false
         try {
-            vaultKeys.put(user.id, key)
+            lockdown.turnOffVerified(actor) { vaultKeys.put(user.id, key) }
             upgradeWrap(user, client, password, key)
         } finally {
             key.fill(0)
@@ -103,7 +111,7 @@ class MasterPasswordService(
         return true
     }
 
-    /** The vault key without keeping it, or null for a wrong password or a blocked account. Zero it when done. */
+    /** The vault key, or null for a wrong password or a blocked account. Zero it when done. */
     suspend fun unlock(user: User, actor: Actor, client: ClientContext, password: String, step: String?): ByteArray? =
         limits.attempt(user.id, client, FailureKind.MASTER) {
             masterKey.unlock(user.id, password, user.masterWrap, client.ingress).also { key ->

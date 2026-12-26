@@ -2,6 +2,8 @@ package com.athena.server.services
 
 import com.athena.server.repository.SettingKeys
 import com.athena.server.repository.SettingsRepository
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermissions
@@ -22,27 +24,32 @@ class KillSwitchFlag(private val settings: SettingsRepository, private val marke
         engaged = Files.exists(markerFile) || settings.getOr(SettingKeys.KILL_SWITCH, "false") == "true"
     }
 
-    /**
-     * Engaging sets the in-memory flag first (the tunnel listener closes at once), then the marker file, then the
-     * database. Releasing goes the other way round. A failure to write is thrown after the in-memory flag is set,
-     * so engaging always closes the listener even when storage is broken.
-     */
-    suspend fun set(on: Boolean) {
-        if (on) {
-            engaged = true
-            try {
-                if (!Files.exists(markerFile)) {
-                    markerFile.parent?.let { Files.createDirectories(it) }
-                    Files.createFile(markerFile, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))
-                }
-            } finally {
-                // Either half alone survives a restart, so the row is written even if the file couldn't be.
-                settings.put(SettingKeys.KILL_SWITCH, "true")
+    /** Closes the tunnel listener at once, from memory alone. True if it was open until now. */
+    @Synchronized
+    fun close(): Boolean = !engaged.also { engaged = true }
+
+    /** Forgets the switch in memory. Only for when the file and the row are both known to be gone. */
+    fun forget() {
+        engaged = false
+    }
+
+    /** Writes the marker file, then the database row. Either half alone survives a restart, so one failing doesn't stop the other. */
+    suspend fun save() {
+        try {
+            if (!Files.exists(markerFile)) {
+                markerFile.parent?.let { Files.createDirectories(it) }
+                Files.createFile(markerFile, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))
             }
-        } else {
-            settings.put(SettingKeys.KILL_SWITCH, "false")
-            Files.deleteIfExists(markerFile)
-            engaged = false
+        } finally {
+            settings.put(SettingKeys.KILL_SWITCH, "true")
         }
+    }
+
+    /** Removes the row, then the file. Memory stays as it was until [forget]. */
+    suspend fun clear() {
+        settings.put(SettingKeys.KILL_SWITCH, "false")
+        // Whoever asked may have given up on a slow SD card and said that the switch stays on. Then it must.
+        currentCoroutineContext().ensureActive()
+        Files.deleteIfExists(markerFile)
     }
 }

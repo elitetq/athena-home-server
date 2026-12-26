@@ -114,23 +114,6 @@ class PasswordHasher(
         return Verification(ok, ok && !parsed.params.atLeast(params))
     }
 
-    private data class Parsed(val params: Argon2Params, val salt: ByteArray, val hash: ByteArray)
-
-    /** Parses `$argon2id$v=19$m=<kib>,t=<n>,p=<n>$<salt>$<hash>`; null for anything else. */
-    private fun decode(encoded: String): Parsed? {
-        val parts = encoded.split('$')
-        if (parts.size != 6 || parts[0].isNotEmpty() || parts[1] != "argon2id" || parts[2] != "v=19") return null
-        val kv = parts[3].split(',').associate { it.substringBefore('=') to it.substringAfter('=', "") }
-        if (kv.keys != setOf("m", "t", "p")) return null
-        val p = Argon2Params(kv["m"]?.toIntOrNull() ?: return null, kv["t"]?.toIntOrNull() ?: return null, kv["p"]?.toIntOrNull() ?: return null)
-        // Never run a hash with parameters weaker than the floor, whatever the stored string says, nor absurd ones.
-        if (!p.atLeast(Argon2Params.FLOOR) || p.memoryKiB > 1024 * 1024 || p.iterations > 20 || p.parallelism > 8) return null
-        val dec = Base64.getDecoder()
-        val salt = runCatching { dec.decode(parts[4]) }.getOrNull()?.takeIf { it.size in 16..64 } ?: return null
-        val hash = runCatching { dec.decode(parts[5]) }.getOrNull()?.takeIf { it.size in 16..64 } ?: return null
-        return Parsed(p, salt, hash)
-    }
-
     private fun checkLength(password: String) {
         require(password.length in 1..MAX_LENGTH) { "Passwords are 1 to $MAX_LENGTH characters" }
     }
@@ -139,6 +122,26 @@ class PasswordHasher(
         const val MAX_LENGTH = 256
         private const val SALT_BYTES = 16
         private val B64 = Base64.getEncoder().withoutPadding()
+
+        /** The settings [encoded] was really made with, or null if it isn't one of ours. */
+        fun paramsOf(encoded: String): Argon2Params? = decode(encoded)?.params
+
+        private data class Parsed(val params: Argon2Params, val salt: ByteArray, val hash: ByteArray)
+
+        /** Parses `$argon2id$v=19$m=<kib>,t=<n>,p=<n>$<salt>$<hash>`; null for anything else. */
+        private fun decode(encoded: String): Parsed? {
+            val parts = encoded.split('$')
+            if (parts.size != 6 || parts[0].isNotEmpty() || parts[1] != "argon2id" || parts[2] != "v=19") return null
+            val kv = parts[3].split(',').associate { it.substringBefore('=') to it.substringAfter('=', "") }
+            if (kv.keys != setOf("m", "t", "p")) return null
+            val p = Argon2Params(kv["m"]?.toIntOrNull() ?: return null, kv["t"]?.toIntOrNull() ?: return null, kv["p"]?.toIntOrNull() ?: return null)
+            // Never run a hash with parameters weaker than the floor, whatever the stored string says, nor absurd ones.
+            if (!p.atLeast(Argon2Params.FLOOR) || p.memoryKiB > 1024 * 1024 || p.iterations > 20 || p.parallelism > 8) return null
+            val dec = Base64.getDecoder()
+            val salt = runCatching { dec.decode(parts[4]) }.getOrNull()?.takeIf { it.size in 16..64 } ?: return null
+            val hash = runCatching { dec.decode(parts[5]) }.getOrNull()?.takeIf { it.size in 16..64 } ?: return null
+            return Parsed(p, salt, hash)
+        }
 
         private fun encode(p: Argon2Params, salt: ByteArray, hash: ByteArray) = listOf(
             "", "argon2id", "v=19", "m=${p.memoryKiB},t=${p.iterations},p=${p.parallelism}", B64.encodeToString(salt), B64.encodeToString(hash),

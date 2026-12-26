@@ -1,6 +1,7 @@
 package com.athena.server.killswitch
 
 import com.athena.server.config.UnitRef
+import com.athena.server.metrics.Bounded
 import com.athena.server.models.Actor
 import com.athena.server.models.Ingress
 import com.athena.server.plugins.Errors
@@ -21,6 +22,7 @@ import com.athena.server.services.SessionRevoker
 import com.athena.server.services.VaultKeyHolder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
@@ -32,6 +34,7 @@ import org.slf4j.LoggerFactory
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.concurrent.TimeoutException
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -49,6 +52,9 @@ class Released(val tunnel: UnitState)
  * `athena-admin kill` does the same from another process, which can't reach this one's memory. [start] watches the
  * marker file and the database for that and does the in-memory part here. It also keeps stopping the units for as
  * long as the switch is on, in case something starts them again.
+ *
+ * Everything that touches the SD card has a time limit. A card that hangs is a likely companion of the day this is
+ * needed, and it must not keep the tunnels open.
  */
 class KillSwitchService(
     private val flag: KillSwitchFlag,
@@ -72,6 +78,7 @@ class KillSwitchService(
 
     /** Held only while the flag is read or written, so engaging never waits on systemd. */
     private val flagLock = Mutex()
+    private val storage = Bounded(background)
 
     /** Held while everything is being closed or opened again. */
     private val running = Mutex()
@@ -98,16 +105,21 @@ class KillSwitchService(
      * if the request that asked for it is cut off, which happens when that request came through the tunnel.
      */
     suspend fun engage(actor: Actor, source: String): Engaged = withContext(NonCancellable) {
-        // Before waiting for anything, so the listener closes at once. Always saved: another process may have just
-        // cleared the file and the row, and this press must not be taken for that release.
-        val pressed = turnOn()
+        // From memory and before waiting for anything: the listener closes, the vault key goes, the tunnels are told to stop.
+        val closed = flag.close()
+        vaultKeys.wipeAll()
         val shared = !running.tryLock()
+        val stopping = if (shared) emptyList() else stopUnits()
+        // Always saved: another process may have just cleared the file and the row, and this press must not be taken
+        // for that release.
+        val pressed = turnOn()
         if (shared) running.lock()
         try {
             // A release may have finished between the press and here, and would have cleared the flag again.
             val now = if (flag.engaged) pressed else turnOn().also { last = null }
             // If someone else was closing everything just now, share that result instead of doing it all again.
-            last?.takeIf { shared } ?: closeEverything(actor, source, pressed.fresh || now.fresh, now.saved)
+            last?.takeIf { shared }
+                ?: closeEverything(actor, source, closed || pressed.fresh || now.fresh, now.saved, stopping.ifEmpty { stopUnits() })
         } finally {
             running.unlock()
         }
@@ -116,8 +128,7 @@ class KillSwitchService(
     private class Press(val fresh: Boolean, val saved: Boolean)
 
     private suspend fun turnOn(): Press = flagLock.withLock {
-        val fresh = !flag.engaged
-        Press(fresh, save())
+        Press(flag.close(), save())
     }
 
     /**
@@ -127,12 +138,7 @@ class KillSwitchService(
     suspend fun release(actor: Actor): Released = withContext(NonCancellable) {
         running.withLock {
             if (!flag.engaged) throw Errors.conflict("The kill switch isn't on.", "not_engaged")
-            try {
-                unitsLock.withLock { open(actor) }
-            } finally {
-                // The master password check put the vault key in memory. If Lockdown is still on, it can't stay there.
-                if (lockdown.isOn()) vaultKeys.wipeAll()
-            }
+            unitsLock.withLock { open(actor) }
             notifier.send(
                 Notification("The kill switch is off", "Athena can be reached from the internet again. Lockdown stays as it was.", Priority.HIGH, listOf("unlock")),
             )
@@ -144,9 +150,9 @@ class KillSwitchService(
         last = null
         flagLock.withLock {
             // A session from before the kill switch must not come back to life, whatever failed back then.
-            sessions.revokeAllOnIngress(Ingress.TUNNEL, "kill switch")
+            inTime("signing out sessions from the internet") { sessions.revokeAllOnIngress(Ingress.TUNNEL, "kill switch") }
             // Audited first: if that can't be written, the switch stays on.
-            audit.record(AuditType.KILL_SWITCH_OFF, actor)
+            inTime("auditing the release") { audit.record(AuditType.KILL_SWITCH_OFF, actor) }
             clearFlag()
         }
         unitUp = false
@@ -161,11 +167,15 @@ class KillSwitchService(
 
     // ---- closing
 
-    private suspend fun closeEverything(actor: Actor, source: String, fresh: Boolean, saved: Boolean): Engaged {
-        // Stopping starts here and is waited for last: cloudflared can take 30 s to stop, and nothing below may wait for that.
-        val stopping = listOfNotNull(tunnelUnit, streamUnit).map { ref ->
-            background.launch { attempt("stopping a tunnel unit") { control.stop(ref.unit) } }
-        }
+    /** Only starts it. cloudflared can take 30 s to stop, and nothing else may wait for that. */
+    private fun stopUnits(): List<Job> = listOfNotNull(tunnelUnit, streamUnit).map { ref ->
+        background.launch { attempt("stopping a tunnel unit") { control.stop(ref.unit) } }
+    }
+
+    private suspend fun closeEverything(
+        actor: Actor, source: String, fresh: Boolean, saved: Boolean, stopping: List<Job> = stopUnits(),
+    ): Engaged {
+        vaultKeys.wipeAll()
         if (fresh) {
             notifier.send(Notification("The kill switch is on", "Athena is closed to the internet.", Priority.URGENT, listOf("octagonal_sign")))
         }
@@ -173,8 +183,7 @@ class KillSwitchService(
         // It can be on although a part of turning it on failed, and the answer must say what is true now.
         val locked = lockDone || attempt("checking Lockdown") { lockdown.isOn() } == true
         val signedOut = signOutTunnel()
-        vaultKeys.wipeAll()
-        if (fresh) attempt("auditing the kill switch") { audit.record(AuditType.KILL_SWITCH_ON, actor, mapOf("source" to source)) }
+        if (fresh) stored("auditing the kill switch") { audit.record(AuditType.KILL_SWITCH_ON, actor, mapOf("source" to source)) }
 
         withTimeoutOrNull(unitWait) { stopping.joinAll() }
         val tunnel = check(tunnelUnit)
@@ -209,13 +218,13 @@ class KillSwitchService(
         if (ref == null) UnitState.NOT_SET_UP else runWithin(background, CHECK_WAIT) { control.stateOf(ref.unit) } ?: UnitState.UNKNOWN
 
     private suspend fun turnLockdownOn(actor: Actor): Boolean {
-        val done = attempt("turning Lockdown on") { lockdown.turnOn(actor, "kill switch") } != null
+        val done = stored("turning Lockdown on", LOCK_WAIT) { lockdown.turnOn(actor, "kill switch") } != null
         lockFailed = !done
         return done
     }
 
     private suspend fun signOutTunnel(): Boolean {
-        val done = attempt("signing out sessions from the internet") { sessions.revokeAllOnIngress(Ingress.TUNNEL, "kill switch") } != null
+        val done = stored("signing out sessions from the internet") { sessions.revokeAllOnIngress(Ingress.TUNNEL, "kill switch") } != null
         signOutFailed = !done
         return done
     }
@@ -232,11 +241,11 @@ class KillSwitchService(
 
     // ---- the flag, always under flagLock
 
-    /** Turns the flag on and saves it as the marker file and the database row. True if at least one was written. */
+    /** Saves the flag as the marker file and the database row. True if at least one was written. */
     private suspend fun save(): Boolean {
-        val both = attempt("saving the kill switch") { withContext(Dispatchers.IO) { flag.set(true) } } != null
+        val both = stored("saving the kill switch") { withContext(Dispatchers.IO) { flag.save() } } != null
         // The flag stops at the first failure. Either half alone survives a restart, so try the row by itself.
-        val row = both || attempt("saving the kill switch in the database") { settings.put(SettingKeys.KILL_SWITCH, "true") } != null
+        val row = both || stored("saving the kill switch in the database") { settings.put(SettingKeys.KILL_SWITCH, "true") } != null
         val saved = row || fileState() == true
         seenSaved = seenSaved || saved
         halfSaved = 0
@@ -244,14 +253,35 @@ class KillSwitchService(
     }
 
     private suspend fun clearFlag() {
+        // If this fails half-way, the gone half must be put back and not be taken for a release.
+        seenSaved = false
         try {
-            withContext(Dispatchers.IO) { flag.set(false) }
+            inTime("clearing the kill switch") { withContext(Dispatchers.IO) { flag.clear() } }
         } catch (e: IOException) {
             log.error("Could not remove the kill switch file", e)
             throw Errors.unavailable("The kill switch couldn't be turned off. Try again, or run athena-admin unkill on the Pi.")
         }
+        forgetFlag()
+    }
+
+    private fun forgetFlag() {
+        flag.forget()
         seenSaved = false
         halfSaved = 0
+    }
+
+    // ---- time limits for storage
+
+    /** One step that needs the SD card. Null if it failed or took too long; the steps after it still run. */
+    private suspend fun <T : Any> stored(what: String, limit: Duration = STORAGE_WAIT, step: suspend () -> T?): T? =
+        attempt(what) { storage.run(what, limit, step) }
+
+    /** One step of a release. It must work, and in time, or the switch stays on. */
+    private suspend fun inTime(what: String, step: suspend () -> Unit) = try {
+        storage.run("release: $what", STORAGE_WAIT, step)
+    } catch (e: TimeoutException) {
+        log.error("The kill switch stays on: {}", e.message)
+        throw Errors.unavailable("The storage doesn't answer, so the kill switch stays on. Try again, or run athena-admin unkill on the Pi.")
     }
 
     // ---- the watch loops
@@ -262,18 +292,20 @@ class KillSwitchService(
         var noticed = false
         flagLock.withLock {
             val file = fileState()
-            val row = attempt("reading the kill switch") { rowState() }
+            val row = rowState()
             firstLook = false
             val saved = row == true || file == true
             when {
                 !flag.engaged && saved -> {
+                    flag.close()
                     save()
                     noticed = true
                 }
                 !flag.engaged -> Unit
                 releasedElsewhere(row, file) -> {
                     log.warn("The kill switch was released from another process")
-                    clearFlag()
+                    // Memory only: both halves are gone already, and writing here could undo a new `athena-admin kill`.
+                    forgetFlag()
                     last = null
                 }
                 row == true && file == true -> {
@@ -304,23 +336,26 @@ class KillSwitchService(
     private fun releasedElsewhere(row: Boolean?, file: Boolean?) = seenSaved && row == false && file == false
 
     /** True if the file is there, false if it surely isn't, null if that can't be told. */
-    private suspend fun fileState(): Boolean? = withContext(Dispatchers.IO) {
-        when {
-            Files.exists(markerFile) -> true
-            Files.notExists(markerFile) -> false
-            else -> null
+    private suspend fun fileState(): Boolean? = stored("looking for the kill switch file") {
+        withContext(Dispatchers.IO) {
+            when {
+                Files.exists(markerFile) -> true
+                Files.notExists(markerFile) -> false
+                else -> null
+            }
         }
     }
 
-    /** Reads past the settings cache, which only sees this process's own writes. */
-    private suspend fun rowState(): Boolean =
+    /** Reads past the settings cache, which only sees this process's own writes. Null if it can't be read. */
+    private suspend fun rowState(): Boolean? = stored("reading the kill switch") {
         db.read { c -> c.queryOne("SELECT value FROM settings WHERE key = ?", SettingKeys.KILL_SWITCH) { it.getString(1) } } == "true"
+    }
 
     /** While engaged, stops any tunnel unit that isn't down. */
     internal suspend fun holdUnitsDown() {
         if (!flag.engaged) return
         // The CLI may have released it and started the tunnel a moment ago. [sync] will notice; don't stop it again here.
-        val released = flagLock.withLock { releasedElsewhere(attempt("reading the kill switch") { rowState() }, fileState()) }
+        val released = flagLock.withLock { releasedElsewhere(rowState(), fileState()) }
         if (released) return
         unitsLock.withLock {
             if (!flag.engaged) return
@@ -336,5 +371,9 @@ class KillSwitchService(
         val SYNC_EVERY = 5.seconds
         val UNITS_EVERY = 30.seconds
         val CHECK_WAIT = 5.seconds
+        val STORAGE_WAIT = 3.seconds
+
+        /** Longer, because closing the remote desktop belongs to it. */
+        val LOCK_WAIT = 8.seconds
     }
 }

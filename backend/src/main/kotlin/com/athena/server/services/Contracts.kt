@@ -119,8 +119,8 @@ interface SessionRevoker {
 
 /**
  * Checks the master password of a signed-in user. Implemented by the auth module: it counts a wrong password
- * toward the sign-in block (like a wrong second factor), audits it, and on success puts the vault key in
- * [VaultKeyHolder].
+ * toward the sign-in block (like a wrong second factor) and audits it. The vault stays as it was: only turning
+ * Lockdown off opens it.
  */
 interface MasterPasswordCheck {
     suspend fun check(user: UserPrincipal, client: ClientContext, password: String): Boolean

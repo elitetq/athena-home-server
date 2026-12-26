@@ -172,7 +172,7 @@ private fun Route.signedInRoutes(app: AppComponents) {
     )
     killSwitchRoutes(core.killSwitch, lockdown, core.master, core.clock)
     vaultRoutes(app.vault, lockdown, core.clock)
-    securityRoutes(SecurityRouteDeps(core.clock, config, core.crypto, app.auditReader, core.backups, lockdown))
+    securityRoutes(SecurityRouteDeps(core.clock, config, core.crypto, app.auditReader, core.backups, lockdown, core.users))
     auditRoutes(app.auditReader, lockdown)
     settingsRoutes(app.siteSettings, lockdown, audit)
 
