@@ -1,23 +1,42 @@
 package com.athena.server.tools
 
+import com.athena.server.auth.AccountAdmin
 import com.athena.server.auth.TotpService
+import com.athena.server.auth.UserRepository
 import com.athena.server.crypto.SecretBox
+import com.athena.server.models.Actor
+import com.athena.server.repository.Database
+import com.athena.server.repository.SettingsRepository
+import com.athena.server.services.LockdownService
 import com.athena.server.testing.MutableClock
+import com.athena.server.testing.RecordingAudit
+import com.athena.server.testing.RecordingNotifier
 import com.athena.server.testing.testConfig
+import kotlinx.coroutines.runBlocking
 import java.nio.file.Files
+import kotlin.io.path.createDirectory
 import kotlin.io.path.deleteRecursively
 import kotlin.io.path.exists
+import kotlin.io.path.listDirectoryEntries
+import kotlin.io.path.readBytes
+import kotlin.io.path.writeBytes
 import kotlin.io.path.writeText
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 class AdminCliTest {
     private val dir = Files.createTempDirectory("athena-cli")
     private val clock = MutableClock()
-    private val config = testConfig(mapOf("ATHENA_DATA_DIR" to dir.toString(), "ATHENA_RUNTIME_DIR" to "$dir/run"))
+    private val config = testConfig(
+        mapOf(
+            "ATHENA_DATA_DIR" to dir.toString(), "ATHENA_RUNTIME_DIR" to "$dir/run",
+            "ATHENA_BACKUP_DIR" to "$dir/backups", "ATHENA_BACKUP_RECIPIENT" to "$dir/pub",
+        ),
+    )
 
     /** Types [answers] in order. "CODE" is replaced by the code for the secret that was shown. */
     private inner class Person(vararg answers: String) : Terminal {
@@ -71,6 +90,75 @@ class AdminCliTest {
         config.databasePath.writeText("this is not a database")
         assertEquals(1, run("kill").first)
         assertTrue(dir.resolve("killswitch").exists())
+    }
+
+    private fun addOwner() {
+        run("init")
+        assertEquals(0, run("user add", "owner", "", PASSWORD, PASSWORD, MASTER, MASTER, "CODE").first)
+        clock.advance(60.seconds)
+    }
+
+    @Test
+    fun `every way to reset an account`() {
+        addOwner()
+        val (reset, note) = run("user reset-password owner", "another long password", "another long password")
+        assertEquals(0, reset, note)
+        assertTrue(AccountAdmin.VAULT_NOTE in note)
+        assertEquals(1, run("user reset-password owner", "short", "short").first)
+        assertEquals(0, run("user reset-totp owner", "CODE").first)
+        val codes = run("user recovery-codes owner").second.lines().filter { it.startsWith("  ") }
+        assertEquals(10, codes.toSet().size)
+        assertEquals(0, run("user sign-out owner").first)
+        assertEquals(0, run("user unblock owner").first)
+        assertTrue("no passkeys" in run("user passkeys owner").second)
+        assertEquals(1, run("user remove-passkey owner 1").first)
+        assertEquals(2, run("user remove-passkey owner one").first)
+        for (command in listOf("sign-out", "unblock", "recovery-codes", "passkeys", "reset-totp")) {
+            assertEquals(1, run("user $command nobody").first, command)
+        }
+        assertEquals(0, run("audit verify").first)
+    }
+
+    @Test
+    fun `Lockdown can be turned on from here`() {
+        addOwner()
+        Database.open(config.databasePath, create = false).use { db ->
+            runBlocking { LockdownService(SettingsRepository(db, clock), RecordingAudit(), RecordingNotifier()).turnOffVerified(Actor.SYSTEM) }
+        }
+        assertTrue("Lockdown:     off" in run("status").second)
+        assertEquals(0, run("lockdown").first)
+        assertTrue("Lockdown:     on" in run("status").second)
+    }
+
+    @Test
+    fun `a backup opens with the private key only, and only an unchanged one`() {
+        addOwner()
+        assertEquals(1, run("backup run").first, "there is no key yet")
+        dir.resolve("backups").createDirectory()
+        assertEquals(0, run("backup keygen $dir/pub $dir/priv").first)
+        val (made, said) = run("backup run")
+        assertEquals(0, made, said)
+        val signer = run("backup signer").second
+        assertTrue(signer in said)
+        val file = dir.resolve("backups").listDirectoryEntries("*").single()
+        assertTrue("Last backup:  none yet" !in run("status").second)
+
+        val (opened, warned) = run("backup decrypt $file $dir/open.db --key $dir/priv")
+        assertEquals(0, opened, warned)
+        assertTrue("Nobody checked who made this backup" in warned)
+        Database.open(dir.resolve("open.db"), create = false).use { db ->
+            assertEquals(1, runBlocking { UserRepository(db, clock).count() })
+        }
+        assertFalse("Nobody checked" in run("backup decrypt $file $dir/pinned.db --key $dir/priv --signer $signer").second)
+        assertEquals(1, run("backup decrypt $file $dir/pinned.db --key $dir/priv").first, "never overwritten")
+        assertEquals(1, run("backup decrypt $file $dir/x.db --key $dir/priv --signer ${"0".repeat(signer.length)}").first)
+
+        run("backup keygen $dir/pub2 $dir/priv2")
+        assertEquals(1, run("backup decrypt $file $dir/x.db --key $dir/priv2").first, "someone else's key")
+        val bytes = file.readBytes()
+        file.writeBytes(bytes.also { it[it.size / 2] = (it[it.size / 2] + 1).toByte() })
+        assertEquals(1, run("backup decrypt $file $dir/x.db --key $dir/priv").first, "changed")
+        assertEquals(emptyList(), dir.listDirectoryEntries("*x.db*"), "nothing is left behind")
     }
 
     @Test

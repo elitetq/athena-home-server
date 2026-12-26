@@ -17,6 +17,7 @@ import com.athena.server.plugins.configureOriginCheck
 import com.athena.server.plugins.configureRateLimits
 import com.athena.server.plugins.configureRequestContext
 import com.athena.server.plugins.configureSerialization
+import com.athena.server.plugins.configureUninterruptedChanges
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.cookie
 import io.ktor.client.request.header
@@ -67,6 +68,7 @@ fun Application.installTestPlugins(config: AppConfig, sessions: SessionAuthentic
     configureSerialization()
     configureErrors()
     configureRequestContext(TestResolver(config, tunnelOpen))
+    configureUninterruptedChanges()
     configureBodyLimit()
     configureOriginCheck(config.network.allowedOrigins)
     configureRateLimits()

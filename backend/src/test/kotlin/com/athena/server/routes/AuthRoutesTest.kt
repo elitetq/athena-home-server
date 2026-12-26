@@ -12,6 +12,7 @@ import com.athena.server.auth.StepUpService
 import com.athena.server.auth.TotpService
 import com.athena.server.auth.User
 import com.athena.server.auth.UserRepository
+import com.athena.server.config.Argon2Params
 import com.athena.server.crypto.Argon2Runner
 import com.athena.server.crypto.KeyRing
 import com.athena.server.crypto.MasterKey
@@ -61,12 +62,16 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.nio.file.Files
+import java.util.concurrent.CountDownLatch
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -77,6 +82,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -94,8 +100,11 @@ internal class AuthStack(env: Map<String, String?> = emptyMap()) : AutoCloseable
     val config = testConfig(env)
     val db = Database.inMemory()
     private val keys = KeyRing(Rand.bytes(32))
-    private val runner = Argon2Runner(4, 30.seconds)
+    val runner = Argon2Runner(4, 30.seconds)
     val hasher = PasswordHasher(runner, config.auth.argon2, keys.pepper)
+
+    /** Hashes as an installation with older settings did. */
+    fun hasherWith(params: Argon2Params) = PasswordHasher(runner, params, keys.pepper)
     val masterKey = MasterKey(runner, config.auth.vaultArgon2, keys.masterPepper)
     val audit = RecordingAudit()
     val alerts = RecordingAlerts()
@@ -258,6 +267,28 @@ class AuthRoutesTest {
         assertEquals(done.json.getValue("session").jsonObject["csrfToken"], me["csrfToken"])
         assertEquals("PRIVATE", me.getValue("ingress").jsonPrimitive.content)
     }
+
+    @Test
+    fun `an old hash is replaced at sign-in, in the visitor's own queue`() = AuthStack(mapOf("ATHENA_ARGON2_ITERATIONS" to "3")).use { it.run {
+        val owner = stack.createUser()
+        stack.unlock()
+        val old = stack.hasherWith(Argon2Params.FLOOR).hash(AuthStack.PASSWORD, null)
+        stack.users.setPassword(owner.user.id, old)
+
+        // The queue of athena-admin is taken the whole time. The start-up check leaves no memory for a third hash there.
+        val held = CountDownLatch(1)
+        val admin = CoroutineScope(Dispatchers.Default).launch { stack.runner.run(null) { held.await() } }
+        try {
+            signIn(owner)
+            withTimeout(10.seconds) { while (stack.users.byId(owner.user.id)!!.passwordHash == old) delay(20.milliseconds) }
+        } finally {
+            held.countDown()
+            admin.join()
+        }
+        val check = stack.hasher.verify(AuthStack.PASSWORD, stack.users.byId(owner.user.id)!!.passwordHash, null)
+        assertTrue(check.ok)
+        assertFalse(check.needsRehash)
+    } }
 
     @Test
     fun `the session cookie lives until the browser closes`() = stack.run {

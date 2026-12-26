@@ -69,7 +69,8 @@ class BackupKeyFilesTest {
         BackupKeyFiles.generate(KemAlgorithm.X25519_MLKEM768, public, private)
         val lines = private.readLines()
         val key = lines[3].removePrefix("key ")
-        val changedKey = (if (key[0] == 'A') "B" else "A") + key.drop(1)
+        // Not the first letter: X25519 ignores the lowest bits of a private key, so some changes there leave the same key.
+        val changedKey = key.replaceRange(10, 11, if (key[10] == 'A') "B" else "A")
         val broken = listOf(
             "", "hello", lines.take(3).joinToString("\n"), (lines + "more").joinToString("\n"),
             listOf(lines[0], "algorithm x25519-mlkem1024", lines[2], lines[3]).joinToString("\n"),
