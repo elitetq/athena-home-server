@@ -54,15 +54,32 @@ class LockdownServiceTest {
     @Test
     fun `a password check from before Lockdown was turned on can't turn it off`(): Unit = runBlocking {
         val server = process()
-        val before = server.timesTurnedOn
+        val before = server.timesTurnedOn()
         server.turnOn(Actor.SYSTEM, "button")
         var kept = 0
         assertEquals("lockdown", assertFailsWith<ApiException> { server.turnOffVerified(Actor.SYSTEM, before) { kept++ } }.code)
         assertTrue(server.isOn())
         assertEquals(0, kept)
-        server.turnOffVerified(Actor.SYSTEM, server.timesTurnedOn) { kept++ }
+        server.turnOffVerified(Actor.SYSTEM, server.timesTurnedOn()) { kept++ }
         assertFalse(server.isOn())
         assertEquals(1, kept)
+    }
+
+    @Test
+    fun `nor can it undo athena-admin lockdown, noticed by the server or not`(): Unit = runBlocking {
+        val server = process()
+        // On all the time, off until the server notices, and off until just before.
+        for (step in 1..3) {
+            if (step > 1) server.turnOffVerified(Actor.SYSTEM)
+            val before = server.timesTurnedOn()
+            process().turnOn(Actor.SYSTEM, "athena-admin")
+            if (step == 3) server.sync()
+            var kept = 0
+            assertEquals("lockdown", assertFailsWith<ApiException> { server.turnOffVerified(Actor.SYSTEM, before) { kept++ } }.code)
+            assertEquals(0, kept)
+            server.sync()
+            assertTrue(server.isOn() && process().isOn())
+        }
     }
 
     @Test

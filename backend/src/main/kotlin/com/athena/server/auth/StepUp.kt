@@ -104,7 +104,7 @@ class MasterPasswordService(
      * happened. The key is kept only once Lockdown is off, so a failure in between leaves the vault shut.
      */
     suspend fun liftLockdown(user: User, actor: Actor, client: ClientContext, password: String, step: String? = null): Boolean {
-        val asOf = lockdown.timesTurnedOn
+        val asOf = lockdown.timesTurnedOn()
         val key = unlock(user, actor, client, password, step) ?: return false
         try {
             if (client.ingress == Ingress.TUNNEL && tunnelClosed()) throw Errors.lockdown()

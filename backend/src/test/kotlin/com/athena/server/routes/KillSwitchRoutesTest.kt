@@ -63,11 +63,12 @@ class KillSwitchRoutesTest {
         override suspend fun revokeAllOnIngress(ingress: Ingress, reason: String) = 0
         override suspend fun revokeAllForUser(userId: Long, exceptPublicId: String?, reason: String) = 0
     }
+    private var duringMasterCheck: suspend () -> Unit = {}
     private val master = object : MasterPasswordCheck {
-        override suspend fun check(user: UserPrincipal, client: ClientContext, password: String) = password == MASTER
+        override suspend fun check(user: UserPrincipal, client: ClientContext, password: String) = (password == MASTER).also { duringMasterCheck() }
     }
     private val service = KillSwitchService(
-        flag, dir.resolve("killswitch"), settings, db, UnitRef(TUNNEL), null, control, lockdown, revoker, vault, audit, notifier, scope,
+        flag, dir.resolve("killswitch"), settings, UnitRef(TUNNEL), null, control, lockdown, revoker, vault, audit, notifier, scope,
     )
 
     @AfterTest
@@ -145,6 +146,20 @@ class KillSwitchRoutesTest {
         assertFalse(flag.engaged)
         assertTrue(lockdown.isOn())
         assertFalse(vault.isUnlocked(1), "Lockdown is still on, so the vault stays shut")
+    }
+
+    @Test
+    fun `a press while a release still checks the master password wins`() = app {
+        val me = sessions.signIn(elevated = true)
+        engage { viaTailscale(); session(me) }
+        duringMasterCheck = { assertEquals(200, engage { viaTailscale(); session(me) }.status.value) }
+        val refused = release(me)
+        assertEquals(409, refused.status.value)
+        assertTrue("pressed_again" in refused.bodyAsText())
+        assertTrue(flag.engaged)
+        assertFalse(TUNNEL in control.active)
+        duringMasterCheck = {}
+        assertEquals(200, release(me).status.value)
     }
 
     private companion object {

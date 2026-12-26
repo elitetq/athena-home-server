@@ -5,7 +5,9 @@ import com.athena.server.repository.SettingsRepository
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.nio.file.Files
+import java.nio.file.NoSuchFileException
 import java.nio.file.Path
+import java.nio.file.attribute.FileTime
 import java.nio.file.attribute.PosixFilePermissions
 
 /**
@@ -28,46 +30,64 @@ class KillSwitchFlag(private val settings: SettingsRepository, private val marke
     @Synchronized
     fun close(): Boolean = !engaged.also { engaged = true }
 
-    /** Someone presses the switch: [close], and a release that is on its way must notice. */
+    /** Someone presses the switch: [close], and a release that is on its way must notice. True if it was open until now. */
     @Synchronized
     fun press(): Boolean {
-        presses++
+        pressed++
         return close()
     }
 
-    /** How often it was pressed. See [forget]. */
+    /** How often it was pressed in this process. */
     @Volatile
-    var presses: Long = 0
+    var pressed: Long = 0
         private set
 
     /**
+     * Every press so far, for telling later whether another one came: in this process ([here]), saved by any process
+     * ([saved]), or left in the marker file by an `athena-admin kill` that couldn't open the database ([file]).
+     */
+    data class Presses(val here: Long, val saved: String?, val file: FileTime?)
+
+    suspend fun presses() = Presses(pressed, settings.stored(SettingKeys.KILL_SWITCH_TIMES), fileTime())
+
+    /**
      * Forgets the switch in memory. Only for when the file and the row are both known to be gone. False, and nothing is
-     * forgotten, if it was pressed again since [asOf].
+     * forgotten, if it was pressed again since it had been pressed [asOf] times.
      */
     @Synchronized
     fun forget(asOf: Long): Boolean {
-        if (presses != asOf) return false
+        if (pressed != asOf) return false
         engaged = false
         return true
     }
 
-    /** Writes the marker file, then the database row. Either half alone survives a restart, so one failing doesn't stop the other. */
-    suspend fun save() {
-        try {
-            if (!Files.exists(markerFile)) {
-                markerFile.parent?.let { Files.createDirectories(it) }
-                Files.createFile(markerFile, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))
-            }
-        } finally {
-            settings.put(SettingKeys.KILL_SWITCH, "true")
-        }
+    /** Writes the marker file. It alone, or the row alone, survives a restart. */
+    fun saveFile() {
+        if (Files.exists(markerFile)) return
+        markerFile.parent?.let { Files.createDirectories(it) }
+        Files.createFile(markerFile, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))
     }
 
-    /** Removes the row, then the file. Memory stays as it was until [forget]. */
-    suspend fun clear() {
-        settings.put(SettingKeys.KILL_SWITCH, "false")
+    /** Writes the row and counts one more press, which stops a release in any process. True if the row was on already. */
+    suspend fun saveRow(): Boolean = settings.putCounting(SettingKeys.KILL_SWITCH, "true", SettingKeys.KILL_SWITCH_TIMES) == "true"
+
+    /**
+     * Removes the row, then the file, unless the switch was pressed since [asOf]. False if it was, and then a part of
+     * it may be gone and has to be saved again. Memory stays as it was until [forget].
+     */
+    suspend fun clear(asOf: Presses): Boolean {
+        if (!settings.putUnlessChanged(SettingKeys.KILL_SWITCH, "false", SettingKeys.KILL_SWITCH_TIMES, asOf.saved)) return false
         // Whoever asked may have given up on a slow SD card and said that the switch stays on. Then it must.
         currentCoroutineContext().ensureActive()
+        if (fileTime() != asOf.file) return false
         Files.deleteIfExists(markerFile)
+        // Another process that pressed it since the first step still found the file, and only wrote the row.
+        return settings.stored(SettingKeys.KILL_SWITCH) == "false"
+    }
+
+    private fun fileTime(): FileTime? = try {
+        Files.getLastModifiedTime(markerFile)
+    } catch (e: NoSuchFileException) {
+        null
     }
 }

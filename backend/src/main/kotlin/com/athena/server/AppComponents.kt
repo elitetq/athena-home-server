@@ -130,7 +130,7 @@ class Core(
     private val killSwitchFile = config.dataDir.resolve(KILL_SWITCH_FILE)
     val killSwitchFlag = KillSwitchFlag(settings, killSwitchFile)
     val killSwitch = KillSwitchService(
-        killSwitchFlag, killSwitchFile, settings, db, config.tunnelUnit, config.remote.streamTunnel, systemd,
+        killSwitchFlag, killSwitchFile, settings, config.tunnelUnit, config.remote.streamTunnel, systemd,
         lockdown, sessions, vaultKeys, audit, notifier, scope,
     )
 

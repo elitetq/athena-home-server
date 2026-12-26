@@ -45,8 +45,10 @@ fun Route.killSwitchRoutes(killSwitch: KillSwitchService, lockdown: LockdownServ
             call.requireElevated(clock)
             val body = call.receive<MasterRequest>()
             if (!killSwitch.engaged) throw Errors.conflict("The kill switch isn't on.", "not_engaged")
+            // Before the password check, which takes a second or more: a press in that time must win.
+            val asOf = killSwitch.presses()
             if (!master.check(call.user, call.client, body.masterPassword)) throw Errors.signInFailed()
-            val released = killSwitch.release(call.actor())
+            val released = killSwitch.release(call.actor(), asOf)
             call.respond(KillSwitchResponse(false, lockdown.isOn(), released.tunnel.wire))
         }
     }

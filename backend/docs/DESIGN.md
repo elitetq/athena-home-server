@@ -144,7 +144,9 @@ Kill switch (bible rule 8): `POST /api/killswitch` (allowed in Lockdown) or `ath
    If one is still up, or systemd doesn't know it, the response and a critical alert say so.
 
 Each step runs even if an earlier one failed, and storage gets a few seconds, so a hanging SD card can't hold it up. A
-release counts only once it is saved: one that ran out of time, or during which the switch is pressed again, leaves the switch on.
+release counts only once it is saved: one that ran out of time leaves the switch on. So does one during which the switch
+is pressed again, from before the master password is checked until the end: every press is counted in the database, so
+this also holds between the server and `athena-admin`.
 
 `athena-admin kill` works with wrong settings, another secret key or a broken database: it leaves the marker file,
 which is enough, and stops the units. `athena-ctl kill` tells systemd to stop them before the tool even starts, and
@@ -160,11 +162,12 @@ data drive that isn't mounted yet can't hide the marker file.
 
 Data the owner keeps here is encrypted with a random 256-bit vault key, which is itself wrapped by a key derived from
 the master password (Argon2id with the login's memory and at least one more pass, its own salt). The vault key exists
-only in memory: it is unwrapped when Lockdown is turned off with the master password, and wiped when Lockdown turns
-on, on the kill switch and at every restart. It is kept only if Lockdown is surely off, and a password check that was still running when Lockdown was turned on can't undo it. When the Argon2id settings get
+only in memory: it is unwrapped when Lockdown is turned off with the master password, and wiped when Lockdown turns on,
+on the kill switch and at every restart. It is kept only if Lockdown is surely off, and a password check that was still
+running when Lockdown was turned on, here or with `athena-admin`, can't undo it. When the Argon2id settings get
 stronger, the key is wrapped again the next time the master password opens it. So a stolen SD card (with the env file)
-still can't open the vault, and neither can a stolen session while Lockdown is on. Items are AES-256-GCM, bound to
-their row id.
+still can't open the vault, and neither can a stolen session while Lockdown is on. Items are AES-256-GCM, bound to their
+row id.
 
 `GET /api/vault` (titles), `GET /api/vault/{id}`, `POST /api/vault`, `PUT /api/vault/{id}`, `DELETE /api/vault/{id}`.
 All need an elevated session, are refused in Lockdown, and are audited without their contents. Changing the master

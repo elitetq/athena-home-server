@@ -5,10 +5,8 @@ import com.athena.server.metrics.Bounded
 import com.athena.server.models.Actor
 import com.athena.server.models.Ingress
 import com.athena.server.plugins.Errors
-import com.athena.server.repository.Database
 import com.athena.server.repository.SettingKeys
 import com.athena.server.repository.SettingsRepository
-import com.athena.server.repository.queryOne
 import com.athena.server.services.AuditLog
 import com.athena.server.services.AuditType
 import com.athena.server.services.KillSwitchFlag
@@ -62,7 +60,6 @@ class KillSwitchService(
     /** The same file [flag] was given. The tunnel units refuse to start while it exists. */
     private val markerFile: Path,
     private val settings: SettingsRepository,
-    private val db: Database,
     private val tunnelUnit: UnitRef?,
     private val streamUnit: UnitRef?,
     private val control: ServiceControl,
@@ -89,8 +86,11 @@ class KillSwitchService(
 
     private var last: Engaged? = null
 
-    /** The switch was seen saved (file or row). Only then does "both are gone" mean that someone released it. */
-    private var seenSaved = false
+    /** The last press isn't in the database yet. Until it is, "file and row are gone" doesn't mean that someone released it. */
+    private var unsaved = false
+
+    /** How many presses of this process went through [turnOn]. A later one is still on its way there. */
+    private var handled = 0L
     private var halfSaved = 0
     private var firstLook = true
 
@@ -134,23 +134,28 @@ class KillSwitchService(
 
     /** True if it could be saved. */
     private suspend fun turnOn(): Boolean = flagLock.withLock {
-        // Released by another process, and not noticed yet: then this is a new press, not the old one once more.
-        val gone = stored("looking whether it was released") { releasedElsewhere(rowState(), fileState()) }
-        if (gone == true) {
+        handled = flag.pressed
+        closeFlag()
+        val retry = unsaved
+        val rowWasOn = saveRow()
+        // Released by another process, and not noticed here yet: this is a new press, not the old one once more.
+        if (!retry && (rowWasOn ?: rowState()) == false) {
             news.set(true)
             last = null
         }
-        closeFlag()
-        save()
+        saveFile() || rowWasOn != null
     }
+
+    /** For [release]. Read it before anything that takes time, such as checking the master password. */
+    suspend fun presses(): KillSwitchFlag.Presses =
+        inTime("looking when it was pressed") { withContext(Dispatchers.IO) { flag.presses() } }
 
     /**
      * Turns the kill switch off and starts the tunnel again. Lockdown stays on. Call only after the master password
      * was checked for [actor] on the private listener, or from the admin CLI. Throws if it could not be turned off, or
-     * if it is pressed again meanwhile: then it never opens.
+     * if it was pressed again since [asOf], here or in another process: then it never opens.
      */
-    suspend fun release(actor: Actor): Released = withContext(NonCancellable) {
-        val asOf = flag.presses
+    suspend fun release(actor: Actor, asOf: KillSwitchFlag.Presses): Released = withContext(NonCancellable) {
         running.withLock {
             if (!flag.engaged) throw Errors.conflict("The kill switch isn't on.", "not_engaged")
             unitsLock.withLock { open(actor, asOf) }
@@ -161,18 +166,31 @@ class KillSwitchService(
         }
     }
 
-    private suspend fun open(actor: Actor, asOf: Long) {
+    private suspend fun open(actor: Actor, asOf: KillSwitchFlag.Presses) {
         last = null
         flagLock.withLock {
-            if (flag.presses != asOf) throw pressedAgain()
+            if (flag.pressed != asOf.here) throw pressedAgain()
             // A session from before the kill switch must not come back to life, whatever failed back then.
             inTime("signing out sessions from the internet") { sessions.revokeAllOnIngress(Ingress.TUNNEL, "kill switch") }
-            // Audited first: if that can't be written, the switch stays on.
-            inTime("auditing the release") { audit.record(AuditType.KILL_SWITCH_OFF, actor) }
-            clearFlag(asOf)
+            try {
+                // Audited first: if that can't be written, the switch stays on.
+                inTime("auditing the release") { audit.record(AuditType.KILL_SWITCH_OFF, actor) }
+                clearFlag(asOf)
+            } catch (e: Exception) {
+                auditStillOn(actor, asOf)
+                throw e
+            }
         }
         unitUp = false
         signOutFailed = false
+    }
+
+    /** The security log may say "off" by now, and it must not end there. */
+    private suspend fun auditStillOn(actor: Actor, asOf: KillSwitchFlag.Presses) {
+        val written = flag.pressed == asOf.here &&
+            stored("auditing the failed release") { audit.record(AuditType.KILL_SWITCH_ON, actor, mapOf("source" to "failed release")) } != null
+        // Otherwise the press that got in the way writes it, or the next one.
+        if (!written) news.set(true)
     }
 
     /** Runs the two watch loops. Load [KillSwitchFlag] before the listeners open, then call this. */
@@ -248,47 +266,47 @@ class KillSwitchService(
         val unit = tunnelUnit?.unit ?: return UnitState.NOT_SET_UP
         runWithin(background, unitWait) {
             control.start(unit)
-            // The switch may have been pressed again meanwhile. Its own stop could have run before this start.
-            if (flag.engaged) control.stop(unit)
+            // The switch may have been pressed again meanwhile, here or in another process. Its own stop could have run before this start.
+            if (flag.engaged || rowState() == true) control.stop(unit)
         }
         return check(tunnelUnit)
     }
 
     // ---- the flag, always under flagLock
 
-    /** Saves the flag as the marker file and the database row. True if at least one was written. */
-    private suspend fun save(): Boolean {
-        val both = stored("saving the kill switch") { withContext(Dispatchers.IO) { flag.save() } } != null
-        // The flag stops at the first failure. Either half alone survives a restart, so try the row by itself.
-        val row = both || stored("saving the kill switch in the database") { settings.put(SettingKeys.KILL_SWITCH, "true") } != null
-        val saved = row || fileState() == true
-        seenSaved = seenSaved || saved
-        halfSaved = 0
-        return saved
+    /** Puts back what is missing of the file and the row. Either alone survives a restart, so one failing doesn't stop the other. */
+    private suspend fun save() {
+        saveRow()
+        saveFile()
     }
 
-    private suspend fun clearFlag(asOf: Long) {
+    /** Whether the row was on before, or null if it couldn't be written. */
+    private suspend fun saveRow(): Boolean? = stored("saving the kill switch in the database") { flag.saveRow() }.also {
+        unsaved = it == null
+        halfSaved = 0
+    }
+
+    private suspend fun saveFile(): Boolean =
+        stored("saving the kill switch file") { withContext(Dispatchers.IO) { flag.saveFile() } } != null
+
+    private suspend fun clearFlag(asOf: KillSwitchFlag.Presses) {
         // If this fails half-way, the gone half must be put back and not be taken for a release.
-        seenSaved = false
-        try {
-            inTime("clearing the kill switch") { withContext(Dispatchers.IO) { flag.clear() } }
-        } catch (e: IOException) {
+        unsaved = true
+        val cleared = try {
+            inTime("clearing the kill switch") { withContext(Dispatchers.IO) { flag.clear(asOf) } }
+        } catch (e: Exception) {
+            // Both halves can be gone by now, and athena-admin ends right after this.
+            save()
+            if (e !is IOException) throw e
             log.error("Could not remove the kill switch file", e)
             throw Errors.unavailable("The kill switch couldn't be turned off. Try again, or run athena-admin unkill on the Pi.")
         }
-        if (!forgetFlag(asOf)) {
-            // The release is in the security log already, so this press has to be too.
-            news.set(true)
+        if (!cleared || !flag.forget(asOf.here)) {
             save()
             throw pressedAgain()
         }
-    }
-
-    private fun forgetFlag(asOf: Long): Boolean {
-        if (!flag.forget(asOf)) return false
-        seenSaved = false
+        unsaved = false
         halfSaved = 0
-        return true
     }
 
     private fun pressedAgain() = Errors.conflict("The kill switch was pressed again, so it stays on.", "pressed_again")
@@ -300,7 +318,7 @@ class KillSwitchService(
         attempt(what) { storage.run(what, limit, step) }
 
     /** One step of a release. It must work, and in time, or the switch stays on. */
-    private suspend fun inTime(what: String, step: suspend () -> Unit) = try {
+    private suspend fun <T> inTime(what: String, step: suspend () -> T): T = try {
         storage.run("release: $what", STORAGE_WAIT, step)
     } catch (e: TimeoutException) {
         log.error("The kill switch stays on: {}", e.message)
@@ -314,7 +332,6 @@ class KillSwitchService(
         val starting = firstLook
         var noticed = false
         flagLock.withLock {
-            val asOf = flag.presses
             val file = fileState()
             val row = rowState()
             firstLook = false
@@ -322,25 +339,20 @@ class KillSwitchService(
             when {
                 !flag.engaged && saved -> {
                     closeFlag()
-                    save()
+                    halfSaved = 1
                     noticed = true
                 }
                 !flag.engaged -> Unit
+                unsaved -> save()
                 releasedElsewhere(row, file) -> {
-                    log.warn("The kill switch was released from another process")
                     // Memory only: both halves are gone already, and writing here could undo a new `athena-admin kill`.
-                    forgetFlag(asOf)
+                    if (flag.forget(handled)) log.warn("The kill switch was released from another process")
+                    halfSaved = 0
                     last = null
                 }
-                row == true && file == true -> {
-                    seenSaved = true
-                    halfSaved = 0
-                }
-                else -> {
-                    // Half saved or not saved at all. A release in progress looks like this for a moment, so look twice.
-                    seenSaved = seenSaved || saved
-                    if (++halfSaved >= 2) save()
-                }
+                row == true && file == true -> halfSaved = 0
+                // Half saved. A release in progress looks like this for a moment, so look twice.
+                else -> if (++halfSaved >= 2) save()
             }
         }
         when {
@@ -357,7 +369,7 @@ class KillSwitchService(
         }
     }
 
-    private fun releasedElsewhere(row: Boolean?, file: Boolean?) = seenSaved && row == false && file == false
+    private fun releasedElsewhere(row: Boolean?, file: Boolean?) = !unsaved && row == false && file == false
 
     /** True if the file is there, false if it surely isn't, null if that can't be told. */
     private suspend fun fileState(): Boolean? = stored("looking for the kill switch file") {
@@ -371,9 +383,7 @@ class KillSwitchService(
     }
 
     /** Reads past the settings cache, which only sees this process's own writes. Null if it can't be read. */
-    private suspend fun rowState(): Boolean? = stored("reading the kill switch") {
-        db.read { c -> c.queryOne("SELECT value FROM settings WHERE key = ?", SettingKeys.KILL_SWITCH) { it.getString(1) } } == "true"
-    }
+    private suspend fun rowState(): Boolean? = stored("reading the kill switch") { settings.stored(SettingKeys.KILL_SWITCH) == "true" }
 
     /** While engaged, stops any tunnel unit that isn't down. */
     internal suspend fun holdUnitsDown() {

@@ -74,7 +74,7 @@ class KillSwitchServiceTest {
         val flag = KillSwitchFlag(settings, marker)
         val lockdown = LockdownService(settings, audit, notifier)
         val service = KillSwitchService(
-            flag, marker, settings, db, UnitRef(TUNNEL), UnitRef(STREAM), control, lockdown, sessions, vault, audit, notifier, scope, unitWait,
+            flag, marker, settings, UnitRef(TUNNEL), UnitRef(STREAM), control, lockdown, sessions, vault, audit, notifier, scope, unitWait,
         )
     }
 
@@ -96,6 +96,8 @@ class KillSwitchServiceTest {
         db.close()
         dir.toFile().deleteRecursively()
     }
+
+    private suspend fun KillSwitchService.releaseNow(actor: Actor) = release(actor, presses())
 
     private suspend fun unlock(p: Process) = p.lockdown.turnOffVerified(Actor.SYSTEM)
 
@@ -240,7 +242,7 @@ class KillSwitchServiceTest {
         server.service.holdUnitsDown()
         assertFalse(TUNNEL in control.active)
 
-        server.service.release(OWNER)
+        server.service.releaseNow(OWNER)
         server.service.holdUnitsDown()
         assertTrue(TUNNEL in control.active)
     }
@@ -269,8 +271,10 @@ class KillSwitchServiceTest {
         Files.createFile(marker)
         server.service.sync()
         assertTrue(server.flag.engaged)
-        assertEquals("true", row())
         assertTrue(control.active.isEmpty())
+        server.service.sync()
+        assertEquals("true", row())
+        assertEquals(1, audit.types().count { it == AuditType.KILL_SWITCH_ON })
     }
 
     @Test
@@ -278,7 +282,7 @@ class KillSwitchServiceTest {
         val server = Process()
         server.service.engage(OWNER, "button")
         val cli = Process().apply { flag.load() }
-        cli.service.release(Actor.SYSTEM)
+        cli.service.releaseNow(Actor.SYSTEM)
         assertTrue(server.flag.engaged)
         server.service.sync()
         assertFalse(server.flag.engaged)
@@ -293,7 +297,7 @@ class KillSwitchServiceTest {
         server.service.engage(OWNER, "button")
         val cli = Process()
         cli.flag.load()
-        cli.service.release(OWNER)
+        cli.service.releaseNow(OWNER)
         assertTrue(server.flag.engaged && TUNNEL in control.active)
         server.service.holdUnitsDown()
         assertTrue(TUNNEL in control.active)
@@ -305,7 +309,7 @@ class KillSwitchServiceTest {
         server.service.engage(OWNER, "button")
         val cli = Process()
         cli.flag.load()
-        cli.service.release(OWNER)
+        cli.service.releaseNow(OWNER)
         server.service.engage(OWNER, "button")
         assertTrue(marker.exists())
         repeat(3) { server.service.sync() }
@@ -329,10 +333,10 @@ class KillSwitchServiceTest {
         val goOn = CompletableDeferred<Unit>().also(gate::set)
         val watch = launch(Dispatchers.Default) { server.service.holdUnitsDown() }
         withTimeout(5.seconds) { checking.await() }
-        val release = async(Dispatchers.Default) { runCatching { server.service.release(OWNER) } }
+        val release = async(Dispatchers.Default) { runCatching { server.service.releaseNow(OWNER) } }
         delay(20.milliseconds)
         val press = launch(Dispatchers.Default) { server.service.engage(OWNER, "button") }
-        until { server.flag.presses == 2L }
+        until { server.flag.pressed == 2L }
         val opened = AtomicBoolean()
         val look = launch(Dispatchers.Default) { while (isActive) if (!server.flag.engaged) opened.set(true) }
         goOn.complete(Unit)
@@ -355,17 +359,116 @@ class KillSwitchServiceTest {
                 audit.record(type, actor, detail)
                 if (type != AuditType.KILL_SWITCH_OFF || press != null) return
                 press = scope.launch { server!!.service.engage(OWNER, "button") }
-                until { server!!.flag.presses == 2L }
+                until { server!!.flag.pressed == 2L }
             }
         }
         server = Process(audit = pressing)
         server.service.engage(OWNER, "button")
-        assertEquals("pressed_again", assertFailsWith<ApiException> { server.service.release(OWNER) }.code)
+        assertEquals("pressed_again", assertFailsWith<ApiException> { server.service.releaseNow(OWNER) }.code)
         withTimeout(5.seconds) { press!!.join() }
         assertTrue(server.flag.engaged && marker.exists())
         assertEquals("true", row())
-        val log = audit.types().filter { it == AuditType.KILL_SWITCH_ON || it == AuditType.KILL_SWITCH_OFF }
-        assertEquals(listOf(AuditType.KILL_SWITCH_ON, AuditType.KILL_SWITCH_OFF, AuditType.KILL_SWITCH_ON), log)
+        assertEquals(listOf(AuditType.KILL_SWITCH_ON, AuditType.KILL_SWITCH_OFF, AuditType.KILL_SWITCH_ON), onAndOff())
+    }
+
+    private fun onAndOff() = audit.types().filter { it == AuditType.KILL_SWITCH_ON || it == AuditType.KILL_SWITCH_OFF }
+
+    @Test
+    fun `a press on the server while athena-admin releases it wins, and is in the log`(): Unit = runBlocking {
+        val server = Process()
+        server.service.engage(OWNER, "button")
+        server.service.sync()
+        val pressing = object : AuditLog by audit {
+            override suspend fun record(type: AuditType, actor: Actor, detail: Map<String, String>) {
+                audit.record(type, actor, detail)
+                if (type == AuditType.KILL_SWITCH_OFF) assertEquals(emptyList(), server.service.engage(OWNER, "button").problems)
+            }
+        }
+        val cli = Process(audit = pressing).apply { flag.load() }
+        assertEquals("pressed_again", assertFailsWith<ApiException> { cli.service.releaseNow(Actor.SYSTEM) }.code)
+        repeat(3) { server.service.sync() }
+        assertTrue(server.flag.engaged && marker.exists())
+        assertEquals("true", row())
+        assertFalse(control.calls.any { it == "start $TUNNEL" }, "${control.calls}")
+        assertEquals(listOf(AuditType.KILL_SWITCH_ON, AuditType.KILL_SWITCH_OFF, AuditType.KILL_SWITCH_ON), onAndOff())
+    }
+
+    @Test
+    fun `clearing notices a press from any process, however it was saved`(): Unit = runBlocking {
+        val here = Process().flag
+        val elsewhere = Process().flag
+        here.saveFile()
+        assertFalse(here.saveRow())
+        val before = here.presses()
+
+        assertTrue(elsewhere.saveRow())
+        assertFalse(here.clear(before))
+        assertEquals("true", row())
+        assertTrue(marker.exists())
+
+        // `athena-admin kill` without a database can only touch the file.
+        val again = here.presses()
+        Files.setLastModifiedTime(marker, java.nio.file.attribute.FileTime.fromMillis(12_345))
+        assertFalse(here.clear(again))
+        assertTrue(marker.exists())
+
+        assertTrue(here.clear(here.presses()))
+        assertFalse(marker.exists())
+        assertEquals("false", row())
+    }
+
+    @Test
+    fun `a press on its way to the SD card isn't taken for a release elsewhere`(): Unit = runBlocking {
+        val server = Process()
+        server.service.engage(OWNER, "button")
+        Process().apply { flag.load() }.service.releaseNow(Actor.SYSTEM)
+        server.flag.press()
+        server.service.sync()
+        assertTrue(server.flag.engaged)
+    }
+
+    @Test
+    fun `a switch that only the file remembers can be released`(): Unit = runBlocking {
+        Files.createFile(marker)
+        val cli = Process().apply { flag.load() }
+        assertEquals(UnitState.RUNNING, cli.service.releaseNow(Actor.SYSTEM).tunnel)
+        assertFalse(cli.flag.engaged || marker.exists())
+    }
+
+    @Test
+    fun `a press after a release elsewhere stays on although it can't be saved, and is announced`(): Unit = runBlocking {
+        val server = Process()
+        server.service.engage(OWNER, "button")
+        server.service.sync()
+        Process().apply { flag.load() }.service.releaseNow(Actor.SYSTEM)
+        notifier.sent.clear()
+        readOnly(dir)
+        db.read { c -> c.createStatement().use { it.execute("CREATE TRIGGER full BEFORE UPDATE ON settings BEGIN SELECT RAISE(ABORT, 'disk full'); END") } }
+        val result = server.service.engage(OWNER, "button")
+        assertTrue(result.problems.any { "couldn't be saved" in it }, "${result.problems}")
+        assertTrue(notifier.sent.any { it.title == "The kill switch is on" })
+        repeat(3) { server.service.sync() }
+        assertTrue(server.flag.engaged)
+
+        writable(dir)
+        db.read { c -> c.createStatement().use { it.execute("DROP TRIGGER full") } }
+        server.service.sync()
+        assertEquals("true", row())
+        assertTrue(marker.exists())
+    }
+
+    @Test
+    fun `after a release that failed the log says that it is still on`(): Unit = runBlocking {
+        val server = Process()
+        server.service.engage(OWNER, "button")
+        readOnly(dir)
+        assertFailsWith<ApiException> { server.service.releaseNow(OWNER) }
+        writable(dir)
+        assertEquals(listOf(AuditType.KILL_SWITCH_ON, AuditType.KILL_SWITCH_OFF, AuditType.KILL_SWITCH_ON), onAndOff())
+        server.service.sync()
+        assertEquals("true", row())
+        server.service.releaseNow(OWNER)
+        assertFalse(server.flag.engaged)
     }
 
     @Test
@@ -374,7 +477,7 @@ class KillSwitchServiceTest {
         server.service.engage(OWNER, "button")
         Process().run {
             flag.load()
-            service.release(Actor.SYSTEM)
+            service.releaseNow(Actor.SYSTEM)
         }
         notifier.sent.clear()
         // The running server hasn't noticed the release yet.
@@ -431,7 +534,7 @@ class KillSwitchServiceTest {
             assertTrue(result.lockdown, "from memory")
             assertTrue(result.problems.any { "may not last through a restart" in it }, "${result.problems}")
             assertTrue(marker.exists(), "the file could be written, so it lasts through a restart")
-            val refused = assertFailsWith<ApiException> { withTimeout(10.seconds) { server.service.release(OWNER) } }
+            val refused = assertFailsWith<ApiException> { withTimeout(10.seconds) { server.service.releaseNow(OWNER) } }
             assertEquals(503, refused.status.value)
             assertTrue(server.flag.engaged)
         } finally {
@@ -452,7 +555,7 @@ class KillSwitchServiceTest {
         val server = Process()
         server.service.engage(OWNER, "button")
         server.service.sync()
-        Process().apply { flag.load() }.service.release(Actor.SYSTEM)
+        Process().apply { flag.load() }.service.releaseNow(Actor.SYSTEM)
         val writtenAt = clock.millis()
         clock.advance(5.seconds)
         server.service.sync()
@@ -492,7 +595,7 @@ class KillSwitchServiceTest {
     fun `releasing starts only Athena's tunnel, keeps Lockdown and drops the vault key`(): Unit = runBlocking {
         val server = Process()
         server.service.engage(OWNER, "button")
-        val released = server.service.release(OWNER)
+        val released = server.service.releaseNow(OWNER)
         assertEquals(UnitState.RUNNING, released.tunnel)
         assertEquals(setOf(TUNNEL), control.active.toSet())
         assertFalse(server.flag.engaged)
@@ -508,20 +611,20 @@ class KillSwitchServiceTest {
         val server = Process()
         server.service.engage(OWNER, "button")
         readOnly(dir)
-        assertFailsWith<ApiException> { server.service.release(OWNER) }
+        assertFailsWith<ApiException> { server.service.releaseNow(OWNER) }
         assertTrue(server.flag.engaged)
         assertFalse(TUNNEL in control.active)
 
         writable(dir)
         sessions.broken = true
-        assertFailsWith<java.sql.SQLException> { server.service.release(OWNER) }
+        assertFailsWith<java.sql.SQLException> { server.service.releaseNow(OWNER) }
         assertTrue(server.flag.engaged, "old sessions from the internet would have come back")
     }
 
     @Test
     fun `releasing a switch that is off starts nothing`(): Unit = runBlocking {
         control.active.clear()
-        assertFailsWith<ApiException> { Process().service.release(OWNER) }
+        assertFailsWith<ApiException> { Process().service.releaseNow(OWNER) }
         assertTrue(control.active.isEmpty())
         assertTrue(AuditType.KILL_SWITCH_OFF !in audit.types())
     }

@@ -36,6 +36,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.attribute.FileTime
 import java.nio.file.attribute.PosixFilePermissions
 import java.time.Clock
 import java.time.Instant
@@ -297,7 +298,9 @@ class AdminCli(
         val file = config.dataDir.resolve(Core.KILL_SWITCH_FILE)
         val saved = runCatching {
             within(killWait) {
-                if (!Files.exists(file)) Files.createFile(file, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))
+                // On already: the new time tells a release that is running right now that it was pressed again.
+                if (Files.exists(file)) runCatching { Files.setLastModifiedTime(file, FileTime.from(clock.instant())) }
+                else Files.createFile(file, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))
             }
         }.isSuccess
         val up = stops.awaitAll().filterNotNull()
@@ -331,7 +334,7 @@ class AdminCli(
     }
 
     private suspend fun unkill(core: Core): Int {
-        val released = core.killSwitch.release(Actor.SYSTEM)
+        val released = core.killSwitch.release(Actor.SYSTEM, core.killSwitch.presses())
         terminal.say("The kill switch is off. Lockdown stays as it was. The tunnel is ${released.tunnel.wire.replace('_', ' ')}.")
         return 0
     }

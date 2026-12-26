@@ -121,6 +121,16 @@ class AdminCliTest {
     }
 
     @Test
+    fun `pressing it again without a database leaves a sign for a release that is running`() {
+        run("init")
+        run("kill")
+        val file = dir.resolve("killswitch")
+        java.nio.file.Files.setLastModifiedTime(file, java.nio.file.attribute.FileTime.fromMillis(12_345))
+        run(Person(), "kill") { throw ConfigException(listOf("ATHENA_PIHOLE_URL is wrong")) }
+        assertTrue(java.nio.file.Files.getLastModifiedTime(file).toMillis() != 12_345L)
+    }
+
+    @Test
     fun `the kill switch doesn't wait for an SD card that hangs`() {
         run("init")
         val person = Person()

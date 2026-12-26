@@ -54,7 +54,11 @@ done
 for unit in $units; do systemctl stop --no-block -- "$unit" 2>/dev/null || true; done
 
 leave_file() {
-    [ ! -e "$data/killswitch" ] || return 0
+    if [ -e "$data/killswitch" ]; then
+        # On already. The new time tells a release that is running right now that it was pressed again.
+        touch -hc "$data/killswitch" 2>/dev/null || true
+        return 0
+    fi
     # noclobber: never through a link that someone else put there.
     (umask 077 && set -C && : > "$data/killswitch") 2>/dev/null || return 1
     chown -h athena:athena "$data/killswitch" 2>/dev/null || true

@@ -36,8 +36,11 @@ class LockdownService(
 
     private val turnedOn = AtomicLong()
 
-    /** How often Lockdown was turned on here. Read it before checking the password for [turnOffVerified]. */
-    val timesTurnedOn: Long get() = turnedOn.get()
+    /** How often Lockdown was turned on: in this process ([here]), and [saved] by any process. */
+    data class Times(val here: Long, val saved: String?)
+
+    /** For [turnOffVerified]. Read it before checking the password. */
+    suspend fun timesTurnedOn() = Times(turnedOn.get(), settings.stored(SettingKeys.LOCKDOWN_TIMES))
 
     /** Registers work that must happen every time Lockdown turns on. Hooks must not throw; failures are logged. */
     fun onLock(hook: suspend () -> Unit) {
@@ -77,14 +80,21 @@ class LockdownService(
 
     /**
      * Call only after the master password was verified for [actor]. [opened] runs once Lockdown is surely off, also when
-     * it already was. With [asOf], the [timesTurnedOn] from before that check, nothing happens if Lockdown was turned on
-     * since: whoever did that didn't mean it to end a second later. [opened] is the place to keep the vault key: Lockdown can't turn on in between and miss it.
+     * it already was. It is the place to keep the vault key: Lockdown can't turn on in between and miss it.
+     *
+     * With [asOf], the [timesTurnedOn] from before that check, nothing happens if Lockdown was turned on since, here or
+     * by `athena-admin`: whoever did that didn't mean it to end a second later.
      */
-    suspend fun turnOffVerified(actor: Actor, asOf: Long? = null, opened: () -> Unit = {}) = withContext(NonCancellable) {
+    suspend fun turnOffVerified(actor: Actor, asOf: Times? = null, opened: () -> Unit = {}) = withContext(NonCancellable) {
         changing.withLock {
-            if (asOf != null && asOf != timesTurnedOn) throw Errors.lockdown()
             val wasOn = isOn()
-            if (wasOn) settings.put(SettingKeys.LOCKDOWN, "false")
+            val stillMeant = when {
+                asOf == null -> true.also { if (wasOn) settings.put(SettingKeys.LOCKDOWN, "false") }
+                asOf.here != turnedOn.get() -> false
+                wasOn -> settings.putUnlessChanged(SettingKeys.LOCKDOWN, "false", SettingKeys.LOCKDOWN_TIMES, asOf.saved)
+                else -> settings.stored(SettingKeys.LOCKDOWN_TIMES) == asOf.saved
+            }
+            if (!stillMeant) throw Errors.lockdown()
             opened()
             // Last: a Lockdown that was turned on meanwhile sees this undone, and wipes what [opened] kept.
             unsaved = false
@@ -111,7 +121,12 @@ class LockdownService(
     private suspend fun savedOn(): Boolean = settings.getOr(SettingKeys.LOCKDOWN, "true") == "true"
 
     private suspend fun save() {
-        if (!savedOn()) settings.put(SettingKeys.LOCKDOWN, "true")
+        val already = savedOn()
+        try {
+            settings.putCounting(SettingKeys.LOCKDOWN, "true", SettingKeys.LOCKDOWN_TIMES)
+        } catch (e: Exception) {
+            if (!already) throw e
+        }
         unsaved = false
     }
 
