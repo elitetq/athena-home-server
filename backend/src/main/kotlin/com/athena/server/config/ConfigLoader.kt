@@ -26,16 +26,33 @@ object ConfigLoader {
     private val HOST_NAME = Regex("^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$")
     private val MAC = Regex("^[0-9A-Fa-f]{2}([:-][0-9A-Fa-f]{2}){5}$")
     private val CF_TEAM = Regex("^[a-z0-9][a-z0-9-]{0,62}\\.cloudflareaccess\\.com$")
+    private const val DATA_DIR = "/var/lib/athena"
+    private const val SYSTEMCTL = "/usr/bin/systemctl"
+
+    /** Ports below this can only be opened by root and by services that were given the right to. */
+    private const val FIRST_OPEN_PORT = 1024
     private val DEFAULT_TAILNET = listOf("100.64.0.0/10", "fd7a:115c:a1e0::/48")
 
-    fun fromEnvironment(): AppConfig {
+    /** With [forAdmin], a connector whose password isn't there counts as not set up: `athena-admin` doesn't use it. */
+    fun fromEnvironment(forAdmin: Boolean = false): AppConfig {
         val base = System.getenv()
         val file = base["ATHENA_ENV_FILE"]?.takeIf { it.isNotBlank() }?.let { loadEnvFile(Path.of(it)) } ?: emptyMap()
         // Real environment variables win over the file, so systemd can override one value.
-        return load(file + base)
+        return load(file + base, forAdmin)
     }
 
-    fun load(env: Map<String, String>): AppConfig = Reader(env).read()
+    fun load(env: Map<String, String>, forAdmin: Boolean = false): AppConfig = Reader(env, forAdmin).read()
+
+    /** The little that `athena-admin kill` needs. Never fails: a wrong setting elsewhere must not keep the tunnel open. */
+    fun emergency(env: Map<String, String> = System.getenv()): EmergencyConfig {
+        val file = env["ATHENA_ENV_FILE"]?.let { runCatching { loadEnvFile(Path.of(it)) }.getOrNull() }.orEmpty()
+        fun str(key: String) = (env[key] ?: file[key])?.trim()?.takeIf { it.isNotEmpty() }
+        return EmergencyConfig(
+            dataDir = Path.of(str("ATHENA_DATA_DIR") ?: DATA_DIR),
+            systemctl = Path.of(str("ATHENA_SYSTEMCTL") ?: SYSTEMCTL),
+            tunnelUnits = listOfNotNull(str("ATHENA_TUNNEL_UNIT"), str("ATHENA_STREAM_TUNNEL_UNIT")).filter(UNIT_NAME::matches),
+        )
+    }
 
     /**
      * A minimal `KEY=VALUE` file for development. It refuses a file that other users can read or write, because it
@@ -67,23 +84,26 @@ object ConfigLoader {
         return out
     }
 
-    private class Reader(private val env: Map<String, String>) {
+    private class Reader(private val env: Map<String, String>, private val forAdmin: Boolean) {
         private val problems = mutableListOf<String>()
+        private val warnings = mutableListOf<String>()
 
         private fun str(key: String): String? = env[key]?.trim()?.takeIf { it.isNotEmpty() }
 
         /**
-         * A secret: from systemd's `$CREDENTIALS_DIRECTORY/<credential>` (LoadCredential=, preferred, never in the
-         * process environment) or else from the environment variable [key].
+         * A secret: from systemd's `$CREDENTIALS_DIRECTORY` (LoadCredential=, preferred, never in the process
+         * environment) or else from the environment variable [key]. The units in `deploy/` load the whole folder, and
+         * systemd puts `athena_` before each file's name then.
          */
         private fun secret(key: String, credential: String): String? {
             val dir = str("CREDENTIALS_DIRECTORY")
             if (dir != null) {
-                val f = Path.of(dir, credential)
-                if (f.exists()) return runCatching { Files.readString(f).trim() }.getOrNull()?.takeIf { it.isNotEmpty() }
+                val f = listOf("athena_$credential", credential).map { Path.of(dir, it) }.firstOrNull { it.exists() }
+                if (f != null) return runCatching { Files.readString(f).trim() }.getOrNull()?.takeIf { it.isNotEmpty() }
             }
             return str(key)
         }
+
         private fun bool(key: String, default: Boolean): Boolean = when (str(key)?.lowercase()) {
             null -> default
             "true", "1", "yes", "on" -> true
@@ -153,14 +173,29 @@ object ConfigLoader {
             val host = if (colon > 0) raw.substring(0, colon).removePrefix("[").removeSuffix("]") else ""
             val port = if (colon > 0) raw.substring(colon + 1).toIntOrNull() else null
             if (host.isEmpty() || port == null || port !in 1..65535 || IpAddresses.parse(host) == null) {
-                problems += "$key must be an IP address and port like 127.0.0.1:8080, or off"
+                problems += "$key must be an IP address and port like 127.0.0.1:880, or off"
                 return null
+            }
+            if (port >= FIRST_OPEN_PORT && !bool("ATHENA_DEV", false)) {
+                problems += "$key must use a port below $FIRST_OPEN_PORT. Any program on this Pi could take a higher one while " +
+                    "Athena is down, and collect passwords there"
             }
             return Listener(host, port)
         }
 
+        /** Notes a connector that is reached over the plain home network, where its password and answers can be read and faked. */
+        private fun warnIfReadable(key: String, uri: URI?, tailnet: List<Cidr>) {
+            if (uri == null || uri.scheme == "https") return
+            val address = IpAddresses.parse(uri.host.removePrefix("[").removeSuffix("]"))
+            val safe = uri.host == "localhost" || uri.host.endsWith(".ts.net") ||
+                address != null && (IpAddresses.isLoopback(address) || tailnet.any { it.contains(address) })
+            if (!safe) warnings += "$key is plain http over the home network. Use the machine's Tailscale address, so nobody there can read or fake it."
+        }
+
         fun read(): AppConfig {
             val dev = bool("ATHENA_DEV", false)
+            env.filter { (k, v) -> k.startsWith("ATHENA_") && "REPLACE_WITH" in v }.keys.sorted()
+                .forEach { problems += "$it still has the placeholder from the example file" }
 
             val rawKey = secret("ATHENA_SECRET_KEY", "athena-secret-key")
             val secretKey = rawKey?.let { raw ->
@@ -175,8 +210,8 @@ object ConfigLoader {
                 }
             } ?: null.also { if (rawKey == null) problems += "ATHENA_SECRET_KEY is required (openssl rand -base64 32)" }
 
-            val tunnel = listener("ATHENA_TUNNEL_LISTEN", "127.0.0.1:8080")
-            val private = listener("ATHENA_PRIVATE_LISTEN", "127.0.0.1:8081")
+            val tunnel = listener("ATHENA_TUNNEL_LISTEN", "127.0.0.1:880")
+            val private = listener("ATHENA_PRIVATE_LISTEN", "127.0.0.1:881")
             if (tunnel == null && private == null) problems += "Both listeners are off, so nothing could reach Athena"
             if (tunnel != null && private != null && tunnel.port == private.port) {
                 problems += "ATHENA_TUNNEL_LISTEN and ATHENA_PRIVATE_LISTEN must use different ports"
@@ -302,8 +337,8 @@ object ConfigLoader {
                 if (broadcast == null || IpAddresses.parse(broadcast)?.size != 4) {
                     problems += "ATHENA_PC_BROADCAST must be the LAN's IPv4 broadcast address, such as 192.168.1.255"
                 }
-                val lhmUser = str("ATHENA_LHM_USER")
                 val lhmPassword = secret("ATHENA_LHM_PASSWORD", "lhm-password")?.let(::SecretString)
+                val lhmUser = str("ATHENA_LHM_USER").takeUnless { forAdmin && lhmPassword == null }
                 if ((lhmUser == null) != (lhmPassword == null)) problems += "Set both ATHENA_LHM_USER and ATHENA_LHM_PASSWORD, or neither"
                 PcConfig(
                     mac = macBytes,
@@ -321,7 +356,7 @@ object ConfigLoader {
 
             val pihole = url("ATHENA_PIHOLE_URL")?.let { u ->
                 val pw = secret("ATHENA_PIHOLE_PASSWORD", "pihole-password")
-                if (pw == null) null.also { problems += "ATHENA_PIHOLE_PASSWORD is required with ATHENA_PIHOLE_URL (use a Pi-hole app password)" }
+                if (pw == null) null.also { if (!forAdmin) problems += "ATHENA_PIHOLE_PASSWORD is required with ATHENA_PIHOLE_URL (use a Pi-hole app password)" }
                 else PiholeConfig(u, SecretString(pw))
             }
 
@@ -329,6 +364,10 @@ object ConfigLoader {
             if (sunshine != null && str("ATHENA_PC_MAC") == null) {
                 problems += "ATHENA_SUNSHINE_URL needs ATHENA_PC_MAC too: Sunshine is only checked as part of the PC"
             }
+
+            warnIfReadable("ATHENA_LHM_URL", pc?.lhmUrl, tailnet)
+            warnIfReadable("ATHENA_PIHOLE_URL", pihole?.baseUrl, tailnet)
+            warnIfReadable("ATHENA_SUNSHINE_URL", sunshine?.serverInfoUrl, tailnet)
 
             val remote = RemoteConfig(
                 enabled = bool("ATHENA_REMOTE_ENABLED", false),
@@ -381,7 +420,7 @@ object ConfigLoader {
                 },
                 vcgencmd = vcgencmd,
                 journalctl = journalctl,
-                systemctl = Path.of(str("ATHENA_SYSTEMCTL") ?: "/usr/bin/systemctl"),
+                systemctl = Path.of(str("ATHENA_SYSTEMCTL") ?: SYSTEMCTL),
                 thermalZone = Path.of(str("ATHENA_THERMAL_ZONE") ?: "/sys/class/thermal/thermal_zone0/temp"),
                 procRoot = Path.of(str("ATHENA_PROC_ROOT") ?: "/proc"),
                 sysRoot = Path.of(str("ATHENA_SYS_ROOT") ?: "/sys"),
@@ -404,7 +443,7 @@ object ConfigLoader {
             if (problems.isNotEmpty() || secretKey == null) throw ConfigException(problems.ifEmpty { listOf("ATHENA_SECRET_KEY is missing") })
             return AppConfig(
                 dev = dev,
-                dataDir = Path.of(str("ATHENA_DATA_DIR") ?: "/var/lib/athena"),
+                dataDir = Path.of(str("ATHENA_DATA_DIR") ?: DATA_DIR),
                 frontendDir = str("ATHENA_FRONTEND_DIR")?.let(Path::of),
                 listeners = Listeners(tunnel, private),
                 network = NetworkConfig(
@@ -434,6 +473,7 @@ object ConfigLoader {
                 heartbeatUrl = url("ATHENA_HEARTBEAT_URL", requireHttps = !dev),
                 metricsToken = metricsToken,
                 runtimeDir = Path.of(str("ATHENA_RUNTIME_DIR") ?: str("RUNTIME_DIRECTORY") ?: "/run/athena"),
+                warnings = warnings,
             )
         }
     }

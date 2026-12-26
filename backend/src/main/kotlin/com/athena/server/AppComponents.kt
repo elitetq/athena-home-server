@@ -51,7 +51,9 @@ import com.athena.server.models.Actor
 import com.athena.server.remote.RemoteDesktopService
 import com.athena.server.remote.StreamAccessCheck
 import com.athena.server.repository.Database
+import com.athena.server.repository.SettingKeys
 import com.athena.server.repository.SettingsRepository
+import com.athena.server.repository.StorageException
 import com.athena.server.services.AuditType
 import com.athena.server.services.KillSwitchFlag
 import com.athena.server.services.LockdownService
@@ -122,7 +124,7 @@ class Core(
         BackupKeyFiles.algorithmOf(config.backup.recipientFile)
     }
     val verifier = AuditVerifier(db, signingKeys)
-    val backups = BackupService(db, config.backup, config.runtimeDir, clock, crypto::current, signingKeys, audit, notifier)
+    val backups = BackupService(db, config.backup, config.runtimeDir, config.dataDir, clock, crypto::current, signingKeys, audit, notifier)
 
     private val killSwitchFile = config.dataDir.resolve(KILL_SWITCH_FILE)
     val killSwitchFlag = KillSwitchFlag(settings, killSwitchFile)
@@ -130,6 +132,20 @@ class Core(
         killSwitchFlag, killSwitchFile, settings, db, config.tunnelUnit, config.remote.streamTunnel, systemd,
         lockdown, sessions, vaultKeys, audit, notifier, scope,
     )
+
+    /**
+     * Refuses to go on with another `athena-secret-key` than the one this database was made with. Without this, every
+     * password would just be wrong, and new secrets would be saved under the new key.
+     */
+    suspend fun checkSecretKey() {
+        when (settings.get(SettingKeys.KEY_CHECK)) {
+            keyRing.checkValue -> Unit
+            null -> settings.put(SettingKeys.KEY_CHECK, keyRing.checkValue)
+            else -> throw StorageException(
+                "athena-secret-key isn't the key this database was made with. Put the old key back. Without it nobody can sign in, and the vault can't be opened.",
+            )
+        }
+    }
 
     override fun close() {
         vaultKeys.wipeAll()
@@ -207,6 +223,7 @@ class AppComponents(val core: Core) {
 
     /** Must be done before the first request: until the kill switch is loaded, the tunnel would count as open. */
     suspend fun prepare() {
+        core.checkSecretKey()
         core.killSwitchFlag.load()
         core.backups.cleanUp()
         audit.record(AuditType.SERVER_STARTED, Actor.SYSTEM)

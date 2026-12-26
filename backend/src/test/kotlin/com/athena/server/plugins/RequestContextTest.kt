@@ -61,7 +61,7 @@ class RequestContextTest {
     @Test
     fun `only the configured host names are answered`() = app {
         assertEquals(421, who { private(host = "rebind.evil.test") }.first)
-        assertEquals(421, who { private(host = "127.0.0.1:8081") }.first)
+        assertEquals(421, who { private(host = "127.0.0.1:881") }.first)
         assertEquals(421, who { private(host = "${TestHosts.TAILNET}.evil.test") }.first)
         assertEquals(200, who { private(host = "${TestHosts.TAILNET.uppercase()}:443") }.first)
     }

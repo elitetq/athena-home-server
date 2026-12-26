@@ -6,6 +6,9 @@ Description=Cloudflare Tunnel for the Athena remote desktop stream
 After=network-online.target
 Wants=network-online.target
 ConditionPathExists=!/var/lib/athena/killswitch
+# If the data folder is on a drive that isn't there yet, that file can't be seen. Then the tunnel must not start either.
+ConditionPathExists=/var/lib/athena/athena.db
+RequiresMountsFor=/var/lib/athena
 # If Athena stops, nobody is left to close the stream, so it closes too.
 BindsTo=athena.service
 After=athena.service

@@ -6,8 +6,8 @@ grace-period: 5s
 
 ingress:
   - hostname: athena.example.com
-    # Always the tunnel port (8080). The private port (8081) refuses anything that came through Cloudflare.
-    service: http://127.0.0.1:8080
+    # Always the tunnel port (880). The private port (881) refuses anything that came through Cloudflare.
+    service: http://127.0.0.1:880
     originRequest:
       # cloudflared checks the Access token first, and Athena checks it again.
       access:

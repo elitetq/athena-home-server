@@ -35,6 +35,7 @@ import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.TimeoutException
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -93,6 +94,9 @@ class KillSwitchService(
     private var halfSaved = 0
     private var firstLook = true
 
+    /** The switch went on and nobody was told yet. Whoever closes everything first takes it, not always who pressed first. */
+    private val news = AtomicBoolean()
+
     @Volatile private var lockFailed = false
     @Volatile private var signOutFailed = false
     @Volatile private var unitUp = false
@@ -106,29 +110,32 @@ class KillSwitchService(
      */
     suspend fun engage(actor: Actor, source: String): Engaged = withContext(NonCancellable) {
         // From memory and before waiting for anything: the listener closes, the vault key goes, the tunnels are told to stop.
-        val closed = flag.close()
+        closeFlag()
         vaultKeys.wipeAll()
         val shared = !running.tryLock()
         val stopping = if (shared) emptyList() else stopUnits()
         // Always saved: another process may have just cleared the file and the row, and this press must not be taken
         // for that release.
-        val pressed = turnOn()
+        val savedNow = turnOn()
         if (shared) running.lock()
         try {
             // A release may have finished between the press and here, and would have cleared the flag again.
-            val now = if (flag.engaged) pressed else turnOn().also { last = null }
+            val saved = if (flag.engaged) savedNow else turnOn().also { last = null }
             // If someone else was closing everything just now, share that result instead of doing it all again.
-            last?.takeIf { shared }
-                ?: closeEverything(actor, source, closed || pressed.fresh || now.fresh, now.saved, stopping.ifEmpty { stopUnits() })
+            last?.takeIf { shared } ?: closeEverything(actor, source, saved, stopping.ifEmpty { stopUnits() })
         } finally {
             running.unlock()
         }
     }
 
-    private class Press(val fresh: Boolean, val saved: Boolean)
+    private fun closeFlag() {
+        if (flag.close()) news.set(true)
+    }
 
-    private suspend fun turnOn(): Press = flagLock.withLock {
-        Press(flag.close(), save())
+    /** True if it could be saved. */
+    private suspend fun turnOn(): Boolean = flagLock.withLock {
+        closeFlag()
+        save()
     }
 
     /**
@@ -172,9 +179,8 @@ class KillSwitchService(
         background.launch { attempt("stopping a tunnel unit") { control.stop(ref.unit) } }
     }
 
-    private suspend fun closeEverything(
-        actor: Actor, source: String, fresh: Boolean, saved: Boolean, stopping: List<Job> = stopUnits(),
-    ): Engaged {
+    private suspend fun closeEverything(actor: Actor, source: String, saved: Boolean, stopping: List<Job> = stopUnits()): Engaged {
+        val fresh = news.getAndSet(false)
         vaultKeys.wipeAll()
         if (fresh) {
             notifier.send(Notification("The kill switch is on", "Athena is closed to the internet.", Priority.URGENT, listOf("octagonal_sign")))
@@ -297,7 +303,7 @@ class KillSwitchService(
             val saved = row == true || file == true
             when {
                 !flag.engaged && saved -> {
-                    flag.close()
+                    closeFlag()
                     save()
                     noticed = true
                 }
@@ -322,10 +328,10 @@ class KillSwitchService(
         when {
             noticed -> {
                 log.warn("The kill switch was turned on from another process")
-                running.withLock { closeEverything(Actor.SYSTEM, "another process", fresh = true, saved = true) }
+                running.withLock { closeEverything(Actor.SYSTEM, "another process", saved = true) }
             }
             // Engaged before the last restart, which may have cut it short: close everything again, quietly.
-            starting && flag.engaged -> running.withLock { closeEverything(Actor.SYSTEM, "start-up", fresh = false, saved = true) }
+            starting && flag.engaged -> running.withLock { closeEverything(Actor.SYSTEM, "start-up", saved = true) }
             flag.engaged -> {
                 if (lockFailed) turnLockdownOn(Actor.SYSTEM)
                 if (signOutFailed) signOutTunnel()

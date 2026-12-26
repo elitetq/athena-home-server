@@ -18,6 +18,7 @@ object SettingKeys {
     const val SD_UNIT = "sd.unit"
     const val CRYPTO_KEM = "crypto.kem"
     const val CRYPTO_SIGNATURE = "crypto.signature"
+    const val KEY_CHECK = "crypto.key_check"
 }
 
 /**

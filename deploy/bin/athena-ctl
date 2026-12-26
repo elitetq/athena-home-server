@@ -2,19 +2,64 @@
 # Runs the Athena admin tool on the Pi as the athena user, with the same settings, secrets and sandbox as the service.
 # Install to /usr/local/sbin/athena-ctl and run it with sudo, for example: sudo athena-ctl user add
 set -eu
+env_file=/etc/athena/athena.env
+data=/var/lib/athena
+
 if [ "$(id -u)" -ne 0 ]; then
     echo "Run this with sudo." >&2
     exit 1
 fi
-# A terminal gives hidden password prompts. Without one (a script), plain pipes are used.
-if [ -t 0 ]; then io=--pty; else io=--pipe; fi
-exec systemd-run --quiet --wait --collect "$io" \
-    --property=User=athena --property=Group=athena \
-    --property=EnvironmentFile=/etc/athena/athena.env \
-    --property=LoadCredential=athena-secret-key:/etc/athena/credentials/athena-secret-key \
-    --property=StateDirectory=athena --property=StateDirectoryMode=0700 \
-    --property=RuntimeDirectory=athena-ctl --property=RuntimeDirectoryMode=0700 \
-    --property=UMask=0077 --property=LimitCORE=0 \
-    --property=NoNewPrivileges=yes --property=ProtectSystem=strict --property=ProtectHome=yes \
-    --property=PrivateTmp=yes --property=PrivateDevices=no --property=CapabilityBoundingSet= \
-    /opt/athena/bin/athena-admin "$@"
+
+# One value from the settings file, without quotes. Empty if it isn't set.
+setting() {
+    sed -n "s/^[[:space:]]*$1=//p" "$env_file" 2>/dev/null | tail -n 1 | sed "s/[[:space:]]*\$//; s/^\"\(.*\)\"\$/\1/; s/^'\(.*\)'\$/\1/"
+}
+
+admin() {
+    # A terminal gives hidden password prompts. Without one (a script), plain pipes are used.
+    if [ -t 0 ]; then io=--pty; else io=--pipe; fi
+    # A backup drive outside the data folder has to be named, or the sandbox keeps it read-only.
+    backups=$(setting ATHENA_BACKUP_DIR)
+    case "$backups" in
+        "$data" | "$data"/* | "") backups= ;;
+        /*) [ -d "$backups" ] || backups= ;;
+        *) backups= ;;
+    esac
+    systemd-run --quiet --wait --collect "$io" \
+        --property=User=athena --property=Group=athena \
+        --property=EnvironmentFile="$env_file" \
+        --property=LoadCredential=athena:/etc/athena/credentials \
+        --property=StateDirectory=athena --property=StateDirectoryMode=0700 \
+        --property=RuntimeDirectory=athena-ctl --property=RuntimeDirectoryMode=0700 \
+        ${backups:+--property=ReadWritePaths="\"$backups\""} \
+        --property=UMask=0077 --property=LimitCORE=0 --property=MemorySwapMax=0 \
+        --property=NoNewPrivileges=yes --property=ProtectSystem=strict --property=ProtectHome=yes \
+        --property=PrivateTmp=yes --property=PrivateDevices=no --property=CapabilityBoundingSet= \
+        /opt/athena/bin/athena-admin "$@"
+}
+
+if [ "${1:-}" != kill ]; then
+    admin "$@"
+    exit
+fi
+
+# The kill switch must work whatever else is broken. The tunnels are told to stop before the tool even starts, and if
+# the tool can't leave the file behind that keeps them down, this does.
+for unit in $(setting ATHENA_TUNNEL_UNIT) $(setting ATHENA_STREAM_TUNNEL_UNIT) cloudflared-athena.service; do
+    case "$unit" in
+        [A-Za-z0-9]*.service) systemctl stop --no-block -- "$unit" 2>/dev/null || true ;;
+    esac
+done
+result=0
+admin "$@" || result=$?
+if [ ! -e "$data/killswitch" ]; then
+    # noclobber: never through a link that someone else put there.
+    if (umask 077 && set -C && : > "$data/killswitch") 2>/dev/null; then
+        chown -h athena:athena "$data/killswitch" 2>/dev/null || true
+        echo "The admin tool didn't finish. The tunnels were told to stop and stay down, but check them with systemctl." >&2
+    else
+        echo "The kill switch couldn't be saved. Stop the tunnels with systemctl, now and after every restart." >&2
+    fi
+    [ "$result" -ne 0 ] || result=1
+fi
+exit "$result"

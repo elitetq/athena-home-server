@@ -38,8 +38,8 @@ class MutableClock(start: Long = 1_798_000_000_000L) : Clock() {
 object TestHosts {
     const val PUBLIC = "athena.example.com"
     const val TAILNET = "athena.tail1234.ts.net"
-    const val TUNNEL_PORT = 8080
-    const val PRIVATE_PORT = 8081
+    const val TUNNEL_PORT = 880
+    const val PRIVATE_PORT = 881
     const val VALID_ACCESS_TOKEN = "valid-access-token"
 }
 

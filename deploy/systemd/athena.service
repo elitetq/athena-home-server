@@ -2,8 +2,10 @@
 [Unit]
 Description=Athena home server
 Documentation=file:/opt/athena/docs/DESIGN.md
-After=network-online.target time-sync.target
+After=network-online.target time-sync.target athena-firewall.service
 Wants=network-online.target
+# Without these rules other programs on the Pi could pose as the owner's own device, so Athena doesn't start.
+Requires=athena-firewall.service
 StartLimitIntervalSec=300
 StartLimitBurst=5
 
@@ -14,13 +16,9 @@ Group=athena
 # video: vcgencmd (throttling, power). systemd-journal: SD card I/O errors, only if ATHENA_SD_ERRORS_FROM_JOURNAL=true.
 SupplementaryGroups=video systemd-journal
 EnvironmentFile=/etc/athena/athena.env
-# Secrets are files only root can read. systemd hands copies to this service in a private tmpfs, so they are never in
-# the process environment. Uncomment the ones you use: a line whose file is missing stops the service from starting.
-LoadCredential=athena-secret-key:/etc/athena/credentials/athena-secret-key
-#LoadCredential=pihole-password:/etc/athena/credentials/pihole-password
-#LoadCredential=lhm-password:/etc/athena/credentials/lhm-password
-#LoadCredential=ntfy-token:/etc/athena/credentials/ntfy-token
-#LoadCredential=metrics-token:/etc/athena/credentials/metrics-token
+# Secrets are files only root can read. systemd hands copies of the whole folder to this service in memory that is never
+# swapped out, so they are never in the process environment.
+LoadCredential=athena:/etc/athena/credentials
 ExecStart=/opt/athena/bin/athena
 # The JVM exits with 143 on a normal stop.
 SuccessExitStatus=143
@@ -38,6 +36,8 @@ UMask=0077
 
 # Memory: 512 MB heap plus the JVM's own use. The kernel kills Athena before it can starve the Pi.
 MemoryMax=900M
+# The vault key and passwords must never reach swap on the SD card.
+MemorySwapMax=0
 TasksMax=200
 OOMPolicy=stop
 
@@ -63,8 +63,9 @@ RestrictSUIDSGID=yes
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
 LockPersonality=yes
 RemoveIPC=yes
-CapabilityBoundingSet=
-AmbientCapabilities=
+# Only to open its two ports, which are below 1024 so that no other program can take them while Athena is down.
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+AmbientCapabilities=CAP_NET_BIND_SERVICE
 SystemCallArchitectures=native
 SystemCallFilter=@system-service
 SystemCallFilter=~@privileged

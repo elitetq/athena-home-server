@@ -1,0 +1,18 @@
+# Only the programs that belong there may connect to Athena's two ports. Copy to /etc/athena/athena.nft; the
+# athena-firewall.service unit loads it.
+#
+# Athena believes what comes in on these ports: which address a visitor has and who they are on the tailnet. Without
+# these rules any program on the Pi could claim to be the owner's own device. (It would still need the passwords.)
+#
+# The users must exist, or nothing is loaded and Athena doesn't start. root is Tailscale (tailscaled runs as root), and
+# you with sudo. Add the user of a Prometheus on this Pi to the second rule if it reads /metrics.
+table inet athena
+delete table inet athena
+
+table inet athena {
+    chain output {
+        type filter hook output priority filter; policy accept;
+        oifname "lo" tcp dport 880 meta skuid != { root, cloudflared } reject with tcp reset
+        oifname "lo" tcp dport 881 meta skuid != { root } reject with tcp reset
+    }
+}

@@ -3,6 +3,7 @@ package com.athena.server.crypto
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
+import java.util.HexFormat
 import javax.crypto.Cipher
 import javax.crypto.Mac
 import javax.crypto.spec.GCMParameterSpec
@@ -123,6 +124,9 @@ class KeyRing(rootKey: ByteArray) {
 
     /** Picks what an unknown user name is shown at sign-in, so it always gets the same answer. */
     val decoyKey: ByteArray = Hkdf.derive(rootKey, SALT, "athena/v1/sign-in-decoy", 32)
+
+    /** Stored in the database to notice another key. It says nothing about the key: that is 32 random bytes. */
+    val checkValue: String = HexFormat.of().formatHex(Hkdf.derive(rootKey, SALT, "athena/v1/key-check", 16))
 
     private companion object {
         val SALT = "athena-key-ring".toByteArray(Charsets.UTF_8)

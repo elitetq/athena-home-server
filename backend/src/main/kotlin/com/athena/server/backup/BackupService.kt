@@ -55,13 +55,14 @@ class CreatedBackup(
 
 /**
  * Makes encrypted backups: a snapshot of the database in memory (tmpfs), checked, then encrypted to a key whose private
- * half is not on the Pi. The plain snapshot never touches the SD card and is deleted whatever happens. A lock file
- * keeps the daily timer and a backup made by hand apart.
+ * half is not on the Pi. The plain snapshot never touches the SD card and is deleted whatever happens. A lock file in
+ * the data directory keeps the daily timer and a backup made by hand apart: each has a runtime directory of its own.
  */
 class BackupService(
     private val db: Database,
     private val config: BackupConfig,
     private val runtimeDir: Path,
+    private val dataDir: Path,
     private val clock: Clock,
     private val choice: suspend () -> CryptoChoice,
     private val keys: SigningKeyStore,
@@ -217,7 +218,7 @@ class BackupService(
      * Whatever snapshot is there once the lock is ours was left behind, so it is deleted first.
      */
     private inline fun <T : Any> locked(block: () -> T): T? {
-        val lockFile = runtimeDir.resolve("backup.lock")
+        val lockFile = dataDir.resolve("backup.lock")
         if (!Files.exists(lockFile, LinkOption.NOFOLLOW_LINKS)) {
             try {
                 PrivateFiles.create(lockFile)

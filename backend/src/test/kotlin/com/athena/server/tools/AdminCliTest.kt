@@ -3,6 +3,9 @@ package com.athena.server.tools
 import com.athena.server.auth.AccountAdmin
 import com.athena.server.auth.TotpService
 import com.athena.server.auth.UserRepository
+import com.athena.server.config.AppConfig
+import com.athena.server.config.ConfigException
+import com.athena.server.config.EmergencyConfig
 import com.athena.server.crypto.SecretBox
 import com.athena.server.models.Actor
 import com.athena.server.repository.Database
@@ -57,7 +60,10 @@ class AdminCliTest {
         }
     }
 
-    private fun run(person: Person, command: String) = AdminCli(person, clock) { config }.run(command.split(' '))
+    /** Never the real settings of this machine. */
+    private fun emergency() = EmergencyConfig(dir, dir.resolve("no-systemctl"), listOf("cloudflared-athena.service"))
+    private fun run(person: Person, command: String, load: (Boolean) -> AppConfig = { config }) =
+        AdminCli(person, clock, ::emergency, load).run(command.split(' '))
     private fun run(command: String, vararg answers: String): Pair<Int, String> = Person(*answers).let { run(it, command) to it.seen.joinToString("\n") }
 
     @OptIn(kotlin.io.path.ExperimentalPathApi::class)
@@ -90,6 +96,34 @@ class AdminCliTest {
         config.databasePath.writeText("this is not a database")
         assertEquals(1, run("kill").first)
         assertTrue(dir.resolve("killswitch").exists())
+    }
+
+    @Test
+    fun `the kill switch works with settings that can't be read, or another key`() {
+        run("init")
+        run("status")
+        val broken = Person()
+        assertEquals(1, run(broken, "kill") { throw ConfigException(listOf("ATHENA_PIHOLE_URL is wrong")) })
+        assertTrue(dir.resolve("killswitch").exists())
+        val said = broken.seen.joinToString("\n")
+        assertTrue("ATHENA_PIHOLE_URL is wrong" in said && "only the tunnel was closed" in said, said)
+        assertTrue("cloudflared-athena.service may still be running" in said, said)
+        assertEquals(0, run("unkill").first)
+
+        val otherKey = testConfig(mapOf("ATHENA_DATA_DIR" to dir.toString(), "ATHENA_RUNTIME_DIR" to "$dir/run"))
+        val person = Person()
+        assertEquals(1, run(person, "status") { otherKey })
+        assertTrue("isn't the key this database was made with" in person.seen.last(), "${person.seen}")
+        run(Person(), "kill") { otherKey }
+        assertTrue("Kill switch:  ON" in run("status").second)
+    }
+
+    @Test
+    fun `only check-config looks at the settings the way the server does`() {
+        val asked = mutableListOf<Boolean>()
+        run("init")
+        for (command in listOf("check-config", "status")) run(Person(), command) { asked += it; config }
+        assertEquals(listOf(false, true), asked)
     }
 
     private fun addOwner() {
@@ -140,12 +174,14 @@ class AdminCliTest {
         assertEquals(0, made, said)
         val signer = run("backup signer").second
         assertTrue(signer in said)
+        assertTrue("only be used together with athena-secret-key" in said)
         val file = dir.resolve("backups").listDirectoryEntries("*").single()
         assertTrue("Last backup:  none yet" !in run("status").second)
 
         val (opened, warned) = run("backup decrypt $file $dir/open.db --key $dir/priv")
         assertEquals(0, opened, warned)
         assertTrue("Nobody checked who made this backup" in warned)
+        assertTrue("only be used together with athena-secret-key" in warned && "sign-out" in warned)
         Database.open(dir.resolve("open.db"), create = false).use { db ->
             assertEquals(1, runBlocking { UserRepository(db, clock).count() })
         }
@@ -164,7 +200,7 @@ class AdminCliTest {
     @Test
     fun `backup keys are made without settings, and wrong commands do nothing`() {
         val person = Person()
-        val cli = AdminCli(person, clock) { error("the settings aren't needed") }
+        val cli = AdminCli(person, clock, ::emergency) { error("the settings aren't needed") }
         assertEquals(0, cli.run(listOf("backup", "keygen", "$dir/pub", "$dir/priv")))
         assertEquals(1, cli.run(listOf("backup", "keygen", "$dir/pub", "$dir/priv")), "never overwritten")
         for (wrong in listOf("nothing", "user", "user unblock", "backup decrypt a b", "backup keygen a b --what", "audit verify nonsense", "kill now")) {

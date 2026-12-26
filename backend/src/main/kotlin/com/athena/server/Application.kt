@@ -71,13 +71,12 @@ fun main() {
     val app = try {
         val config = ConfigLoader.fromEnvironment()
         val db = Database.open(config.databasePath, create = config.dev)
-        AppComponents(Core(config, db, Clock.systemUTC()))
+        AppComponents(Core(config, db, Clock.systemUTC())).also { runBlocking { it.prepare() } }
     } catch (e: ConfigException) {
         stopBefore(e)
     } catch (e: StorageException) {
         stopBefore(e)
     }
-    runBlocking { app.prepare() }
     serve(app)
 }
 
@@ -97,9 +96,12 @@ private fun serve(app: AppComponents) {
             listOfNotNull(listeners.tunnel, listeners.private).forEach { connectors.add(it.connector()) }
             shutdownGracePeriod = 1_000
             shutdownTimeout = 5_000
+            // Longer than cloudflared and Tailscale keep an unused connection (90 s), so it only ever ends one that hangs.
+            requestReadTimeoutSeconds = 180
         },
     ) { athena(app) }
     // Ktor's own shutdown hook stops the listeners first and raises this last, so nothing comes in while Athena closes.
+    app.core.config.warnings.forEach(log::warn)
     server.monitor.subscribe(ApplicationStopped) { runBlocking { app.stop() } }
     server.start(wait = false)
     app.start()

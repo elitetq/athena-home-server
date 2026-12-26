@@ -37,9 +37,14 @@ data class AppConfig(
     val metricsToken: SecretString?,
     /** Private tmpfs for backup snapshots (systemd RuntimeDirectory), never the SD card. */
     val runtimeDir: Path,
+    /** Settings that work but are worth another look. Shown at start-up and by `athena-admin check-config`. */
+    val warnings: List<String> = emptyList(),
 ) {
     val databasePath: Path get() = dataDir.resolve("athena.db")
 }
+
+/** What the kill switch needs when the other settings can't be read (see [ConfigLoader.emergency]). */
+class EmergencyConfig(val dataDir: Path, val systemctl: Path, val tunnelUnits: List<String>)
 
 /** A secret held as bytes. [toString] never prints it, so a stray log line can't leak it. */
 class SecretBytes(private val bytes: ByteArray) {

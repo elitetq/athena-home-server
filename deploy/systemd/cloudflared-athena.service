@@ -6,6 +6,9 @@ After=network-online.target athena.service
 Wants=network-online.target
 # The kill switch leaves this file behind, so the tunnel stays closed across reboots even if Athena never starts.
 ConditionPathExists=!/var/lib/athena/killswitch
+# If the data folder is on a drive that isn't there yet, that file can't be seen. Then the tunnel must not start either.
+ConditionPathExists=/var/lib/athena/athena.db
+RequiresMountsFor=/var/lib/athena
 
 [Service]
 Type=notify

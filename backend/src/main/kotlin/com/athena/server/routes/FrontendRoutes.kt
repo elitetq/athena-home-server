@@ -42,7 +42,8 @@ class FrontendAssets private constructor(
         if (rel.length > 256) return null
         val segments = rel.split('/')
         if (segments.any { it.isEmpty() || it.startsWith(".") || it.contains('\\') || it.contains('\u0000') || it.contains(':') }) return null
-        val candidate = root.resolve(rel).normalize()
+        // Some names can't be a path at all, for example letters the system's encoding doesn't have.
+        val candidate = runCatching { root.resolve(rel).normalize() }.getOrNull() ?: return null
         if (!candidate.startsWith(root)) return null
         if (!candidate.isRegularFile(LinkOption.NOFOLLOW_LINKS)) return null
         if (candidate.extension.lowercase() !in TYPES) return null

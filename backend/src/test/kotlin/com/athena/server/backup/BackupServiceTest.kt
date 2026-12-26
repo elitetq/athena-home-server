@@ -79,7 +79,7 @@ class BackupServiceTest {
     }
 
     private fun service(keep: Int = 3, dir: Path? = target, runtimeDir: Path = runtime) =
-        BackupService(db, BackupConfig(publicFile, dir, keep), runtimeDir, clock, crypto::current, keys, audit, notifier)
+        BackupService(db, BackupConfig(publicFile, dir, keep), runtimeDir, root, clock, crypto::current, keys, audit, notifier)
 
     private fun files() = target.listDirectoryEntries().map { it.name }.sorted()
     private fun snapshots() = runtime.listDirectoryEntries("snapshot-*")
@@ -181,9 +181,11 @@ class BackupServiceTest {
     fun `two backups can't run at once, and a running one's snapshot is not cleaned up`() = runBlocking {
         service().create()
         val snapshot = runtime.resolve("snapshot-1").createDirectory().resolve("athena.db").also { it.writeText("plain") }
-        FileChannel.open(runtime.resolve("backup.lock"), StandardOpenOption.WRITE).use { channel ->
+        FileChannel.open(root.resolve("backup.lock"), StandardOpenOption.WRITE).use { channel ->
             channel.lock().use {
                 assertContains(assertFailsWith<BackupException> { service().create() }.message!!, "still running")
+                // The timer and athena-ctl each have a runtime directory of their own.
+                assertContains(assertFailsWith<BackupException> { service(runtimeDir = root.resolve("run2")).create() }.message!!, "still running")
                 service().cleanUp()
                 assertTrue(snapshot.exists())
             }
@@ -211,7 +213,7 @@ class BackupServiceTest {
 
     @Test
     fun `backups that aren't set up say so`() = runBlocking {
-        val service = BackupService(db, BackupConfig(null, null, 3), runtime, clock, crypto::current, keys, audit, notifier)
+        val service = BackupService(db, BackupConfig(null, null, 3), runtime, root, clock, crypto::current, keys, audit, notifier)
         assertFalse(service.configured)
         assertNull(service.newestAt())
         assertContains(assertFailsWith<BackupException> { service.create() }.message!!, "ATHENA_BACKUP_RECIPIENT")

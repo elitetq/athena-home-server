@@ -13,6 +13,7 @@ import com.athena.server.config.AppConfig
 import com.athena.server.config.ConfigException
 import com.athena.server.config.ConfigLoader
 import com.athena.server.config.CryptoFloor
+import com.athena.server.config.EmergencyConfig
 import com.athena.server.connectors.ProcessRunner
 import com.athena.server.connectors.Systemctl
 import com.athena.server.crypto.HybridCryptoException
@@ -26,9 +27,9 @@ import com.athena.server.repository.StorageException
 import com.athena.server.services.Notification
 import com.athena.server.services.Notifier
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.joinAll
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import java.nio.file.Files
@@ -80,7 +81,9 @@ class UsageException(message: String) : RuntimeException(message)
 class AdminCli(
     private val terminal: Terminal,
     private val clock: Clock = Clock.systemUTC(),
-    private val loadConfig: () -> AppConfig = ConfigLoader::fromEnvironment,
+    private val emergencyConfig: () -> EmergencyConfig = ConfigLoader::emergency,
+    /** Given true for everything but `check-config`, which must see what the server would see. */
+    private val loadConfig: (forAdmin: Boolean) -> AppConfig = ConfigLoader::fromEnvironment,
 ) {
     /** Runs one command. 0: done, 1: it didn't work or something is wrong, 2: not a command. */
     fun run(args: List<String>): Int = try {
@@ -122,7 +125,7 @@ class AdminCli(
 
     private fun init(args: List<String>): Int {
         noMore(args)
-        val config = loadConfig()
+        val config = loadConfig(true)
         if (Files.exists(config.databasePath)) {
             terminal.say("${config.databasePath} is already there. It was left as it is.")
             return 0
@@ -130,14 +133,16 @@ class AdminCli(
         checkOwner(config)
         Database.open(config.databasePath, create = true).close()
         terminal.say("Created ${config.databasePath}. Lockdown is on. Next: athena-admin user add")
+        terminal.say("Now copy /etc/athena/credentials/athena-secret-key to a safe place off this Pi. $NEEDS_KEY")
         return 0
     }
 
     private fun checkConfig(args: List<String>): Int {
         noMore(args)
-        val config = loadConfig()
+        val config = loadConfig(false)
         fun on(what: Any?) = if (what == null || what == false) "off" else "on"
         terminal.say("The settings are fine.")
+        config.warnings.forEach(terminal::complain)
         terminal.say("  tunnel listener    ${on(config.listeners.tunnel)}")
         terminal.say("  private listener   ${on(config.listeners.private)}")
         terminal.say("  Cloudflare Access  ${on(config.cfAccess)}")
@@ -251,14 +256,14 @@ class AdminCli(
     }
 
     private suspend fun kill(): Int {
-        val config = loadConfig()
-        checkOwner(config)
-        val db = try {
-            Database.open(config.databasePath, create = false)
+        val core = try {
+            val config = loadConfig(true)
+            checkOwner(config)
+            Core(config, Database.open(config.databasePath, create = false), clock, ::WaitingNotifier)
         } catch (e: Exception) {
-            return killWithoutDatabase(config)
+            return killWithoutDatabase(e)
         }
-        return use(Core(config, db, clock, ::WaitingNotifier)) { core ->
+        return use(core, checkKey = false) {
             val result = core.killSwitch.engage(Actor.SYSTEM, VIA)
             terminal.say("The kill switch is on. Athena is closed to the internet.")
             result.problems.forEach { terminal.complain(it) }
@@ -266,20 +271,23 @@ class AdminCli(
         }
     }
 
-    /** A broken database must not keep the tunnel open. The file alone keeps it down, also after a restart. */
-    private suspend fun killWithoutDatabase(config: AppConfig): Int {
+    /** Wrong settings or a broken database must not keep the tunnel open. The file alone keeps it down, also after a restart. */
+    private suspend fun killWithoutDatabase(reason: Exception): Int {
+        val config = emergencyConfig()
         val file = config.dataDir.resolve(Core.KILL_SWITCH_FILE)
         val saved = Files.exists(file) || runCatching {
             Files.createFile(file, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))
         }.isSuccess
-        val systemd = Systemctl(config.system.systemctl, ProcessRunner())
-        val up = listOfNotNull(config.tunnelUnit, config.remote.streamTunnel).filter {
-            systemd.stop(it.unit)
-            systemd.stateOf(it.unit) != UnitState.STOPPED
+        val systemd = Systemctl(config.systemctl, ProcessRunner())
+        val up = config.tunnelUnits.filter {
+            systemd.stop(it)
+            systemd.stateOf(it) != UnitState.STOPPED
         }
-        terminal.complain("The database can't be opened, so only the tunnel was closed. Lockdown and the sessions weren't touched.")
+        terminal.complain(if (reason is ConfigException) reason.message.orEmpty() else "The database can't be opened.")
+        terminal.complain("So only the tunnel was closed. Lockdown and the sessions weren't touched.")
+        if (config.tunnelUnits.isEmpty()) terminal.complain("ATHENA_TUNNEL_UNIT isn't set, so no tunnel was stopped. Stop it with systemctl.")
         if (!saved) terminal.complain("The kill switch couldn't be saved. A restart would open the tunnel again.")
-        up.forEach { terminal.complain("${it.unit} may still be running. Stop it with systemctl.") }
+        up.forEach { terminal.complain("$it may still be running. Stop it with systemctl.") }
         return 1
     }
 
@@ -329,6 +337,7 @@ class AdminCli(
                     val made = core.backups.create()
                     terminal.say("Made ${made.file} (${made.bytes / 1024} KiB, ${made.kem.id}).")
                     terminal.say("Signed by ${made.signer}")
+                    terminal.say(NEEDS_KEY)
                     0
                 }
             }
@@ -352,6 +361,7 @@ class AdminCli(
         BackupKeyFiles.generate(algorithm, Path.of(o.plain[0]), Path.of(o.plain[1]))
         terminal.say("Copy ${o.plain[0]} to the Pi. Never copy ${o.plain[1]} there: it opens every backup, and without it they are useless.")
         terminal.say("Keep a second copy of it offline. It isn't protected by a password.")
+        terminal.say(NEEDS_KEY)
         return 0
     }
 
@@ -364,6 +374,8 @@ class AdminCli(
         terminal.say("Wrote ${o.plain[1]} (${made.bytes / 1024} KiB). It is NOT encrypted: delete it when you are done.")
         terminal.say("Signed by ${made.signer}")
         terminal.say("Audit log anchor ${made.anchor}")
+        terminal.say(NEEDS_KEY)
+        terminal.say("On the Pi, run athena-admin user sign-out and user recovery-codes for each user after restoring it: sign-outs and used codes since the backup are undone.")
         if (!made.signerPinned) {
             terminal.complain("Nobody checked who made this backup. Anyone with the public key could have. Compare the signer with athena-admin backup signer on the Pi.")
         }
@@ -403,16 +415,17 @@ class AdminCli(
     }
 
     private suspend fun withCore(action: suspend (Core) -> Int): Int {
-        val config = loadConfig()
+        val config = loadConfig(true)
         checkOwner(config)
-        return use(Core(config, Database.open(config.databasePath, create = false), clock, ::WaitingNotifier), action)
+        return use(Core(config, Database.open(config.databasePath, create = false), clock, ::WaitingNotifier), checkKey = true, action)
     }
 
-    private suspend fun use(core: Core, action: suspend (Core) -> Int): Int = try {
+    private suspend fun use(core: Core, checkKey: Boolean, action: suspend (Core) -> Int): Int = try {
+        if (checkKey) core.checkSecretKey()
         core.killSwitchFlag.load()
         action(core)
     } finally {
-        (core.notifier as? WaitingNotifier)?.finish()
+        if ((core.notifier as? WaitingNotifier)?.finish() == false) terminal.complain("The alert didn't reach your phone.")
         core.audit.flush(all = true)
         core.close()
     }
@@ -444,6 +457,9 @@ class AdminCli(
     private companion object {
         const val VIA = "athena-admin"
         const val CODE_TRIES = 5
+        /** Said wherever someone thinks about backups, because it is easy to find out too late. */
+        const val NEEDS_KEY = "A backup can only be used together with athena-secret-key from this Pi. It is not in the backup: without a copy of it, nobody can sign in and the vault is lost."
+
         val HELP = """
             Athena's admin tool. On the Pi, run it as: sudo athena-ctl <command>
 
@@ -478,17 +494,16 @@ class AdminCli(
 
 /** Sends each alert at once and lets the command wait for them, because the process ends right after. */
 private class WaitingNotifier(private val inner: Notifier, private val scope: CoroutineScope) : Notifier {
-    private val sending = CopyOnWriteArrayList<Job>()
+    private val sending = CopyOnWriteArrayList<Deferred<Boolean>>()
 
     override val configured: Boolean get() = inner.configured
 
     override fun send(notification: Notification) {
-        if (configured) sending += scope.launch { inner.sendAndConfirm(notification) }
+        if (configured) sending += scope.async { inner.sendAndConfirm(notification) }
     }
 
     override suspend fun sendAndConfirm(notification: Notification): Boolean = inner.sendAndConfirm(notification)
 
-    suspend fun finish() {
-        withTimeoutOrNull(10.seconds) { sending.toList().joinAll() }
-    }
+    /** False if an alert wasn't accepted, or not within ten seconds. */
+    suspend fun finish(): Boolean = withTimeoutOrNull(10.seconds) { sending.toList().awaitAll().all { it } } ?: false
 }
