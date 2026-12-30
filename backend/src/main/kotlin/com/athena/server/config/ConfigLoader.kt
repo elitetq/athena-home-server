@@ -260,6 +260,9 @@ object ConfigLoader {
                 problems += "The tunnel listener is on, so Cloudflare Access must be set up (ATHENA_CF_ACCESS_TEAM_DOMAIN and " +
                     "ATHENA_CF_ACCESS_AUD). Bible rule 2. Set ATHENA_TUNNEL_LISTEN=off to run without the tunnel."
             }
+            if (tunnel != null && cfAccess != null && cfAccess.allowedEmails.isEmpty()) {
+                warnings += "ATHENA_CF_ACCESS_EMAILS isn't set. Any identity allowed by your Cloudflare Access policy can reach the tunnel."
+            }
 
             val argon2 = Argon2Params(
                 memoryKiB = int("ATHENA_ARGON2_MEMORY_KIB", Argon2Params.DEFAULT.memoryKiB, 1024..1024 * 1024),
@@ -378,6 +381,16 @@ object ConfigLoader {
                 idleMinutes = int("ATHENA_REMOTE_IDLE_MINUTES", 10, 2..240),
                 maxHours = int("ATHENA_REMOTE_MAX_HOURS", 4, 1..8),
             )
+            if (remote.enabled && remote.streamUrl != null && !remote.streamViaCloudflare && remote.streamTunnel == null) {
+                val streamHost = remote.streamUrl.host.lowercase().removePrefix("[").removeSuffix("]")
+                val addr = IpAddresses.parse(streamHost)
+                val onTailnet = streamHost.endsWith(".ts.net") ||
+                    (addr != null && (tailnet.any { it.contains(addr) } || (dev && IpAddresses.isLoopback(addr))))
+                if (!onTailnet) {
+                    problems += "ATHENA_STREAM_URL points outside Tailscale, so set ATHENA_STREAM_VIA_CLOUDFLARE=true and " +
+                        "ATHENA_STREAM_TUNNEL_UNIT (or use a .ts.net address)"
+                }
+            }
 
             val ntfy = url("ATHENA_NTFY_URL", requireHttps = !dev)?.let {
                 NtfyConfig(it, secret("ATHENA_NTFY_TOKEN", "ntfy-token")?.let(::SecretString))
@@ -412,7 +425,11 @@ object ConfigLoader {
             if (accounts.size > 8 || accounts.any { it.length > 32 }) problems += "ATHENA_MAIL_ACCOUNTS: at most 8 labels of up to 32 characters"
 
             val vcgencmd = (str("ATHENA_VCGENCMD") ?: "/usr/bin/vcgencmd").let(Path::of).takeIf { it.exists() }
-            val journalctl = if (bool("ATHENA_SD_ERRORS_FROM_JOURNAL", false)) {
+            val journalErrors = bool("ATHENA_SD_ERRORS_FROM_JOURNAL", false)
+            if (journalErrors) {
+                warnings += "ATHENA_SD_ERRORS_FROM_JOURNAL is on, but athena.service disables journal access for tighter sandboxing. Set it to false unless you deliberately granted systemd-journal."
+            }
+            val journalctl = if (journalErrors) {
                 (str("ATHENA_JOURNALCTL") ?: "/usr/bin/journalctl").let(Path::of).takeIf { it.exists() }
             } else null
             val system = SystemConfig(
@@ -441,6 +458,11 @@ object ConfigLoader {
                 keep = int("ATHENA_BACKUP_KEEP", 14, 1..365),
             )
 
+            val tailscaleOwner = str("ATHENA_TAILSCALE_OWNER")?.lowercase()
+            if (private != null && tailscaleOwner == null) {
+                warnings += "ATHENA_TAILSCALE_OWNER isn't set. Any Tailscale user allowed by your tailnet ACLs can reach the private listener."
+            }
+
             if (problems.isNotEmpty() || secretKey == null) throw ConfigException(problems.ifEmpty { listOf("ATHENA_SECRET_KEY is missing") })
             return AppConfig(
                 dev = dev,
@@ -454,7 +476,7 @@ object ConfigLoader {
                     homeCidrs = home,
                     tailnetCidrs = tailnet,
                     trustLoopbackForwardedFor = bool("ATHENA_TRUST_LOOPBACK_XFF", true),
-                    tailscaleOwner = str("ATHENA_TAILSCALE_OWNER")?.lowercase(),
+                    tailscaleOwner = tailscaleOwner,
                 ),
                 cfAccess = cfAccess,
                 secretKey = secretKey,

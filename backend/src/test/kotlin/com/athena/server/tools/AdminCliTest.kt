@@ -82,7 +82,9 @@ class AdminCliTest {
         assertEquals(0, exit, seen)
         assertFalse(PASSWORD in seen || MASTER in seen)
         assertTrue("owner (owner): authenticator yes, 0 passkey(s), 10 recovery codes left" in run("user list").second)
-        assertEquals(1, run("user add", "owner").first, "the name is taken")
+        val (secondExit, secondSeen) = run("user add")
+        assertEquals(1, secondExit, "single-user mode refuses a second account before prompting")
+        assertTrue("single-user" in secondSeen, secondSeen)
         assertEquals(1, run("user reset-password owner", PASSWORD, "$PASSWORD.").first, "not the same twice")
         assertEquals(0, run("audit verify").first)
     }

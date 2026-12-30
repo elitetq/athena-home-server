@@ -69,6 +69,11 @@ class AccountAdmin(
 ) {
     // ---- creating an account
 
+    /** Single-owner enforcement: Athena allows only [MAX_USERS] account (which can still sign in on multiple devices). */
+    suspend fun checkCanCreate() {
+        if (users.count() >= MAX_USERS) throw AccountAdminException(SINGLE_USER_MESSAGE)
+    }
+
     /** For the CLI to complain right after the user name was typed, before it asks for passwords. */
     suspend fun checkUsername(username: String) {
         if (!USERNAME.matches(username)) {
@@ -95,6 +100,7 @@ class AccountAdmin(
 
     /** Checks everything and starts the authenticator setup. Nothing is stored yet. */
     suspend fun startCreate(username: String, displayName: String, password: String, masterPassword: String): NewAccount {
+        checkCanCreate()
         checkUsername(username)
         val name = displayName.trim().ifEmpty { username }
         if (name.length > 64 || name.any { it < ' ' || it == '\u007f' }) throw AccountAdminException("The display name must be 1 to 64 plain characters.")
@@ -106,17 +112,22 @@ class AccountAdmin(
     /** Creates the account if [code] is right. A wrong code creates nothing, and the CLI can simply ask again. */
     suspend fun finishCreate(account: NewAccount, code: String): CreatedAccount {
         val step = matchStep(account.totp, code)
+        checkCanCreate()
         checkUsername(account.username)
         val hash = hasher.hash(account.password, null)
         var codes = emptyList<String>()
         // If anything in here fails, the repository deletes the new row again, and what hangs off it goes with it.
-        val user = users.create(account.username, account.displayName, hash, null) { id ->
-            val created = masterKey.create(id, account.masterPassword, null)
-            created.vaultKey.fill(0)
-            codes = recovery.regenerate(id)
-            // The second factor comes last: without one nobody can sign in, so a half-made account is no use to anyone.
-            storeTotp(id, account.totp, step)
-            created.encoded
+        val user = try {
+            users.create(account.username, account.displayName, hash, null, maxUsers = MAX_USERS) { id ->
+                val created = masterKey.create(id, account.masterPassword, null)
+                created.vaultKey.fill(0)
+                codes = recovery.regenerate(id)
+                // The second factor comes last: without one nobody can sign in, so a half-made account is no use to anyone.
+                storeTotp(id, account.totp, step)
+                created.encoded
+            }
+        } catch (_: UserLimitReachedException) {
+            throw AccountAdminException(SINGLE_USER_MESSAGE)
         }
         account.totp.secret.fill(0)
         record(AuditType.USER_CREATED, user.id)
@@ -240,9 +251,13 @@ class AccountAdmin(
     }
 
     companion object {
+        const val MAX_USERS = 1
         const val MIN_PASSWORD = 12
         private const val MAX_LISTED = 100
         private const val VIA = "athena-admin"
+        private const val SINGLE_USER_MESSAGE =
+            "Athena already has an owner account (single-user mode). " +
+                "One account can sign in from multiple devices; reset the existing account instead of adding another."
         private val USERNAME = Regex("^[A-Za-z][A-Za-z0-9._-]{2,31}$")
 
         /** For the CLI to print after a password reset, and when someone asks for a master password reset. */

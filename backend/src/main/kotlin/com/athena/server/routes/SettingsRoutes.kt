@@ -32,7 +32,9 @@ data class SettingsPatch(val siteName: String? = null, val theme: String? = null
 /** The dashboard name, the colour scheme and the electricity price. */
 fun Route.settingsRoutes(settings: SettingsService, lockdown: LockdownService, audit: AuditLog) {
     route("/settings") {
-        get { call.respond(settings.current().response(lockdown.isOn())) }
+        rateLimit(RateLimits.READ) {
+            get { call.respond(settings.current().response(lockdown.isOn())) }
+        }
 
         lockdownGuarded(lockdown) {
             rateLimit(RateLimits.ACTION) {

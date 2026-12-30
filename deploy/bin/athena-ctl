@@ -1,8 +1,9 @@
 #!/bin/sh
 # Runs the Athena admin tool on the Pi as the athena user, with the same settings, secrets and sandbox as the service.
 # Install to /usr/local/sbin/athena-ctl and run it with sudo, for example: sudo athena-ctl user add
-set -eu
+set -euf
 env_file=/etc/athena/athena.env
+creds_dir=/etc/athena/credentials
 data=/var/lib/athena
 
 if [ "$(id -u)" -ne 0 ]; then
@@ -18,6 +19,7 @@ setting() {
 admin() {
     # A terminal gives hidden password prompts. Without one (a script), plain pipes are used.
     if [ -t 0 ]; then io=--pty; else io=--pipe; fi
+    subcmd=${1:-}
     # A backup drive outside the data folder has to be named, or the sandbox keeps it read-only.
     backups=$(setting ATHENA_BACKUP_DIR)
     case "$backups" in
@@ -25,17 +27,29 @@ admin() {
         /*) [ -d "$backups" ] || backups= ;;
         *) backups= ;;
     esac
+    # check-config inspects what the server sees (including connector passwords); every other admin command only needs
+    # athena-secret-key and, if set up, ntfy-token.
+    set -- /opt/athena/bin/athena-admin "$@"
+    if [ -n "$backups" ]; then
+        set -- --property="ReadWritePaths=$backups" "$@"
+    fi
+    if [ "$subcmd" = check-config ]; then
+        set -- --property="LoadCredential=athena:$creds_dir" "$@"
+    else
+        if [ -f "$creds_dir/ntfy-token" ]; then
+            set -- --property="LoadCredential=ntfy-token:$creds_dir/ntfy-token" "$@"
+        fi
+        set -- --property="LoadCredential=athena-secret-key:$creds_dir/athena-secret-key" "$@"
+    fi
     systemd-run --quiet --wait --collect "$io" \
         --property=User=athena --property=Group=athena \
         --property=EnvironmentFile="$env_file" \
-        --property=LoadCredential=athena:/etc/athena/credentials \
         --property=StateDirectory=athena --property=StateDirectoryMode=0700 \
         --property=RuntimeDirectory=athena-ctl --property=RuntimeDirectoryMode=0700 \
-        ${backups:+--property=ReadWritePaths="\"$backups\""} \
         --property=UMask=0077 --property=LimitCORE=0 --property=MemorySwapMax=0 \
         --property=NoNewPrivileges=yes --property=ProtectSystem=strict --property=ProtectHome=yes \
-        --property=PrivateTmp=yes --property=PrivateDevices=no --property=CapabilityBoundingSet= \
-        /opt/athena/bin/athena-admin "$@"
+        --property=PrivateTmp=yes --property=PrivateDevices=yes --property=CapabilityBoundingSet= \
+        "$@"
 }
 
 if [ "${1:-}" != kill ]; then

@@ -12,10 +12,14 @@ import com.athena.server.services.AuditType
 import com.athena.server.services.LockdownService
 import com.athena.server.services.MasterPasswordCheck
 import com.athena.server.services.VaultKeyHolder
+import kotlinx.coroutines.delay
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import java.time.Clock
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 
 /**
  * Step-up: confirming it's still you before a sensitive action. Only a second factor counts (TOTP, or a passkey
@@ -89,6 +93,8 @@ class MasterPasswordService(
     private val lockdown: LockdownService,
     private val vaultKeys: VaultKeyHolder,
     private val audit: AuditLog,
+    /** Minimum time a failed/refused check takes, so a blocked account doesn't answer noticeably faster than Argon2. */
+    private val failureTime: Duration = 750.milliseconds,
     /** The kill switch is on. Requests from the internet that were let in before it must not open anything after it. */
     private val tunnelClosed: () -> Boolean = { false },
 ) : MasterPasswordCheck {
@@ -117,12 +123,19 @@ class MasterPasswordService(
     }
 
     /** The vault key, or null for a wrong password or a blocked account. Zero it when done. */
-    suspend fun unlock(user: User, actor: Actor, client: ClientContext, password: String, step: String?): ByteArray? =
-        limits.attempt(user.id, client, FailureKind.MASTER) {
+    suspend fun unlock(user: User, actor: Actor, client: ClientContext, password: String, step: String?): ByteArray? {
+        val started = TimeSource.Monotonic.markNow()
+        val tried = limits.attempt(user.id, client, FailureKind.MASTER) {
             masterKey.unlock(user.id, password, user.masterWrap, client.ingress).also { key ->
                 if (key == null) audit.record(AuditType.MASTER_FAILED, actor, step?.let { mapOf("step" to it) }.orEmpty())
             }
-        }.value
+        }
+        if (tried.value == null && failureTime > Duration.ZERO) {
+            val remaining = failureTime - started.elapsedNow()
+            if (remaining.isPositive()) delay(remaining)
+        }
+        return tried.value
+    }
 
     /** Wraps the vault key again when the hash settings were raised since. The old wrap would stay as cheap to guess as it was. */
     private suspend fun upgradeWrap(user: User, client: ClientContext, password: String, key: ByteArray) {

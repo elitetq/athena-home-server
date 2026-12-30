@@ -1,7 +1,9 @@
 package com.athena.server.routes
 
+import com.athena.server.plugins.RateLimits
 import com.athena.server.services.LockdownService
 import com.athena.server.services.PiMonitor
+import io.ktor.server.plugins.ratelimit.rateLimit
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
@@ -54,5 +56,7 @@ private fun Double?.rounded(): Double? = this?.let { round(it * 10) / 10 }
 
 /** The Pi's own health. */
 fun Route.systemRoutes(pi: PiMonitor, networkWatts: Double?, lockdown: LockdownService) {
-    get("/system") { call.respond(SystemView.of(pi, networkWatts, lockdown.isOn())) }
+    rateLimit(RateLimits.READ) {
+        get("/system") { call.respond(SystemView.of(pi, networkWatts, lockdown.isOn())) }
+    }
 }

@@ -8,6 +8,7 @@ import com.athena.server.auth.RecoveryCodeService
 import com.athena.server.auth.SessionService
 import com.athena.server.auth.StepUpService
 import com.athena.server.auth.UserRepository
+import com.athena.server.crypto.MasterKey
 import com.athena.server.models.OkResponse
 import com.athena.server.models.UserPrincipal
 import com.athena.server.plugins.ApiJson
@@ -119,6 +120,7 @@ fun Route.authPublicRoutes(d: AuthRouteDeps) {
             post("/passkey") { call.factorStep(d, Factor.PASSKEY, call.receive<PasskeyRequest>().credential.toString()) }
             post("/master") {
                 val body = call.receive<MasterRequest>()
+                if (body.masterPassword.length !in 1..MasterKey.MAX_LENGTH) throw Errors.badRequest()
                 val result = d.login.master(call.request.cookies[PRE_AUTH_COOKIE], body.masterPassword, call.client)
                 call.signedIn(d, result)
             }
@@ -128,22 +130,27 @@ fun Route.authPublicRoutes(d: AuthRouteDeps) {
 
 /** Signed-in auth routes. Mounted under `/api` inside `authenticate(AUTH_SESSION)` with the CSRF check. */
 fun Route.authSessionRoutes(d: AuthRouteDeps) {
-    get("/session") { call.respond(call.sessionResponse(d, call.user)) }
-
-    // Allowed in Lockdown: signing this device out must always work.
-    post("/auth/logout") {
-        val principal = call.user
-        d.sessions.revokeOwn(principal.userId, principal.sessionId)
-        d.audit.record(AuditType.SIGN_OUT, call.actor())
-        call.expireCookie(SESSION_COOKIE)
-        call.respond(OkResponse())
+    rateLimit(RateLimits.READ) {
+        get("/session") { call.respond(call.sessionResponse(d, call.user)) }
     }
 
-    // Turning Lockdown on needs nothing, and has no limit that sign-in attempts could have used up. Turning it off needs
-    // the master password.
-    post("/lockdown") {
-        d.lockdown.turnOn(call.actor(), "button")
-        call.respond(LockdownResponse(true))
+    // Separate emergency bucket: sign-out and Lockdown never share capacity with actions or sign-in tries,
+    // while still bounding synchronous SQLite commits under a flood.
+    rateLimit(RateLimits.EMERGENCY) {
+        // Allowed in Lockdown: signing this device out must always work.
+        post("/auth/logout") {
+            val principal = call.user
+            d.sessions.revokeOwn(principal.userId, principal.sessionId)
+            d.audit.record(AuditType.SIGN_OUT, call.actor())
+            call.expireCookie(SESSION_COOKIE)
+            call.respond(OkResponse())
+        }
+
+        // Turning Lockdown on needs nothing, and has its own bucket so sign-in attempts can't use it up.
+        post("/lockdown") {
+            d.lockdown.turnOn(call.actor(), "button")
+            call.respond(LockdownResponse(true))
+        }
     }
 
     rateLimit(RateLimits.SECOND_FACTOR) {
@@ -168,6 +175,7 @@ fun Route.authSessionRoutes(d: AuthRouteDeps) {
 
         post("/lockdown/off") {
             val body = call.receive<MasterRequest>()
+            if (body.masterPassword.length !in 1..MasterKey.MAX_LENGTH) throw Errors.badRequest()
             val user = d.users.byId(call.user.userId) ?: throw Errors.unauthorized()
             if (!d.master.liftLockdown(user, call.actor(), call.client, body.masterPassword)) throw Errors.signInFailed()
             call.respond(LockdownResponse(false))

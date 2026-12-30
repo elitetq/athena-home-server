@@ -1,7 +1,9 @@
 package com.athena.server.routes
 
+import com.athena.server.plugins.RateLimits
 import com.athena.server.services.ConnectorStatusSource
 import com.athena.server.services.LockdownService
+import io.ktor.server.plugins.ratelimit.rateLimit
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
@@ -22,9 +24,11 @@ data class ConnectorsView(val lockdown: Boolean, val connectors: List<ConnectorV
 
 /** The status of every connector. In Lockdown only the names are left, which are the same on every Athena. */
 fun Route.connectorRoutes(connectors: ConnectorStatusSource, lockdown: LockdownService) {
-    get("/connectors") {
-        val hide = lockdown.isOn()
-        call.respond(ConnectorsView(hide, connectorViews(connectors, hide)))
+    rateLimit(RateLimits.READ) {
+        get("/connectors") {
+            val hide = lockdown.isOn()
+            call.respond(ConnectorsView(hide, connectorViews(connectors, hide)))
+        }
     }
 }
 

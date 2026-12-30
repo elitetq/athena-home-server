@@ -28,6 +28,9 @@ data class User(
     override fun hashCode(): Int = id.hashCode()
 }
 
+/** Thrown when [UserRepository.create] would exceed an explicit [maxUsers] cap. */
+class UserLimitReachedException(val maxUsers: Int) : RuntimeException("At most $maxUsers user account(s) are allowed.")
+
 /** The users table. Only this class writes it. */
 class UserRepository(private val db: Database, private val clock: Clock) {
     suspend fun byUsername(username: String): User? =
@@ -49,10 +52,15 @@ class UserRepository(private val db: Database, private val clock: Clock) {
         displayName: String,
         passwordHash: String,
         totpSecretEnc: ByteArray?,
+        maxUsers: Int? = null,
         masterWrapFor: suspend (userId: Long) -> String,
     ): User {
         val now = clock.millis()
         val id = db.tx { c ->
+            if (maxUsers != null) {
+                val existing = c.queryOne("SELECT count(*) FROM users") { it.getInt(1) } ?: 0
+                if (existing >= maxUsers) throw UserLimitReachedException(maxUsers)
+            }
             c.insert(
                 "INSERT INTO users(username, display_name, password_hash, master_wrap, totp_secret_enc, webauthn_handle, " +
                     "created_at, password_changed_at) VALUES (?, ?, ?, '', ?, ?, ?, ?)",

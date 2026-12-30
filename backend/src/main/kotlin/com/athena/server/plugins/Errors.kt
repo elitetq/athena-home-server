@@ -9,6 +9,7 @@ import io.ktor.server.application.install
 import io.ktor.server.plugins.BadRequestException
 import io.ktor.server.plugins.ContentTransformationException
 import io.ktor.server.plugins.NotFoundException
+import io.ktor.server.plugins.PayloadTooLargeException
 import io.ktor.server.plugins.callid.callId
 import io.ktor.server.plugins.statuspages.StatusPages
 import io.ktor.server.response.respond
@@ -72,12 +73,23 @@ suspend fun ApplicationCall.respondError(status: HttpStatusCode, code: String, m
 fun Application.configureErrors() {
     install(StatusPages) {
         exception<ApiException> { call, e -> call.respondError(e.status, e.code, e.message) }
+        exception<PayloadTooLargeException> { call, _ ->
+            call.respondError(HttpStatusCode.PayloadTooLarge, "too_large", "The request is too large.")
+        }
         exception<BadRequestException> { call, e ->
+            if (e.hasPayloadTooLargeCause()) {
+                call.respondError(HttpStatusCode.PayloadTooLarge, "too_large", "The request is too large.")
+                return@exception
+            }
             // Ktor wraps body-parsing failures here. The cause may quote the input, so it is logged, not returned.
             log.debug("Bad request: {}", e.cause?.message ?: e.message)
             call.respondError(HttpStatusCode.BadRequest, "bad_request", "The request is not valid.")
         }
-        exception<ContentTransformationException> { call, _ ->
+        exception<ContentTransformationException> { call, e ->
+            if (e.hasPayloadTooLargeCause()) {
+                call.respondError(HttpStatusCode.PayloadTooLarge, "too_large", "The request is too large.")
+                return@exception
+            }
             call.respondError(HttpStatusCode.UnsupportedMediaType, "unsupported_media_type", "Send JSON.")
         }
         exception<SerializationException> { call, _ ->
@@ -110,4 +122,14 @@ fun Application.configureErrors() {
             call.respondError(status, "rate_limited", "Too many requests. Wait a moment.")
         }
     }
+}
+
+private fun Throwable.hasPayloadTooLargeCause(): Boolean {
+    var cur: Throwable? = this
+    var depth = 0
+    while (cur != null && depth++ < 10) {
+        if (cur is PayloadTooLargeException) return true
+        cur = cur.cause
+    }
+    return false
 }

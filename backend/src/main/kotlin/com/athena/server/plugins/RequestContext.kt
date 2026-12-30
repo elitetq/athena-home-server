@@ -112,6 +112,11 @@ open class ClientContextResolver(
             warn("Refused a request with Cloudflare headers on the private listener. Check the cloudflared config.")
             throw ApiException(HttpStatusCode.Forbidden, "forbidden", "That isn't allowed.")
         }
+        // Tailscale Funnel exposes a `tailscale serve` backend to the public internet. Refuse it explicitly.
+        if (call.request.headers.names().any { it.equals("Tailscale-Funnel-Request", ignoreCase = true) }) {
+            warn("Refused a Tailscale Funnel request on the private listener. Turn Funnel off for Athena.")
+            throw ApiException(HttpStatusCode.Forbidden, "forbidden", "That isn't allowed.")
+        }
         val forwarded = IpAddresses.isLoopback(peer) && config.network.trustLoopbackForwardedFor &&
             call.request.headers[HttpHeaders.XForwardedFor] != null
         val client = if (forwarded) {

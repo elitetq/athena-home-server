@@ -138,6 +138,7 @@ class RemoteRoutesTest {
         lockdown.turnOn(Actor.SYSTEM, "test")
         assertEquals("""{"lockdown":true,"ready":false}""", status(me).bodyAsText())
         assertEquals(423, act("launch", me).status.value)
+        assertEquals(200, act("stop", me).status.value, "closing the stream tunnel still works during Lockdown")
         assertTrue(control.active.isEmpty())
     }
 

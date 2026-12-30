@@ -1,6 +1,7 @@
 package com.athena.server.routes
 
 import com.athena.server.crypto.Hashes
+import com.athena.server.plugins.RateLimits
 import com.athena.server.plugins.SESSION_COOKIE
 import com.athena.server.plugins.SessionAuthenticator
 import com.athena.server.plugins.client
@@ -9,6 +10,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.http.content.LocalPathContent
 import io.ktor.server.application.ApplicationCall
+import io.ktor.server.plugins.ratelimit.rateLimit
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
@@ -54,7 +56,13 @@ class FrontendAssets private constructor(
     }
 
     fun isPrivate(requestPath: String): Boolean {
-        val rel = requestPath.removePrefix("/")
+        val rel = requestPath.removePrefix("/").lowercase()
+        return rel in PRIVATE_PATHS || rel.startsWith("app/")
+    }
+
+    /** Checks the resolved canonical file path against [PRIVATE_PATHS] and `app/`. */
+    fun isPrivateFile(file: Path): Boolean {
+        val rel = root.relativize(file).toString().replace('\\', '/').lowercase()
         return rel in PRIVATE_PATHS || rel.startsWith("app/")
     }
 
@@ -102,31 +110,33 @@ class FrontendAssets private constructor(
 }
 
 fun Route.frontendRoutes(assets: FrontendAssets, sessions: SessionAuthenticator) {
-    get("/{path...}") {
-        val path = call.parameters.getAll("path").orEmpty().joinToString("/")
-        if (path.startsWith("api/") || path == "api") {
-            call.respond(HttpStatusCode.NotFound)
-            return@get
+    rateLimit(RateLimits.STATIC) {
+        get("/{path...}") {
+            val path = call.parameters.getAll("path").orEmpty().joinToString("/")
+            if (path.startsWith("api/") || path == "api") {
+                call.respond(HttpStatusCode.NotFound)
+                return@get
+            }
+            val file = assets.resolve(path)
+            if (file == null) {
+                call.respond(HttpStatusCode.NotFound)
+                return@get
+            }
+            val private = assets.isPrivateFile(file)
+            if (private && !call.hasLiveSession(sessions)) {
+                // The same answer as a missing file, so the list of private files isn't visible either.
+                call.respond(HttpStatusCode.NotFound)
+                return@get
+            }
+            val type = FrontendAssets.TYPES.getValue(file.extension.lowercase())
+            // Never cache HTML or post-auth files on disk (protects shared/school/work browsers after sign-out).
+            val cache = when {
+                private || type.match(ContentType.Text.Html) -> "no-store"
+                else -> "public, max-age=3600"
+            }
+            call.response.header(HttpHeaders.CacheControl, cache)
+            call.respond(LocalPathContent(file, type))
         }
-        val file = assets.resolve(path)
-        if (file == null) {
-            call.respond(HttpStatusCode.NotFound)
-            return@get
-        }
-        val private = assets.isPrivate(path.ifEmpty { "index.html" })
-        if (private && !call.hasLiveSession(sessions)) {
-            // The same answer as a missing file, so the list of private files isn't visible either.
-            call.respond(HttpStatusCode.NotFound)
-            return@get
-        }
-        val type = FrontendAssets.TYPES.getValue(file.extension.lowercase())
-        val cache = when {
-            type.match(ContentType.Text.Html) -> "no-cache"
-            private -> "private, max-age=86400"
-            else -> "public, max-age=3600"
-        }
-        call.response.header(HttpHeaders.CacheControl, cache)
-        call.respond(LocalPathContent(file, type))
     }
 }
 

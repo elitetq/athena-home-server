@@ -128,7 +128,7 @@ internal class AuthStack(env: Map<String, String?> = emptyMap()) : AutoCloseable
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     /** Runs after the master password was checked, before anything opens. True means the kill switch is on. */
     var duringMasterCheck: () -> Boolean = { false }
-    private val master = MasterPasswordService(users, masterKey, limits, lockdown, vaultKeys, audit) { duringMasterCheck() }
+    private val master = MasterPasswordService(users, masterKey, limits, lockdown, vaultKeys, audit, failureTime = Duration.ZERO) { duringMasterCheck() }
     private val login = LoginService(
         db, clock, config.auth, users, hasher, master, totp, recovery, passkeys, sessions, limits,
         PreAuthStore(clock, config.auth.preAuthLifetime), lockdown, audit, alerts, notifier, scope, failureTime = Duration.ZERO,
@@ -507,6 +507,40 @@ class AuthRoutesTest {
             assertEquals(401, moved.get("/session").status, "$country")
             assertEquals(401, outside.get("/session").status, "$country")
         }
+    }
+
+    @Test
+    fun `a tunnel session created without a country cannot be reused from any country`() = stack.run {
+        val owner = stack.createUser()
+        stack.unlock()
+        val outside = another { viaTunnel(country = null) }.signIn(owner)
+        assertEquals(401, outside.get("/session").status, "missing country on tunnel session is revoked")
+        val moved = another { viaTunnel(country = "CA") }
+        moved.session = outside.session
+        assertEquals(401, moved.get("/session").status)
+    }
+
+    @Test
+    fun `overlong master passwords are rejected before verification`() = stack.run {
+        val owner = stack.createUser()
+        start()
+        assertEquals("master_required", post("/auth/login/totp", """{"code":"${stack.code(owner)}"}""").json["status"]?.jsonPrimitive?.content)
+        val tooLong = "x".repeat(MasterKey.MAX_LENGTH + 1)
+        assertEquals(400, post("/auth/login/master", """{"masterPassword":"$tooLong"}""").status)
+        assertEquals(200, post("/auth/login/master", """{"masterPassword":"${AuthStack.MASTER}"}""").status)
+        csrf = get("/session").json.getValue("csrfToken").jsonPrimitive.content
+        assertEquals(200, post("/lockdown").status)
+        assertEquals(400, post("/lockdown/off", """{"masterPassword":"$tooLong"}""").status)
+    }
+
+    @Test
+    fun `Lockdown has its own emergency rate limit`() = stack.run {
+        val owner = stack.createUser()
+        stack.unlock()
+        signIn(owner)
+        val statuses = List(11) { post("/lockdown").status }
+        assertEquals(200, statuses.first())
+        assertEquals(429, statuses.last())
     }
 
     @Test

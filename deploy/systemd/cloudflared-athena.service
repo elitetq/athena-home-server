@@ -12,13 +12,16 @@ RequiresMountsFor=/var/lib/athena
 
 [Service]
 Type=notify
-User=cloudflared
-Group=cloudflared
+# Dedicated user, separate from other cloudflared units (such as stream/mail), matched by deploy/nftables/athena.nft.
+User=cloudflared-athena
+Group=cloudflared-athena
 # --post-quantum refuses to fall back to a classical key exchange. From cloudflared 2026.12.2 it also checks
 # Cloudflare's ML-DSA-44 certificates (beta), which needs outbound HTTPS to api.cftunnel.com.
 ExecStart=/usr/bin/cloudflared --no-autoupdate --config /etc/cloudflared/athena.yml tunnel run --post-quantum
 Restart=on-failure
 RestartSec=5
+UMask=0077
+LimitCORE=0
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
@@ -26,13 +29,23 @@ PrivateTmp=yes
 PrivateDevices=yes
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
+ProtectKernelLogs=yes
 ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
 RestrictNamespaces=yes
+RestrictRealtime=yes
 RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 LockPersonality=yes
+RemoveIPC=yes
 MemoryDenyWriteExecute=yes
 CapabilityBoundingSet=
 SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+SystemCallErrorNumber=EPERM
 
 [Install]
 WantedBy=multi-user.target

@@ -206,6 +206,7 @@ class AdminCli(
     }
 
     private suspend fun addUser(accounts: AccountAdmin): Int {
+        accounts.checkCanCreate()
         val name = terminal.ask("User name").trim()
         accounts.checkUsername(name)
         val display = terminal.ask("Name to show (empty for the same)")
@@ -509,7 +510,7 @@ class AdminCli(
               check-config                      check the settings
               status                            kill switch, Lockdown, tunnels, backups
 
-              user add                          create an account
+              user add                          create the owner account (single-user)
               user list
               user unblock <name>               lift a sign-in block
               user sign-out <name>              end every session

@@ -1,5 +1,6 @@
 package com.athena.server.routes
 
+import com.athena.server.crypto.MasterKey
 import com.athena.server.killswitch.KillSwitchService
 import com.athena.server.plugins.Errors
 import com.athena.server.plugins.RateLimits
@@ -34,9 +35,11 @@ data class KillSwitchResponse(
  * Tailscale or the Pi itself, a fresh second factor and the master password.
  */
 fun Route.killSwitchRoutes(killSwitch: KillSwitchService, lockdown: LockdownService, master: MasterPasswordCheck, clock: Clock) {
-    post("/killswitch") {
-        val done = killSwitch.engage(call.actor(), "button")
-        call.respond(KillSwitchResponse(true, done.lockdown, done.tunnel.wire, done.stream.wire, done.problems))
+    rateLimit(RateLimits.EMERGENCY) {
+        post("/killswitch") {
+            val done = killSwitch.engage(call.actor(), "button")
+            call.respond(KillSwitchResponse(true, done.lockdown, done.tunnel.wire, done.stream.wire, done.problems))
+        }
     }
 
     rateLimit(RateLimits.SECOND_FACTOR) {
@@ -44,6 +47,7 @@ fun Route.killSwitchRoutes(killSwitch: KillSwitchService, lockdown: LockdownServ
             call.requirePrivateIngress()
             call.requireElevated(clock)
             val body = call.receive<MasterRequest>()
+            if (body.masterPassword.length !in 1..MasterKey.MAX_LENGTH) throw Errors.badRequest()
             if (!killSwitch.engaged) throw Errors.conflict("The kill switch isn't on.", "not_engaged")
             // Before the password check, which takes a second or more: a press in that time must win.
             val asOf = killSwitch.presses()

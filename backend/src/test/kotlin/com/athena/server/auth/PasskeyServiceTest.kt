@@ -221,6 +221,44 @@ class PasskeyServiceTest {
     }
 
     @Test
+    fun `concurrent passkey assertions with the same counter accept at most one`(): Unit = runBlocking {
+        val owner = user()
+        val key = SoftAuthenticator()
+        enrol(owner, key)
+        // Advance stored counter to 1 first.
+        val first = service.startLogin(TestHosts.PUBLIC)
+        assertEquals(owner.id, service.finishLogin(first, key.signIn(first.optionsJson)))
+
+        // Prepare two distinct challenges signed with the exact same next counter (2).
+        val c1 = service.startLogin(TestHosts.PUBLIC)
+        val c2 = service.startLogin(TestHosts.PUBLIC)
+        val a1 = key.signIn(c1.optionsJson)
+        key.counter = 1 // Force the second assertion to reuse counter 2.
+        val a2 = key.signIn(c2.optionsJson)
+
+        val results = listOf(c1 to a1, c2 to a2)
+            .map { (ch, ans) -> async(Dispatchers.Default) { service.finishLogin(ch, ans) } }
+            .awaitAll()
+        assertEquals(1, results.count { it == owner.id }, "at most one assertion may win for counter=2: $results")
+        val stored = db.read { c -> c.queryOne("SELECT signature_count FROM passkeys") { it.getLong(1) } }
+        assertEquals(2, stored)
+    }
+
+    @Test
+    fun `synced passkeys that keep a zero counter continue to work`(): Unit = runBlocking {
+        val owner = user()
+        val key = SoftAuthenticator()
+        enrol(owner, key)
+        repeat(2) {
+            key.counter = -1 // signIn increments once to 0.
+            val ch = service.startLogin(TestHosts.PUBLIC)
+            assertEquals(owner.id, service.finishLogin(ch, key.signIn(ch.optionsJson)))
+        }
+        val stored = db.read { c -> c.queryOne("SELECT signature_count FROM passkeys") { it.getLong(1) } }
+        assertEquals(0, stored)
+    }
+
+    @Test
     fun `a registration from another site or without user verification is refused`(): Unit = runBlocking {
         val owner = user()
         suspend fun attempt(respond: (SoftAuthenticator, String) -> String): Long? {

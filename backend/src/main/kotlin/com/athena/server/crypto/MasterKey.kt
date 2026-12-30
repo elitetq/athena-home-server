@@ -33,9 +33,14 @@ class MasterKey(
 
     /** The vault key, or null if [master] is wrong or [encoded] is damaged. Never throws for a wrong password. */
     suspend fun unlock(userId: Long, master: String, encoded: String, ingress: Ingress?): ByteArray? {
+        if (master.length !in 1..MAX_LENGTH) return null
         val parsed = parse(encoded) ?: return null
-        val input = master.take(MAX_LENGTH).toByteArray(Charsets.UTF_8)
-        val kek = runner.run(ingress) { Argon2Runner.derive(input, parsed.salt, pepper, parsed.params) }
+        val input = master.toByteArray(Charsets.UTF_8)
+        val kek = try {
+            runner.run(ingress) { Argon2Runner.derive(input, parsed.salt, pepper, parsed.params) }
+        } finally {
+            input.fill(0)
+        }
         return try {
             SecretBox(kek).open(parsed.box, aad(userId))
         } catch (e: SecretBoxException) {

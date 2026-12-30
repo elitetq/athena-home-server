@@ -234,6 +234,12 @@ class AppComponents(val core: Core) {
     /** Must be done before the first request: until the kill switch is loaded, the tunnel would count as open. */
     suspend fun prepare() {
         core.checkSecretKey()
+        val userCount = core.users.count()
+        if (userCount > AccountAdmin.MAX_USERS) {
+            throw StorageException(
+                "This database has $userCount user accounts, but Athena is locked to single-user mode (at most ${AccountAdmin.MAX_USERS}).",
+            )
+        }
         core.killSwitchFlag.load()
         core.backups.cleanUp()
         audit.record(AuditType.SERVER_STARTED, Actor.SYSTEM)

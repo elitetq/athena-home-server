@@ -115,7 +115,7 @@ class SessionService(
             row.ingress != client.ingress -> "ingress"
             row.uaFamily != UserAgents.family(client.userAgent) -> "browser"
             // A missing country counts as a different one: Cloudflare sends none only when something is off.
-            row.ingress == Ingress.TUNNEL && row.country != null && row.country != client.country -> "country"
+            row.ingress == Ingress.TUNNEL && (row.country == null || row.country != client.country) -> "country"
             else -> null
         }
         if (mismatch != null) {
@@ -155,6 +155,18 @@ class SessionService(
                 "UPDATE sessions SET elevated_until = ?, step_up_failures = 0, token_hash = ? WHERE public_id = ?",
                 until, Hashes.sha256(token), publicId,
             )
+        }
+        return token.takeIf { changed == 1 }
+    }
+
+    /**
+     * Rotates the session's cookie token without changing its elevation (for credential or MFA changes, so any
+     * previously captured cookie stops working immediately). Returns the new token, or null if the session is gone.
+     */
+    suspend fun rotateToken(publicId: String): String? {
+        val token = Rand.token()
+        val changed = db.read { c ->
+            c.update("UPDATE sessions SET token_hash = ? WHERE public_id = ?", Hashes.sha256(token), publicId)
         }
         return token.takeIf { changed == 1 }
     }

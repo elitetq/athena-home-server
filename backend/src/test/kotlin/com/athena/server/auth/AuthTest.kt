@@ -59,7 +59,7 @@ class AuthTest {
     private val vault = VaultKeyHolder()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val login = LoginService(
-        db, clock, config.auth, users, hasher, MasterPasswordService(users, masterKey, limits, lockdown, vault, audit), totp, recovery, null,
+        db, clock, config.auth, users, hasher, MasterPasswordService(users, masterKey, limits, lockdown, vault, audit, failureTime = Duration.ZERO), totp, recovery, null,
         sessions, limits, preAuth, lockdown, audit, alerts, notifier, scope, failureTime = Duration.ZERO,
     )
 
@@ -105,6 +105,23 @@ class AuthTest {
         assertTrue(created.vaultKey.contentEquals(masterKey.unlock(7, MASTER, created.encoded, null)!!))
         assertNull(masterKey.unlock(7, "not the master password", created.encoded, null))
         assertNull(masterKey.unlock(8, MASTER, created.encoded, null), "bound to the user")
+        assertNull(masterKey.unlock(7, "", created.encoded, null), "empty master password is refused")
+        val maxLen = "a".repeat(MasterKey.MAX_LENGTH)
+        val createdMax = masterKey.create(7, maxLen, null)
+        assertNull(masterKey.unlock(7, maxLen + "x", createdMax.encoded, null), "overlong master password is refused instead of truncated")
+    }
+
+    @Test
+    fun `blocked master password checks still obey the failure delay floor`(): Unit = runBlocking {
+        val (user, _) = owner()
+        repeat(config.auth.maxFailures) { limits.recordFailure(user.id, tailnet, FailureKind.MASTER) }
+        assertTrue(limits.isBlocked(user.id, Ingress.PRIVATE))
+        val timed = MasterPasswordService(users, masterKey, limits, lockdown, vault, audit, failureTime = kotlin.time.Duration.parse("150ms"))
+        val actor = com.athena.server.models.Actor(user.id, null, tailnet.ip, tailnet.ingress)
+        val startNs = System.nanoTime()
+        assertNull(timed.unlock(user, actor, tailnet, MASTER, "test"))
+        val elapsedMs = (System.nanoTime() - startNs) / 1_000_000L
+        assertTrue(elapsedMs >= 130, "expected blocked unlock to delay at least ~150ms, took ${elapsedMs}ms")
     }
 
     @Test

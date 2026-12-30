@@ -2,8 +2,10 @@ package com.athena.server.services
 
 import com.athena.server.config.CfAccessConfig
 import com.athena.server.plugins.AccessTokenVerifier
+import com.auth0.jwk.Jwk
 import com.auth0.jwk.JwkProvider
-import com.auth0.jwk.JwkProviderBuilder
+import com.auth0.jwk.SigningKeyNotFoundException
+import com.auth0.jwk.UrlJwkProvider
 import com.auth0.jwt.JWT
 import com.auth0.jwt.algorithms.Algorithm
 import com.auth0.jwt.exceptions.JWTVerificationException
@@ -22,17 +24,52 @@ import java.util.concurrent.TimeUnit
  *
  * Only RS256 is accepted, the issuer and the application's AUD must match, the token must be an application token
  * (`type` is `app`), and it must be unexpired (30 s leeway for the Pi's clock). When an email allowlist is set,
- * the token's email must be on it, which also refuses service tokens (they have no email). Signing keys come from the team's certificate URL, built from config, cached
- * for 10 hours and fetched at most 10 times a minute.
+ * the token's email must be on it, which also refuses service tokens (they have no email). Signing keys come from the
+ * team's certificate URL, built from config, cached as a whole JWKS set for 1 hour with a 60 s refresh cooldown so
+ * unknown `kid` probes can never exhaust key fetches or block legitimate rotation.
  */
 class CfAccessVerifier(private val config: CfAccessConfig, provider: JwkProvider? = null) : AccessTokenVerifier {
     private val log = LoggerFactory.getLogger(CfAccessVerifier::class.java)
 
-    private val jwks: JwkProvider = provider ?: JwkProviderBuilder(URI(config.certsUrl).toURL())
-        .cached(10, 10, TimeUnit.HOURS)
-        .rateLimited(10, 1, TimeUnit.MINUTES)
-        .timeouts(5_000, 5_000)
-        .build()
+    private val jwks: JwkProvider = provider ?: CachingJwkSet(UrlJwkProvider(URI(config.certsUrl).toURL(), 5_000, 5_000))
+
+    private class CachingJwkSet(private val source: UrlJwkProvider) : JwkProvider {
+        @Volatile private var keys: Map<String, Jwk> = emptyMap()
+        @Volatile private var fetchedAtNanos: Long = 0L
+
+        override fun get(keyId: String): Jwk {
+            val now = System.nanoTime()
+            val fresh = fetchedAtNanos != 0L && now - fetchedAtNanos < CACHE_TTL_NANOS
+            if (fresh) {
+                keys[keyId]?.let { return it }
+                if (now - fetchedAtNanos < REFRESH_COOLDOWN_NANOS) {
+                    throw SigningKeyNotFoundException("No key found with id $keyId", null)
+                }
+            }
+            return refreshAndGet(keyId)
+        }
+
+        @Synchronized
+        private fun refreshAndGet(keyId: String): Jwk {
+            val now = System.nanoTime()
+            val fresh = fetchedAtNanos != 0L && now - fetchedAtNanos < CACHE_TTL_NANOS
+            if (fresh) {
+                keys[keyId]?.let { return it }
+                if (now - fetchedAtNanos < REFRESH_COOLDOWN_NANOS) {
+                    throw SigningKeyNotFoundException("No key found with id $keyId", null)
+                }
+            }
+            val loaded = source.all.associateBy { it.id }
+            keys = loaded
+            fetchedAtNanos = System.nanoTime()
+            return loaded[keyId] ?: throw SigningKeyNotFoundException("No key found with id $keyId", null)
+        }
+
+        private companion object {
+            val CACHE_TTL_NANOS = TimeUnit.HOURS.toNanos(1)
+            val REFRESH_COOLDOWN_NANOS = TimeUnit.SECONDS.toNanos(60)
+        }
+    }
 
     private val verifier = JWT.require(
         Algorithm.RSA256(

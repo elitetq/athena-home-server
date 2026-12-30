@@ -76,7 +76,9 @@ private fun Double?.rounded(): Double? = this?.let { round(it * 10) / 10 }
 fun Route.pcRoutes(pc: PcMonitor, address: String?, lockdown: LockdownService, audit: AuditLog, notifier: Notifier, clock: Clock) {
     val wakeNotice = AtMostEvery(10.minutes, clock)
 
-    get("/pc") { call.respond(PcView.of(pc, address, lockdown.isOn())) }
+    rateLimit(RateLimits.READ) {
+        get("/pc") { call.respond(PcView.of(pc, address, lockdown.isOn())) }
+    }
 
     lockdownGuarded(lockdown) {
         rateLimit(RateLimits.WAKE) {

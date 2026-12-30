@@ -10,10 +10,18 @@ import com.athena.server.testing.viaTunnel
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.content.OutgoingContent
+import io.ktor.server.request.receiveText
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
+import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
+import io.ktor.utils.io.ByteWriteChannel
+import io.ktor.utils.io.writeFully
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import kotlin.test.Test
@@ -25,7 +33,10 @@ class RequestContextTest {
         testApplication {
             application {
                 installTestPlugins(testConfig(env.toMap()), FakeSessions(), tunnelOpen)
-                routing { get("/who") { call.client.let { c -> call.respondText("${c.ingress} ${c.ip} ${c.place} ${c.country} ${c.host}") } } }
+                routing {
+                    get("/who") { call.client.let { c -> call.respondText("${c.ingress} ${c.ip} ${c.place} ${c.country} ${c.host}") } }
+                    post("/echo") { call.respondText(call.receiveText()) }
+                }
             }
             test()
         }
@@ -136,5 +147,70 @@ class RequestContextTest {
         assertTrue(who { viaTunnel(country = "<b>") }.second.contains(" null "))
         assertTrue(who { viaTunnel(country = "ca") }.second.contains(" CA "))
         assertTrue(who { viaTunnel(country = "T1") }.second.contains(" T1 "), "Cloudflare's name for Tor")
+    }
+
+    @Test
+    fun `Tailscale Funnel requests on the private listener are refused`() = app {
+        assertEquals(403, who { viaTailscale(); header("Tailscale-Funnel-Request", "?1") }.first)
+    }
+
+    @Test
+    fun `request framing tricks and oversized bodies are refused`() = app {
+        assertEquals(413, client.post("/echo") { viaTailscale(); setBody("x".repeat(MAX_BODY_BYTES.toInt() + 1)) }.status.value)
+        // Stream an oversized body without Content-Length to exercise Ktor's RequestBodyLimit directly.
+        val streamed = client.post("/echo") {
+            viaTailscale()
+            setBody(
+                object : OutgoingContent.WriteChannelContent() {
+                    override val contentType: ContentType = ContentType.Text.Plain
+                    override suspend fun writeTo(channel: ByteWriteChannel) {
+                        channel.writeFully(ByteArray(MAX_BODY_BYTES.toInt() + 64) { 'a'.code.toByte() })
+                    }
+                },
+            )
+        }
+        assertEquals(413, streamed.status.value, "streamed body without Content-Length must still hit 413")
+        assertEquals(200, client.post("/echo") { viaTailscale(); setBody("ok") }.status.value)
+    }
+
+    @Test
+    fun `chunked transfer encoding and GET bodies are refused over raw HTTP`() {
+        val server = io.ktor.server.engine.embeddedServer(io.ktor.server.netty.Netty, host = "127.0.0.1", port = 0) {
+            installTestPlugins(testConfig(), FakeSessions())
+            routing {
+                get("/who") { call.respondText("ok") }
+                post("/echo") { call.respondText(call.receiveText()) }
+            }
+        }.start(wait = false)
+        try {
+            val port = kotlinx.coroutines.runBlocking { server.engine.resolvedConnectors().single().port }
+            fun sendRaw(raw: String): String = java.net.Socket("127.0.0.1", port).use { sock ->
+                sock.soTimeout = 3000
+                sock.getOutputStream().write(raw.toByteArray(Charsets.US_ASCII))
+                sock.getOutputStream().flush()
+                sock.getInputStream().bufferedReader(Charsets.US_ASCII).readLine().orEmpty()
+            }
+            val baseHeaders = "Host: ${TestHosts.TAILNET}\r\n" +
+                "${TestResolver.LOCAL_PORT_HEADER}: ${TestHosts.PRIVATE_PORT}\r\n" +
+                "${TestResolver.PEER_HEADER}: 127.0.0.1\r\n" +
+                "X-Forwarded-For: 100.100.1.2\r\n" +
+                "Origin: https://${TestHosts.TAILNET}\r\n" +
+                "Connection: close\r\n"
+
+            assertTrue(
+                sendRaw("POST /echo HTTP/1.1\r\n${baseHeaders}Transfer-Encoding: chunked\r\n\r\n2\r\nhi\r\n0\r\n\r\n").contains("413"),
+                "chunked POST must be rejected with 413",
+            )
+            assertTrue(
+                sendRaw("GET /who HTTP/1.1\r\n${baseHeaders}Transfer-Encoding: chunked\r\n\r\n0\r\n\r\n").contains("413"),
+                "chunked GET must be rejected with 413",
+            )
+            assertTrue(
+                sendRaw("GET /who HTTP/1.1\r\n${baseHeaders}Content-Length: 4\r\n\r\ntest").contains("413"),
+                "GET with non-zero Content-Length must be rejected with 413",
+            )
+        } finally {
+            server.stop(100, 500)
+        }
     }
 }

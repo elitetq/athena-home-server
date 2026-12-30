@@ -91,25 +91,27 @@ private const val TOTP_SETUP_MS = 10 * 60_000L
 fun Route.accountRoutes(d: AccountRouteDeps) {
     val pendingTotp = ConcurrentHashMap<String, Pair<ByteArray, Long>>()
 
-    get("/account") {
-        // It tells which ways in there are, so it needs the same as changing them.
-        call.requireElevated(d.clock)
-        if (d.lockdown.isOn()) throw Errors.lockdown()
-        val me = call.user
-        val user = d.users.byId(me.userId) ?: throw Errors.unauthorized()
-        call.respond(
-            AccountResponse(
-                totp = user.totpSecretEnc != null,
-                recoveryCodesLeft = d.recovery.remaining(me.userId),
-                passkeys = d.passkeys?.list(me.userId).orEmpty().map(PasskeyInfo::item),
-                mfaPolicy = d.mfaPolicy.name.lowercase().replace('_', '-'),
-            ),
-        )
+    rateLimit(RateLimits.READ) {
+        get("/account") {
+            // It tells which ways in there are, so it needs the same as changing them.
+            call.requireElevated(d.clock)
+            if (d.lockdown.isOn()) throw Errors.lockdown()
+            val me = call.user
+            val user = d.users.byId(me.userId) ?: throw Errors.unauthorized()
+            call.respond(
+                AccountResponse(
+                    totp = user.totpSecretEnc != null,
+                    recoveryCodesLeft = d.recovery.remaining(me.userId),
+                    passkeys = d.passkeys?.list(me.userId).orEmpty().map(PasskeyInfo::item),
+                    mfaPolicy = d.mfaPolicy.name.lowercase().replace('_', '-'),
+                ),
+            )
+        }
     }
 
     lockdownGuarded(d.lockdown) {
-        rateLimit(RateLimits.ACTION) {
-            route("/account") {
+        route("/account") {
+            rateLimit(RateLimits.ACTION) {
                 post("/passkeys/options") {
                     call.requireElevated(d.clock)
                     val passkeys = d.passkeys ?: throw Errors.notConfigured("Passkeys")
@@ -144,6 +146,50 @@ fun Route.accountRoutes(d: AccountRouteDeps) {
                     call.changed(d, "A passkey was removed from your Athena account.")
                     call.respond(OkResponse())
                 }
+                post("/recovery-codes") {
+                    call.requireElevated(d.clock)
+                    val codes = d.recovery.regenerate(call.user.userId)
+                    d.audit.record(AuditType.RECOVERY_CODES_RESET, call.actor())
+                    call.changed(d, "New recovery codes were made. The old ones no longer work.")
+                    call.respond(RecoveryCodesResponse(codes))
+                }
+                post("/totp/start") {
+                    call.requireElevated(d.clock)
+                    val me = call.user
+                    val secret = d.totp.newSecret()
+                    // Setups that were never finished must not stay in memory; wipe them before dropping.
+                    val it = pendingTotp.entries.iterator()
+                    while (it.hasNext()) {
+                        val (oldSecret, at) = it.next().value
+                        if (d.clock.millis() - at !in 0..TOTP_SETUP_MS) {
+                            oldSecret.fill(0)
+                            it.remove()
+                        }
+                    }
+                    pendingTotp.put(me.sessionId, secret to d.clock.millis())?.first?.fill(0)
+                    call.respond(TotpEnrolment(d.totp.otpauthUri(secret, me.username), TotpService.base32(secret)))
+                }
+                post("/totp/confirm") {
+                    call.requireElevated(d.clock)
+                    val me = call.user
+                    val code = call.receive<CodeRequest>().code
+                    val (secret, at) = pendingTotp.remove(me.sessionId) ?: throw Errors.badRequest("Start again.")
+                    try {
+                        val step = d.totp.matchStep(secret, code)
+                        if (d.clock.millis() - at !in 0..TOTP_SETUP_MS || step == null) {
+                            throw Errors.badRequest("That code didn't match. Start again.")
+                        }
+                        d.users.setTotp(me.userId, d.totp.seal(me.userId, secret))
+                        d.users.claimTotpStep(me.userId, step, d.totp.currentStep()) // The code is used up now.
+                    } finally {
+                        secret.fill(0)
+                    }
+                    d.audit.record(AuditType.TOTP_ENROLLED, call.actor())
+                    call.changed(d, "The authenticator app for your Athena account was changed.")
+                    call.respond(OkResponse())
+                }
+            }
+            rateLimit(RateLimits.SECOND_FACTOR) {
                 post("/password") {
                     call.requireElevated(d.clock)
                     val body = call.receive<PasswordChange>()
@@ -157,6 +203,7 @@ fun Route.accountRoutes(d: AccountRouteDeps) {
                     // The only way to compare with the master password is to try it as one.
                     d.masterKey.unlock(me.userId, body.newPassword, user.masterWrap, call.client.ingress)?.let { key ->
                         key.fill(0)
+                        d.audit.record(AuditType.MASTER_FAILED, call.actor(), mapOf("step" to "password_change_match"))
                         throw Errors.badRequest("The password must be different from the master password.")
                     }
                     d.users.setPassword(me.userId, d.hasher.hash(body.newPassword, call.client.ingress))
@@ -187,38 +234,6 @@ fun Route.accountRoutes(d: AccountRouteDeps) {
                     call.changed(d, "Your Athena master password was changed.")
                     call.respond(OkResponse())
                 }
-                post("/recovery-codes") {
-                    call.requireElevated(d.clock)
-                    val codes = d.recovery.regenerate(call.user.userId)
-                    d.audit.record(AuditType.RECOVERY_CODES_RESET, call.actor())
-                    call.changed(d, "New recovery codes were made. The old ones no longer work.")
-                    call.respond(RecoveryCodesResponse(codes))
-                }
-                post("/totp/start") {
-                    call.requireElevated(d.clock)
-                    val me = call.user
-                    val secret = d.totp.newSecret()
-                    // Setups that were never finished must not stay in memory.
-                    pendingTotp.values.removeIf { (_, at) -> d.clock.millis() - at !in 0..TOTP_SETUP_MS }
-                    pendingTotp[me.sessionId] = secret to d.clock.millis()
-                    call.respond(TotpEnrolment(d.totp.otpauthUri(secret, me.username), TotpService.base32(secret)))
-                }
-                post("/totp/confirm") {
-                    call.requireElevated(d.clock)
-                    val me = call.user
-                    val code = call.receive<CodeRequest>().code
-                    val (secret, at) = pendingTotp.remove(me.sessionId) ?: throw Errors.badRequest("Start again.")
-                    val step = d.totp.matchStep(secret, code)
-                    if (d.clock.millis() - at !in 0..TOTP_SETUP_MS || step == null) {
-                        throw Errors.badRequest("That code didn't match. Start again.")
-                    }
-                    d.users.setTotp(me.userId, d.totp.seal(me.userId, secret))
-                    d.users.claimTotpStep(me.userId, step, d.totp.currentStep()) // The code is used up now.
-                    secret.fill(0)
-                    d.audit.record(AuditType.TOTP_ENROLLED, call.actor())
-                    call.changed(d, "The authenticator app for your Athena account was changed.")
-                    call.respond(OkResponse())
-                }
             }
         }
     }
@@ -231,8 +246,9 @@ private fun cleanLabel(raw: String): String {
     return s.ifEmpty { "Passkey" }
 }
 
-/** After a change to how this account signs in: sign out the other devices and tell the phone. */
+/** After a change to how this account signs in: rotate this session's token, sign out the other devices and tell the phone. */
 private suspend fun ApplicationCall.changed(d: AccountRouteDeps, message: String) {
+    d.sessions.rotateToken(user.sessionId)?.let(::setSessionCookie)
     d.sessions.revokeAllForUser(user.userId, user.sessionId, "account security changed")
     d.notifier.send(Notification("Account changed", message, Priority.HIGH, listOf("lock")))
 }

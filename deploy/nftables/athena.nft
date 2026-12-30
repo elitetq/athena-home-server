@@ -4,8 +4,10 @@
 # Athena believes what comes in on these ports: which address a visitor has and who they are on the tailnet. Without
 # these rules any program on the Pi could claim to be the owner's own device. (It would still need the passwords.)
 #
-# The users must exist, or nothing is loaded and Athena doesn't start. root is Tailscale (tailscaled runs as root), and
-# you with sudo. Add the user of a Prometheus on this Pi to the second rule if it reads /metrics.
+# The users must exist, or nothing is loaded and Athena doesn't start.
+# - cloudflared-athena is a dedicated system user for cloudflared-athena.service only (separate from stream/mail tunnels).
+# - root is Tailscale (tailscaled runs as root) and you with sudo. Never run Docker containers with --network=host as root
+#   on this Pi, or they would share skuid 0. Add the user of a local Prometheus to the second rule if it scrapes /metrics.
 #
 # If you use nftables.service for rules of your own, end /etc/nftables.conf with: include "/etc/athena/athena.nft"
 # Otherwise reloading it takes these rules away until Athena restarts. Watchdog notices that and tells your phone.
@@ -13,9 +15,15 @@ table inet athena
 delete table inet athena
 
 table inet athena {
+    chain input {
+        type filter hook input priority filter; policy accept;
+        # Defense in depth: drop non-loopback traffic even if route_localnet=1 is ever enabled.
+        iifname != "lo" tcp dport { 880, 881 } drop
+    }
+
     chain output {
         type filter hook output priority filter; policy accept;
-        oifname "lo" tcp dport 880 meta skuid != { root, cloudflared } reject with tcp reset
+        oifname "lo" tcp dport 880 meta skuid != { cloudflared-athena } reject with tcp reset
         oifname "lo" tcp dport 881 meta skuid != { root } reject with tcp reset
     }
 }

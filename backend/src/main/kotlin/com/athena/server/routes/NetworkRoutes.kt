@@ -60,7 +60,9 @@ data class NetworkView(
 data class BlockingRequest(val enabled: Boolean, val durationSeconds: Long? = null)
 
 fun Route.networkRoutes(pihole: PiholeClient, lockdown: LockdownService, audit: AuditLog) {
-    get("/network") { call.respond(NetworkView.of(pihole, lockdown.isOn())) }
+    rateLimit(RateLimits.READ) {
+        get("/network") { call.respond(NetworkView.of(pihole, lockdown.isOn())) }
+    }
 
     lockdownGuarded(lockdown) {
         rateLimit(RateLimits.ACTION) {

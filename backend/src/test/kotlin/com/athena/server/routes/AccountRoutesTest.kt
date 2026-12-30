@@ -79,6 +79,7 @@ class AccountRoutesTest {
         ready()
         suspend fun change(to: String) = post("/account/password", """{"currentPassword":"${AuthStack.PASSWORD}","newPassword":"$to"}""")
         repeat(stack.config.auth.maxFailures) { assertEquals(400, change(AuthStack.MASTER).status) }
+        assertTrue(stack.audit.entries.any { it.type == AuditType.MASTER_FAILED && it.detail["step"] == "password_change_match" })
         assertEquals(429, change(AuthStack.MASTER).status)
         assertEquals(429, change("a brand new password").status, "a wrong guess gets the same answer")
     }
@@ -86,12 +87,17 @@ class AccountRoutesTest {
     @Test
     fun `a new password needs the old one and signs the other devices out`() = stack.run {
         val (owner, other) = ready()
+        val beforeToken = session!!
         assertEquals("sign_in_failed", post("/account/password", """{"currentPassword":"not the password","newPassword":"a brand new password"}""").error)
         assertEquals(400, post("/account/password", """{"currentPassword":"${AuthStack.PASSWORD}","newPassword":"short"}""").status)
         assertEquals(200, other.get("/session").status)
 
         assertEquals(200, post("/account/password", """{"currentPassword":"${AuthStack.PASSWORD}","newPassword":"a brand new password"}""").status)
         assertEquals(401, other.get("/session").status)
+        assertTrue(session != beforeToken, "the current session cookie must rotate on credential change")
+        val stale = another()
+        stale.session = beforeToken
+        assertEquals(401, stale.get("/session").status, "the pre-rotation session cookie must no longer work")
         assertEquals(200, get("/session").status)
         assertTrue(stack.hasher.verify("a brand new password", stack.users.byId(owner.user.id)!!.passwordHash, null).ok)
         assertTrue(AuditType.PASSWORD_CHANGED in stack.audit.types())

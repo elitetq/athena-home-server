@@ -62,7 +62,9 @@ fun alertList(alerts: List<OpenAlert>, lockdown: Boolean) = AlertList(lockdown, 
 /** Watchdog's open alerts, critical first. */
 fun Route.alertRoutes(alerts: AlertService, lockdown: LockdownService, audit: AuditLog) {
     route("/alerts") {
-        get { call.respond(alertList(alerts.open(), lockdown.isOn())) }
+        rateLimit(RateLimits.READ) {
+            get { call.respond(alertList(alerts.open(), lockdown.isOn())) }
+        }
 
         lockdownGuarded(lockdown) {
             rateLimit(RateLimits.ACTION) {

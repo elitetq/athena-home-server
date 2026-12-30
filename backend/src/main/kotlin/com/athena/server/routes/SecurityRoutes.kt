@@ -104,7 +104,7 @@ fun Route.securityRoutes(d: SecurityRouteDeps) {
     }
 
     lockdownGuarded(d.lockdown) {
-        rateLimit(RateLimits.ACTION) {
+        rateLimit(RateLimits.SECOND_FACTOR) {
             put("/security/crypto") {
                 call.requireElevated(d.clock)
                 val body = call.receive<CryptoChangeRequest>()

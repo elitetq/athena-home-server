@@ -205,6 +205,74 @@ class ApplicationTest {
         assertEquals(1, report.entries)
     }
 
+    @Test
+    fun `startup refuses a database with more than one user account`(): Unit = runBlocking {
+        core.users.create("owner", "Owner", "hash1", null) { "wrap1" }
+        core.users.create("second", "Second", "hash2", null) { "wrap2" }
+        val err = kotlin.test.assertFailsWith<com.athena.server.repository.StorageException> { app.prepare() }
+        assertTrue("single-user" in err.message.orEmpty(), err.message)
+    }
+
+    @Test
+    fun `readyz is only reachable from loopback on the private listener`() = run {
+        assertEquals(404, client.get("/readyz") { viaTunnel(clientIp = "127.0.0.1") }.status.value)
+        assertEquals(404, client.get("/readyz") { viaTailscale() }.status.value)
+        val local = client.get("/readyz") {
+            header("Host", com.athena.server.testing.TestHosts.TAILNET)
+            header(TestResolver.LOCAL_PORT_HEADER, com.athena.server.testing.TestHosts.PRIVATE_PORT.toString())
+            header(TestResolver.PEER_HEADER, "127.0.0.1")
+        }
+        assertEquals(200, local.status.value)
+    }
+
+    @Test
+    fun `frontend HTML and private assets are never cached and private assets need a session`() {
+        val web = dir.resolve("web").also { Files.createDirectories(it.resolve("assets")); Files.createDirectories(it.resolve("app")) }
+        Files.writeString(web.resolve("index.html"), "<!doctype html><title>Athena</title>")
+        Files.writeString(web.resolve("style.css"), "body{}")
+        Files.writeString(web.resolve("assets/pi5-model.json"), "{}")
+        Files.writeString(web.resolve("app/panel.js"), "console.log(1)")
+        val webConfig = testConfig(
+            mapOf(
+                "ATHENA_DATA_DIR" to dir.resolve("webdata").toString(),
+                "ATHENA_RUNTIME_DIR" to dir.resolve("webrun").toString(),
+                "ATHENA_FRONTEND_DIR" to web.toString(),
+            ),
+        )
+        val webCore = Core(webConfig, Database.open(webConfig.databasePath, create = true), clock)
+        val webApp = AppComponents(webCore)
+        try {
+            testApplication {
+                runBlocking { webApp.prepare() }
+                application { athena(webApp, TestResolver(webConfig) { true }) }
+                val account = webCore.accounts.startCreate("owner", "Owner", PASSWORD, MASTER)
+                secret = account.totp.secret.copyOf()
+                webCore.accounts.finishCreate(account, code())
+
+                val index = client.get("/") { viaTailscale() }
+                assertEquals(200, index.status.value)
+                assertEquals("no-store", index.headers["Cache-Control"])
+
+                val css = client.get("/style.css") { viaTailscale() }
+                assertEquals(200, css.status.value)
+                assertEquals("public, max-age=3600", css.headers["Cache-Control"])
+
+                assertEquals(404, client.get("/assets/pi5-model.json") { viaTailscale() }.status.value)
+                assertEquals(404, client.get("/app/panel.js") { viaTailscale() }.status.value)
+
+                // Sign in and verify private assets are served with Cache-Control: no-store.
+                signIn()
+                for (p in listOf("/assets/pi5-model.json", "/app/panel.js")) {
+                    val r = read(p)
+                    assertEquals(200, r.status.value, p)
+                    assertEquals("no-store", r.headers["Cache-Control"], p)
+                }
+            }
+        } finally {
+            webCore.close()
+        }
+    }
+
     private fun JsonObject.filled(): Set<String> = filterValues { it !is JsonNull }.keys
     private fun JsonObject.ids(list: String): Set<String> =
         (get(list) as kotlinx.serialization.json.JsonArray).map { it.jsonObject["id"]!!.jsonPrimitive.content }.toSet()

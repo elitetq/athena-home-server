@@ -41,21 +41,23 @@ data class SignedOutCount(val signedOut: Int)
 
 /** The device list. Only ever the signed-in user's own sessions. */
 fun Route.sessionRoutes(sessions: SessionService, lockdown: LockdownService, audit: AuditLog) {
-    get("/sessions") {
-        val me = call.user
-        val hide = lockdown.isOn()
-        val items = sessions.list(me.userId).map { s ->
-            val shown = SessionItem(name = s.deviceLabel, place = s.place.label, current = s.publicId == me.sessionId)
-            if (hide) shown else shown.copy(
-                id = s.publicId,
-                ip = s.ip,
-                country = s.country,
-                createdAt = s.createdAt,
-                lastSeenAt = s.lastSeenAt,
-                flagged = s.flagged,
-            )
+    rateLimit(RateLimits.READ) {
+        get("/sessions") {
+            val me = call.user
+            val hide = lockdown.isOn()
+            val items = sessions.list(me.userId).map { s ->
+                val shown = SessionItem(name = s.deviceLabel, place = s.place.label, current = s.publicId == me.sessionId)
+                if (hide) shown else shown.copy(
+                    id = s.publicId,
+                    ip = s.ip,
+                    country = s.country,
+                    createdAt = s.createdAt,
+                    lastSeenAt = s.lastSeenAt,
+                    flagged = s.flagged,
+                )
+            }
+            call.respond(SessionList(hide, items))
         }
-        call.respond(SessionList(hide, items))
     }
 
     lockdownGuarded(lockdown) {

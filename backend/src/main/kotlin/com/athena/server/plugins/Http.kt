@@ -14,6 +14,7 @@ import io.ktor.server.application.ApplicationCallPipeline
 import io.ktor.server.application.call
 import io.ktor.server.application.install
 import io.ktor.server.auth.principal
+import io.ktor.server.plugins.bodylimit.RequestBodyLimit
 import io.ktor.server.plugins.callid.CallId
 import io.ktor.server.plugins.callid.callId
 import io.ktor.server.plugins.calllogging.CallLogging
@@ -81,6 +82,12 @@ object RateLimits {
     /** Its own limit, because anyone can ask for that page and must not use up the dashboard's. */
     val METRICS = RateLimitName("metrics")
 
+    /** Static dashboard files and health probes, separate from API reads. */
+    val STATIC = RateLimitName("static")
+
+    /** Lockdown and kill switch: separate from all other buckets so an action flood can never block an emergency. */
+    val EMERGENCY = RateLimitName("emergency")
+
     private const val SLOTS = 8192L
     private val slotKey = Rand.bytes(32)
 
@@ -105,6 +112,8 @@ fun Application.configureRateLimits() {
         limit(RateLimits.WAKE, 3, 1.minutes)
         limit(RateLimits.READ, 240, 1.minutes)
         limit(RateLimits.METRICS, 60, 1.minutes)
+        limit(RateLimits.STATIC, 240, 1.minutes)
+        limit(RateLimits.EMERGENCY, 10, 1.minutes)
     }
 }
 
@@ -125,15 +134,32 @@ fun Application.configureUninterruptedChanges() {
 
 const val MAX_BODY_BYTES = 16 * 1024L
 
-/** Refuses request bodies over 16 KiB before they are read. Nothing in the API needs more. */
+/**
+ * Refuses request bodies over 16 KiB both at the header layer (early rejection) and at the stream layer via Ktor's
+ * [RequestBodyLimit], so framing tricks or missing Content-Length can never bypass the cap.
+ */
 fun Application.configureBodyLimit() {
+    install(RequestBodyLimit) {
+        bodyLimit { MAX_BODY_BYTES }
+    }
     install(
         io.ktor.server.application.createApplicationPlugin("BodyLimit") {
             onCall { call ->
-                val length = call.request.headers["Content-Length"]?.toLongOrNull()
-                val chunked = call.request.headers["Transfer-Encoding"] != null
-                if ((length != null && length > MAX_BODY_BYTES) || (chunked && call.isUnsafeMethod())) {
+                if (call.request.headers.getAll("Transfer-Encoding") != null) {
                     throw ApiException(HttpStatusCode.PayloadTooLarge, "too_large", "The request is too large.")
+                }
+                val lengths = call.request.headers.getAll("Content-Length")
+                if (lengths != null) {
+                    if (lengths.size != 1) {
+                        throw ApiException(HttpStatusCode.BadRequest, "bad_request", "The request is not valid.")
+                    }
+                    val length = lengths.single().trim().toLongOrNull()
+                    if (length == null || length < 0) {
+                        throw ApiException(HttpStatusCode.BadRequest, "bad_request", "The request is not valid.")
+                    }
+                    if (length > MAX_BODY_BYTES || (length > 0 && !call.isUnsafeMethod())) {
+                        throw ApiException(HttpStatusCode.PayloadTooLarge, "too_large", "The request is too large.")
+                    }
                 }
             }
         },

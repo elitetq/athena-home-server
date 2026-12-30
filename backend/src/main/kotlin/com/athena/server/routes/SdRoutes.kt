@@ -61,7 +61,9 @@ fun sdResponse(s: SdStatus, lockdown: Boolean): SdResponse = if (lockdown) {
 /** SD card wear: how much was written, the rated endurance, and starting again for a new card. */
 fun Route.sdRoutes(sd: SdWearService, lockdown: LockdownService, audit: AuditLog) {
     route("/sd") {
-        get { call.respond(sdResponse(sd.status(), lockdown.isOn())) }
+        rateLimit(RateLimits.READ) {
+            get { call.respond(sdResponse(sd.status(), lockdown.isOn())) }
+        }
 
         lockdownGuarded(lockdown) {
             rateLimit(RateLimits.ACTION) {

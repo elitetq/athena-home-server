@@ -101,8 +101,16 @@ class PasskeyService(
                 )
                 if (!result.isSuccess || !result.isUserVerified) return@withContext null
                 val match = stored.firstOrNull { it.credentialId == result.credentialId } ?: return@withContext null
-                db.read { c ->
-                    c.update("UPDATE passkeys SET signature_count = ?, last_used_at = ? WHERE id = ?", result.signatureCount, clock.millis(), match.id)
+                val updated = db.read { c ->
+                    c.update(
+                        "UPDATE passkeys SET signature_count = ?, last_used_at = ? " +
+                            "WHERE id = ? AND (? > signature_count OR (? = 0 AND signature_count = 0))",
+                        result.signatureCount, clock.millis(), match.id, result.signatureCount, result.signatureCount,
+                    )
+                }
+                if (updated != 1) {
+                    log.warn("Passkey sign-in refused: signature counter did not advance monotonically (id={})", match.id)
+                    return@withContext null
                 }
                 match.userId
             } catch (e: Exception) {

@@ -67,9 +67,49 @@ class ConfigLoaderTest {
     fun `plain http over the home network is pointed out, not over Tailscale or on the Pi`() {
         fun warnings(host: String) = load(
             "ATHENA_LHM_URL" to "http://$host:8085", "ATHENA_PC_MAC" to "00:11:22:33:44:55", "ATHENA_PC_BROADCAST" to "192.168.1.255",
+            "ATHENA_CF_ACCESS_EMAILS" to "owner@example.com", "ATHENA_TAILSCALE_OWNER" to "owner@example.com",
         ).warnings
         assertEquals(1, warnings("192.168.1.10").size)
         for (safe in listOf("127.0.0.1", "100.64.0.9", "pc.tail1234.ts.net", "[fd7a:115c:a1e0::9]")) assertEquals(emptyList(), warnings(safe), safe)
+    }
+
+    @Test
+    fun `missing Cloudflare email allowlist or Tailscale owner produces startup warnings`() {
+        val warnings = load().warnings
+        assertTrue(warnings.any { "ATHENA_CF_ACCESS_EMAILS" in it }, "$warnings")
+        assertTrue(warnings.any { "ATHENA_TAILSCALE_OWNER" in it }, "$warnings")
+        assertEquals(emptyList(), load("ATHENA_CF_ACCESS_EMAILS" to "owner@example.com", "ATHENA_TAILSCALE_OWNER" to "owner@example.com").warnings)
+    }
+
+    @Test
+    fun `journalctl SD error reading is off by default and warns when enabled`() {
+        assertNull(load().system.journalctl)
+        val warned = load(
+            "ATHENA_CF_ACCESS_EMAILS" to "owner@example.com",
+            "ATHENA_TAILSCALE_OWNER" to "owner@example.com",
+            "ATHENA_SD_ERRORS_FROM_JOURNAL" to "true",
+        )
+        assertTrue(warned.warnings.any { "ATHENA_SD_ERRORS_FROM_JOURNAL" in it }, "${warned.warnings}")
+    }
+
+    @Test
+    fun `remote desktop without Cloudflare Access requires a Tailscale stream URL`() {
+        val bad = problems(
+            "ATHENA_REMOTE_ENABLED" to "true",
+            "ATHENA_STREAM_URL" to "https://stream.example.com/",
+            "ATHENA_STREAM_VIA_CLOUDFLARE" to "false",
+            "ATHENA_PC_MAC" to "00:11:22:33:44:55",
+            "ATHENA_PC_BROADCAST" to "192.168.1.255",
+        )
+        assertTrue(bad.any { "ATHENA_STREAM_URL" in it && "Tailscale" in it }, "$bad")
+        val ts = load(
+            "ATHENA_REMOTE_ENABLED" to "true",
+            "ATHENA_STREAM_URL" to "https://pi.tail1234.ts.net/",
+            "ATHENA_STREAM_VIA_CLOUDFLARE" to "false",
+            "ATHENA_PC_MAC" to "00:11:22:33:44:55",
+            "ATHENA_PC_BROADCAST" to "192.168.1.255",
+        )
+        assertEquals("https://pi.tail1234.ts.net/", ts.remote.streamUrl.toString())
     }
 
     @Test

@@ -100,7 +100,18 @@ class AccountAdminTest {
         assertEquals(0, users.count())
 
         owner()
-        assertTrue("taken" in refused(name = "OWNER"))
+        assertTrue("taken" in assertFailsWith<AccountAdminException> { admin.checkUsername("OWNER") }.message!!)
+        assertTrue("single-user" in refused(name = "other"))
+    }
+
+    @Test
+    fun `two overlapping account creations only ever create one owner`(): Unit = runBlocking {
+        val first = admin.startCreate("owner", "Owner", PASSWORD, MASTER)
+        val second = admin.startCreate("other", "Other", PASSWORD, MASTER)
+        admin.finishCreate(first, code(first.totp))
+        val err = assertFailsWith<AccountAdminException> { admin.finishCreate(second, code(second.totp)) }
+        assertTrue("single-user" in err.message.orEmpty(), err.message)
+        assertEquals(1, users.count())
     }
 
     @Test
